@@ -158,7 +158,7 @@ function sanitizeLoadedData(d){
   // Temporadas: os torneios do ano são guardados em formato curto e abertos aqui.
   d.seasons=objects(d.seasons).filter(s=>isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name)));
   d.seasons.forEach(s=>{
-    s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history);
+    s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history).filter(h=>objects(h.divisions).length && h.divisions.every(x=>isObject(x) && Array.isArray(x.rows)));
     Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
     // As copas dependem das listas de classificados: sem elas, a liga continua sem copas.
     s.guests=isObject(s.guests) ? s.guests : {};
@@ -452,6 +452,34 @@ function topChampionOf(c){
   return rankEntries(titles)[0]?.[0] || "—";
 }
 
+// Tudo o que um time fez nas edições salvas, de qualquer campeonato. O histórico guarda só nomes.
+// { campaigns: [{competition, label, season, champion, runnerUp, position, stage}], w, d, l, gf, ga, bestWin, worstLoss, rival }
+function teamHistory(name){
+  const out={campaigns:[],w:0,d:0,l:0,gf:0,ga:0,bestWin:null,worstLoss:null,rival:null}, rivals={};
+  data.competitions.forEach(c=>(c.editions||[]).forEach(e=>{
+    if(!(e.teams||[]).includes(name) && e.champion!==name && e.runnerUp!==name) return;
+    const place=(e.leagueTable||[]).findIndex(r=>r.team===name);
+    const campaign={competition:c.name,label:e.season?`Temporada ${e.season.number}`:`${e.name||""}`.split(" — ").at(-1),season:e.season||null,champion:e.champion===name,runnerUp:e.runnerUp===name,position:place<0?null:place+1,stage:""};
+    editionMatches(e).forEach(m=>{
+      const home=m.home===name; if(!home && m.away!==name) return;
+      const own=Number(home?m.homeGoals:m.awayGoals)||0, other=Number(home?m.awayGoals:m.homeGoals)||0, rival=home?m.away:m.home;
+      const winner=m.winner || (own===other?null:own>other?name:rival);
+      out.gf+=own; out.ga+=other; out[!winner?"d":winner===name?"w":"l"]++;
+      rivals[rival]=(rivals[rival]||0)+1;
+      campaign.stage=/^Grupo /.test(m.stage||"")?"Grupos":m.stage||"";
+      // Em ida e volta o placar salvo é a soma dos dois jogos: não serve de maior goleada.
+      if(e.legs==="two" && !isFinalStage(m.stage) && campaign.stage!=="Grupos") return;
+      const game={own,other,rival}, gap=own-other, better=x=>!x || Math.abs(gap)>Math.abs(x.own-x.other) || Math.abs(gap)===Math.abs(x.own-x.other) && own+other>x.own+x.other;
+      if(gap>0 && better(out.bestWin)) out.bestWin=game;
+      if(gap<0 && better(out.worstLoss)) out.worstLoss=game;
+    });
+    out.campaigns.push(campaign);
+  }));
+  const top=rankEntries(rivals)[0];
+  if(top) out.rival={name:top[0],times:top[1]};
+  return out;
+}
+
 // ---------- Formato curto ----------
 // Uma liga de 20 times tem 380 jogos. Nas temporadas, cada jogo vira uma lista de números:
 // [mandante, visitante, gols, gols, vencedor, decisão, pênaltis, ida e volta]. Os times são posições na lista da edição.
@@ -530,7 +558,7 @@ function buildEdition(t){
   const table=t.league?.table;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
   const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;

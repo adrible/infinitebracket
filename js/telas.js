@@ -39,13 +39,14 @@ function pool(){
 }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
-  tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
+  tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
   teams:["Times","home","home"], settings:["Ajustes","home","settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
 function go(screen){
   let [title,back,tab]=SCREENS[screen];
   if(screen==="tournament" && openSeasonData()){ back="season"; currentSeasonId=data.openSeason.id; }
+  if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
   $$(".nav-btn").forEach(b=>{ const on=b.dataset.go===tab; b.classList.toggle("active",on); b.toggleAttribute("aria-current",on); });
   $("#backButton").hidden=!back; $("#backButton").dataset.go=back||"home";
@@ -572,9 +573,9 @@ function saveManualResult(){
   closeManualResult();
   commitTournament(draft);
 }
-function rankCard(title,obj,one,many,asc=false){ const rows=rankEntries(obj,asc).slice(0,6).map(([n,v],i)=>`<div class="rank-row"><span class="rank-team"><i>${i+1}</i>${teamNameWithCrest(namedTeam(n),{size:20})}</span><strong>${plural(v,one,many)}</strong></div>`).join("") || `<small class="muted">Sem dados ainda.</small>`; return `<div class="stat-card"><h3>${title}</h3>${rows}</div>`; }
+function rankCard(title,obj,one,many,asc=false){ const rows=rankEntries(obj,asc).slice(0,6).map(([n,v],i)=>`<div class="rank-row"><span class="rank-team"><i>${i+1}</i>${teamLink(namedTeam(n),20)}</span><strong>${plural(v,one,many)}</strong></div>`).join("") || `<small class="muted">Sem dados ainda.</small>`; return `<div class="stat-card"><h3>${title}</h3>${rows}</div>`; }
 function feature(title,value,sub=""){ return `<div class="stat-card featured"><small>${title}</small><strong>${escapeHtml(value||"—")}</strong><span>${sub}</span></div>`; }
-function featureTeam(title,name){ return name==="—" ? feature(title,name) : `<div class="stat-card featured"><small>${title}</small><strong>${teamNameWithCrest(namedTeam(name),{size:26})}</strong></div>`; }
+function featureTeam(title,name){ return name==="—" ? feature(title,name) : `<div class="stat-card featured"><small>${title}</small><strong>${teamLink(namedTeam(name),26)}</strong></div>`; }
 function matchText(m){ return m?`${m.home} ${m.homeGoals} x ${m.awayGoals} ${m.away}`:"—"; }
 function renderCompetitionDetail(c){
   const s=statsFor(c);
@@ -583,7 +584,7 @@ function renderCompetitionDetail(c){
   $("#competitionHero").innerHTML = [`<div class="stat"><small>Edições</small><strong>${s.editions.length}</strong></div>`,`<div class="stat"><small>Jogos salvos</small><strong>${s.matches.length}</strong></div>`,`<div class="stat"><small>Times</small><strong>${s.teams.length}</strong></div>`,`<div class="stat"><small>Maior campeão</small><strong>${escapeHtml(s.topChampion)}</strong></div>`].join("");
   $("#overviewStats").innerHTML = [featureTeam("Maior campeão",s.topChampion),featureTeam("Vice-campeão",rankEntries(s.vices)[0]?.[0]||"—"),feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",rankCard("Maiores campeões",s.titles,"título","títulos"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):""].join("");
   $("#rankingStats").innerHTML = [rankCard("Maiores campeões",s.titles,"título","títulos"),rankCard("Maiores vices",s.vices,"vice","vices"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):"",rankCard("Mais participações",s.parts,"participação","participações"),hasFinals?rankCard("Títulos nos pênaltis",s.pensTitles,"título","títulos"):"",hasLeague?rankCard("Mais pontos em ligas",s.leaguePoints,"ponto","pontos"):"",hasLeague?rankCard("Mais vitórias em ligas",s.leagueWins,"vitória","vitórias"):""].join("");
-  $("#teamStatsList").innerHTML = Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf).map(t=>`<div class="list-card"><div><strong>${teamNameWithCrest(namedTeam(t.team))}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<div class="panel">Sem estatísticas de times.</div>`;
+  $("#teamStatsList").innerHTML = Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf).map(t=>`<div class="list-card"><div><strong>${teamLink(namedTeam(t.team))}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<div class="panel">Sem estatísticas de times.</div>`;
   $("#recordStats").innerHTML = [feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",feature("Campeões invictos",[...new Set(s.undefeated)].slice(0,5).join(", ")||"—"),hasLeague?rankCard("Melhor ataque em ligas",s.leagueGF,"gol","gols"):"",hasLeague?rankCard("Menos gols sofridos em ligas",s.leagueDefense,"gol sofrido","gols sofridos",true):""].join("");
   $("#editionList").innerHTML = (c.editions||[]).map(e=>`<div class="list-card edition">${teamCrest(namedTeam(e.champion),34)}<div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.format)}, campeão: ${escapeHtml(e.champion)}</small><small>${(e.teams||[]).length} times, ${plural((e.games||e.matches||[]).length,"jogo","jogos")}</small></div><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}">Apagar</button></div>`).join("") || `<div class="panel">Sem edições ainda.</div>`;
 }

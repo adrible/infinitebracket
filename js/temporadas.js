@@ -208,6 +208,26 @@ function advanceSeason(s){
   startSeason(s);
   return true;
 }
+// Os anos encerrados, do mais novo para o mais antigo. O ano atual entra quando todas as competições acabam.
+// [{ number, titles: [{name, champion, runnerUp}], moves: [{id, from, to}] }], com ids dos times.
+function seasonChronicle(s){
+  const years=s.history.map((h,k)=>{
+    const next=(s.history[k+1]?.divisions.map(d=>d.rows.map(r=>r[0])) || s.divisions.map(d=>d.ids)).map(ids=>new Set(ids));
+    return {number:h.number,titles:[...h.divisions.map(d=>({name:d.name,champion:d.rows[0]?.[0],runnerUp:d.rows[1]?.[0]})),...(h.cups||[])],
+      moves:h.divisions.flatMap((d,from)=>d.rows.map(r=>({id:r[0],from,to:next.findIndex(x=>x.has(r[0]))})).filter(m=>m.to>=0 && m.to!==from))};
+  });
+  if(seasonFinished(s)) years.push({number:s.number,moves:seasonOutcome(s).moves,titles:[...s.divisions,...s.cups].map((d,i)=>{
+    const t=s.tournaments[i], id=name=>t.teams.find(x=>x.name===name)?.id;
+    return {name:d.name,champion:id(t.champion),runnerUp:id(t.runnerUp)};
+  })});
+  return years.reverse();
+}
+// Força do time em cada temporada de uma liga: { número: força }.
+function powerByYear(s,id){
+  const out={[s.number]:s.teams[id]?.power ?? s.guests[id]?.power};
+  s.history.forEach(h=>h.divisions.forEach(d=>d.rows.forEach(r=>{ if(r[0]===id) out[h.number]=r[1]; })));
+  return out;
+}
 // Correção à mão: vale para os jogos que faltam e vira a nova força original do time.
 function setSeasonPower(s,id,value){
   const t=s.teams[id]; if(!t) return;
