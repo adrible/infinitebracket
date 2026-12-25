@@ -10,6 +10,13 @@
 - Final em jogo único em campo neutro. Prorrogação em ida e volta conta o mando da volta.
 - Dados: nada muda nos resultados já jogados. Só o estilo corrigido à mão é gravado, no campo `style` do time.
 
+## 0.12.0
+
+- Aba "Campeões" na temporada: campeões e vices de cada competição por ano, quem subiu e quem caiu.
+- Página de cada time: títulos, campanha e força por temporada, vitórias, maior vitória e maior derrota. Abre ao tocar no nome do time.
+- A página conta também as edições antigas salvas em Campeonatos.
+- Código: `js/telas-historico.js`.
+
 ## 0.11.0
 
 - Copas nas temporadas: Copa do Brasil (32 times, mata-mata) e Libertadores (32 times, grupos e mata-mata), com vagas pela classificação do ano anterior.

@@ -266,6 +266,19 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 #season .tabs{margin-top:-8px}
 .rank-row .move-to{font-size:16px}
 .group>h3{padding-bottom:8px}
+[data-team]{cursor:pointer}
+.team-hero{display:flex;align-items:center;gap:16px}
+.team-hero .headline{padding:0}
+.standings.campaigns thead th:first-child{width:17%}
+.standings.campaigns thead th:nth-child(3){width:25%}
+.standings.campaigns thead th:last-child{width:14%}
+.standings.campaigns th,.standings.campaigns td{height:34px}
+.standings.campaigns .pos{width:auto;min-width:32px;padding:0 6px}
+.rank-row:has(>.grow){padding-block:6px}
+.rank-row .grow small{display:block}
+.year+.year{margin-top:18px}
+.year .list-card{min-height:50px}
+.year p{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
 .crest-row{display:flex;flex-wrap:wrap;gap:10px 14px;padding:4px 0 8px}
 .form-grid .full{grid-column:1/-1}
 
@@ -403,4 +416,8 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 @media (hover:hover){
   .primary:hover,.big-action:hover{background:#FFD95F}
   .secondary:hover,.quick-card:hover,button.list-card:hover,.team-pick:hover{background:var(--line)}
+}
+@media (min-width:900px){
+  #teamPage .groups{grid-template-rows:auto 1fr}
+  #teamPage .group.tall{grid-row:span 2}
 }

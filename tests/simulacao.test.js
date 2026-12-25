@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -282,6 +282,33 @@ test("copas em ligas pequenas ajustam o tamanho ou explicam o problema",()=>{
   assert.ok(make({on:false,name:""},{on:true,name:"M",source:"europaElite",spots:2}).error);
   assert.ok(make({on:true,name:" "},{on:false}).error);
   assert.equal(x.data.seasons.length,1);
+});
+
+test("campeões por temporada batem com as edições e com quem mudou de divisão",()=>{
+  const {x,s}=newBrasil(), seen=[];
+  for(let y=0;y<6;y++){ x.simulateSeason(s); seen.unshift({champions:s.tournaments.map(t=>t.champion),moves:plain(x.seasonOutcome(s).moves).map(m=>`${m.id}${m.from}${m.to}`).sort()}); if(y<5) x.advanceSeason(s); }
+  const years=x.seasonChronicle(s), who=id=>(s.teams[id]||s.guests[id]).name;
+  assert.deepEqual([...years.map(y=>y.number)],[6,5,4,3,2,1]);
+  years.forEach((y,i)=>{
+    assert.deepEqual([...y.titles.map(t=>who(t.champion))],[...seen[i].champions]);
+    assert.deepEqual([...y.moves.map(m=>`${m.id}${m.from}${m.to}`)].sort(),seen[i].moves);
+  });
+  // A página do time soma o mesmo que as edições, em todos os times.
+  const all=[...Object.values(s.teams),...Object.values(s.guests)].map(t=>[t,x.teamHistory(t.name)]);
+  assert.equal(all.reduce((n,[,h])=>n+h.campaigns.filter(c=>c.champion).length,0),30);
+  assert.equal(all.reduce((n,[,h])=>n+h.w-h.l,0),0);
+  assert.equal(all.reduce((n,[,h])=>n+h.gf-h.ga,0),0);
+  for(const [t,h] of all.filter(([t])=>s.teams[t.id])){
+    assert.equal(h.campaigns.filter(c=>c.position).length,6);
+    assert.equal(Object.keys(x.powerByYear(s,t.id)).length,6);
+    assert.ok(!h.bestWin || h.bestWin.own>h.bestWin.other);
+  }
+});
+test("página do time conta edições antigas",()=>{
+  const x=brocket({"brocket-0-7":JSON.stringify({competitions:[{id:"c",name:"Copa",editions:[{id:"e",name:"Copa — 2025",champion:"A",runnerUp:"B",teams:["A","B"],matches:[{home:"B",away:"A",homeGoals:1,awayGoals:1,winner:"A",stage:"Final",pens:{a:3,b:4}},{home:"A",away:"B",homeGoals:4,awayGoals:0,stage:"Grupo A - Rodada 1"}]}]}]})});
+  const h=x.teamHistory("A");
+  assert.deepEqual([h.w,h.d,h.l,h.gf,h.ga,h.campaigns[0].label,h.campaigns[0].champion,h.bestWin.own,h.rival.times],[2,0,0,5,1,"2025",true,4,2]);
+  assert.equal(x.teamHistory("C").campaigns.length,0);
 });
 
 // ---------- Motor de partidas ----------

@@ -1,12 +1,12 @@
 // Telas das temporadas: criar, acompanhar o ano e virar para o próximo.
 
 let currentSeasonId=null;   // liga aberta na tela
-let seasonTab="year";       // "year" ou "teams"
+let seasonTab="year";       // "year", "champions" ou "teams"
 let seasonDraft=null;       // formulário de criação
 let seasonDivision=0;       // divisão mostrada na aba Times
 
 function currentSeason(){ return data.seasons.find(s=>s.id===currentSeasonId) || null; }
-function crestName(t,size=22){ return teamNameWithCrest(t,{size}); }
+function crestName(t,size=22){ return teamLink(t,size); }
 
 function renderSeasons(){
   data.seasons.forEach(s=>{ if(!s.tournaments) startSeason(s); });
@@ -15,6 +15,7 @@ function renderSeasons(){
   $("#seasonList").innerHTML=cards || `<div class="empty-card"><strong>Nenhuma temporada criada</strong><small>Ligue divisões com acesso e rebaixamento e jogue um ano depois do outro.</small></div>`;
   $("#homeSeasons").innerHTML=cards;
   const screen=document.body.dataset.screen;
+  if(screen==="teamPage") renderTeamPage();
   if(screen==="season") renderSeason();
   if(screen==="seasonEnd") renderSeasonEnd();
   if(screen==="seasonCreate") renderSeasonCreate();
@@ -67,7 +68,7 @@ function renderSeason(){
   setHeader(s.name,`Temporada ${s.number}`);
   const tab=(id,name)=>`<button class="tab ${seasonTab===id?"active":""}" data-season-tab="${id}" aria-pressed="${seasonTab===id}">${name}</button>`;
   const done=seasonFinished(s);
-  box.innerHTML=`<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Temporada")}${tab("teams","Times")}</div>${seasonTab==="teams"?seasonTeamsMarkup(s):seasonYearMarkup(s)}<div class="dock">${done
+  box.innerHTML=`<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Temporada")}${tab("champions","Campeões")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
     ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
     : `<button class="primary" data-season-action="simulate">Simular o que falta</button><button class="secondary" data-season-action="next">Próxima temporada</button>`}</div>`;
 }
