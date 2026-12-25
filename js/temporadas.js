@@ -3,11 +3,14 @@
 // Uma liga com temporadas guarda:
 //   teams      {id: {id, name, short, crest, source, base, power}}, base é a força para onde o time tende a voltar
 //   divisions  [{name, competitionId, ids, up}], da primeira para a última; up é quantos sobem para a divisão de cima
-//   tournaments um torneio de pontos corridos por divisão, só da temporada atual
+//   cups       [{kind, name, competitionId, ids, ...}], ids são os classificados para a copa desta temporada
+//   guests     {id: time}, adversários de fora que completam a copa continental
+//   tournaments primeiro um por divisão, depois um por copa, só da temporada atual
 //   history    [{number, divisions: [{name, rows: [[id, força], ...]}]}], na ordem da classificação final
 
 const MAX_POWER_CHANGE=3;
-const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:20,up:4}]};
+const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:20,up:4}],
+  national:{on:true,name:"Copa do Brasil"},continental:{on:true,name:"Libertadores",source:"sulamericanos",spots:6}};
 
 // De onde saem os times de uma divisão: um pacote ou a última edição de um campeonato de pontos corridos.
 function leagueCompetitions(){ return data.competitions.filter(c=>c.editions.some(e=>e.leagueTable?.length)); }
@@ -54,18 +57,94 @@ function createSeasons(spec){
   }
   const picked=pickSeasonTeams(rows);
   if(picked.error) return picked;
-  const s={id:uid(),name:spec.name.trim(),number:Math.max(1,Math.floor(Number(spec.number)||1)),fixedPower:!!spec.fixedPower,teams:{},divisions:[],tournaments:null,history:[],createdAt:new Date().toISOString()};
+  const s={id:uid(),name:spec.name.trim(),number:Math.max(1,Math.floor(Number(spec.number)||1)),fixedPower:!!spec.fixedPower,teams:{},guests:{},divisions:[],cups:[],tournaments:null,history:[],createdAt:new Date().toISOString()};
   picked.divisions.flat().forEach(t=>{ s.teams[t.id]=compactCrests({id:t.id,name:t.name,short:t.short||"",crest:t.crest||"",source:t.source||"",power:t.power,base:t.power},data.crests); });
   s.divisions=rows.map((r,i)=>({name:r.name,up:i?r.up:0,ids:picked.divisions[i].map(t=>t.id),competitionId:r.source.startsWith("comp:")?r.source.slice(5):""}));
+  const cups=buildCups(s,spec);
+  if(cups.error) return cups;
+  s.cups=cups.cups; s.guests=cups.guests;
   startSeason(s);
   data.seasons.push(s);
   return {season:s};
 }
+
+// ---------- Copas ----------
+// Nacional: mata-mata com toda a primeira divisão e os melhores das outras.
+// Continental: os primeiros da primeira divisão, o campeão da copa nacional e times de fora.
+const CUP_SIZES=[32,16,8,4];
+function cupSize(available,min){ return CUP_SIZES.find(n=>n<=available && n>=min) || 0; }
+// spec: { national: {on, name}, continental: {on, name, source, spots} }. Devolve { cups, guests } ou { error }.
+function buildCups(s,spec){
+  const cups=[], guests={}, n=spec.national, c=spec.continental, top=s.divisions[0].ids.length;
+  if([n,c].some(x=>x?.on && !x.name.trim())) return {error:"Dê um nome para cada copa."};
+  if(n?.on) cups.push({kind:"national",name:n.name.trim(),size:cupSize(Object.keys(s.teams).length,4)});
+  if(c?.on){
+    const spots=Math.max(1,Number(c.spots)||0), ours=spots+(n?.on?1:0);
+    if(ours>top) return {error:`${c.name}: são ${ours} vagas, mas ${s.divisions[0].name} tem ${top} times. Diminua as vagas.`};
+    const outside=seasonSourceTeams(c.source).filter(t=>!s.teams[t.id]), size=cupSize(ours+outside.length,8);
+    if(!size || size<=ours) return {error:`${c.name}: faltam adversários. A lista escolhida tem ${outside.length} times de fora da sua liga, e a copa precisa de pelo menos ${Math.max(8,CUP_SIZES.filter(x=>x>ours).at(-1)||32)-ours}.`};
+    outside.slice(0,size-ours).forEach(t=>{ guests[t.id]=compactCrests({id:t.id,name:t.name,short:t.short||"",crest:t.crest||"",source:t.source||"",power:t.power,base:t.power},data.crests); });
+    cups.push({kind:"continental",name:c.name.trim(),spots});
+  }
+  // Sem classificação anterior, a força decide. Em uma liga que já tem história, vale a última temporada.
+  const last=s.history.at(-1)?.divisions.map(d=>d.rows.map(r=>r[0]));
+  const tables=last?.length===s.divisions.length ? last : s.divisions.map(d=>[...d.ids].sort((a,b)=>s.teams[b].power-s.teams[a].power));
+  fillCups({...s,cups,guests},tables,null);
+  return {cups,guests};
+}
+// Escreve os classificados de cada copa a partir das tabelas finais, da primeira divisão para a última.
+function fillCups(s,tables,nationalChampion){
+  s.cups.forEach(c=>{ c.ids=c.kind==="national" ? tables.flat().slice(0,c.size) : [...continentalBerths(s,tables[0],nationalChampion),...Object.keys(s.guests)]; });
+}
+// Se o campeão da copa nacional já tem vaga pela tabela, ou ainda não existe, a vaga passa para o próximo colocado.
+function continentalBerths(s,table,nationalChampion){
+  const c=s.cups.find(x=>x.kind==="continental"), byTable=table.slice(0,c.spots);
+  if(!s.cups.some(x=>x.kind==="national")) return byTable;
+  return [...byTable,nationalChampion && !byTable.includes(nationalChampion) ? nationalChampion : table[c.spots]];
+}
+function nationalChampionId(s){
+  const i=s.cups.findIndex(c=>c.kind==="national"), t=s.tournaments[s.divisions.length+i];
+  return i>=0 && t.status==="finished" ? t.teams.find(x=>x.name===t.champion)?.id : null;
+}
+// Quem está ficando com vaga na copa continental da próxima temporada, para marcar a tabela.
+function seasonBerths(t){
+  const s=data.seasons.find(x=>x.id===t.cfg.season.id), c=s?.cups.find(x=>x.kind==="continental");
+  if(!c || !s.tournaments.includes(t)) return null;
+  return {name:c.name,ids:new Set(continentalBerths(s,s.tournaments[0].league.table.map(x=>x.id),nationalChampionId(s)))};
+}
+function addCups(s,spec){
+  const out=buildCups(s,spec);
+  if(out.error || !out.cups.length) return out.error ? out : {error:"Escolha pelo menos uma copa."};
+  s.cups=out.cups; s.guests=out.guests;
+  s.cups.forEach((c,i)=>s.tournaments.push(startCup(s,i)));
+  return {season:s};
+}
+function startCup(s,i){
+  const cup=s.cups[i], c=seasonCompetition(cup,cup.name), n=cup.ids.length, national=cup.kind==="national";
+  const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",saveMode:"history",competitionId:c.id,teamCount:n,
+    upset:"medium",realism:"realistic",legs:"two",finalRule:"single",extraTime:false,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:s.divisions.length+i,cup:cup.kind},
+    ...(national ? {format:"playoffs",bracketShuffle:"shuffle",tiePreset:"brasileirao"}
+      : {format:"groups",groupCount:n/4,groupSize:4,qualifiersPerGroup:2,bestExtraQualifiers:0,groupRelegatedCount:0,groupTurns:"double",groupShuffle:"pots",tiePreset:"grupos"})};
+  cfg.name=autoEditionName(cfg);
+  const list=cup.ids.map(id=>seasonTeam(s.teams[id]||s.guests[id])), teams=national ? orderForBracket(list,cfg) : orderForGroups(list,cfg);
+  const t=newSeasonTournament(cfg,teams);
+  if(national) setupKnockout(t,teams); else setupGroups(t);
+  return t;
+}
+
+// ---------- O ano ----------
+// O campeonato que guarda as edições pode ter sido apagado entre uma temporada e outra.
+function seasonCompetition(owner,name){
+  let c=data.competitions.find(x=>x.id===owner.competitionId);
+  if(!c){ c={id:uid(),name,editions:[]}; owner.competitionId=c.id; data.competitions.push(c); }
+  return c;
+}
+function seasonTeam({base,...t}){ return t; }
+function newSeasonTournament(cfg,teams){
+  return {id:uid(),cfg,teams,status:"running",saved:false,champion:null,runnerUp:null,groups:[],knockout:[],league:null,currentStage:"",createdAt:new Date().toISOString()};
+}
 function seasonDivisionCfg(s,i){
-  const d=s.divisions[i], last=s.divisions.length-1;
-  // O campeonato pode ter sido apagado entre uma temporada e outra.
-  let c=data.competitions.find(x=>x.id===d.competitionId);
-  if(!c){ c={id:uid(),name:`${s.name} ${d.name}`,editions:[]}; d.competitionId=c.id; data.competitions.push(c); }
+  const d=s.divisions[i], last=s.divisions.length-1, c=seasonCompetition(d,`${s.name} ${d.name}`);
   const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",divisionTier:i===0?"top":i===last?"bottom":"middle",
     promotedCount:d.up,relegatedCount:s.divisions[i+1]?.up||0,saveMode:"history",competitionId:c.id,format:"league",teamCount:d.ids.length,leagueTurns:"double",
     tiePreset:"brasileirao",upset:"medium",realism:"realistic",legs:"single",finalRule:"single",extraTime:true,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:i}};
@@ -73,14 +152,16 @@ function seasonDivisionCfg(s,i){
 }
 function startSeason(s){
   s.tournaments=s.divisions.map((d,i)=>{
-    const teams=shuffle(d.ids).map(id=>{ const {base,...t}=s.teams[id]; return t; });
-    const t={id:uid(),cfg:seasonDivisionCfg(s,i),teams,status:"running",saved:false,champion:null,runnerUp:null,groups:[],knockout:[],league:null,currentStage:"",createdAt:new Date().toISOString()};
+    const t=newSeasonTournament(seasonDivisionCfg(s,i),shuffle(d.ids).map(id=>seasonTeam(s.teams[id])));
     setupLeague(t);
     return t;
   });
+  s.cups.forEach((c,i)=>s.tournaments.push(startCup(s,i)));
 }
+function tournamentStarted(t){ return allTournamentMatches(t).some(m=>m.played); }
+function leagueTournaments(s){ return s.tournaments.slice(0,s.divisions.length); }
 function seasonFinished(s){ return s.tournaments.every(t=>t.status==="finished"); }
-function seasonStarted(s){ return s.tournaments.some(t=>t.league.rounds.some(r=>r.matches.some(m=>m.played))); }
+function seasonStarted(s){ return s.tournaments.some(tournamentStarted); }
 function simulateSeason(s){
   s.tournaments.forEach(t=>{ if(t.status!=="finished"){ playAll(t); saveEdition(t); } });
 }
@@ -97,9 +178,9 @@ function nextPower(s,rows){
   });
 }
 // O que acontece se a temporada acabar com as tabelas de agora. Não muda nada.
-// { moves: [{id, from, to}], divisions: [[ids]], powers: {id: força} }
+// { moves: [{id, from, to}], divisions: [[ids]], powers: {id: força}, berths: [ids na copa continental] }
 function seasonOutcome(s){
-  const tables=s.tournaments.map(t=>t.league.table), last=tables.length-1;
+  const tables=leagueTournaments(s).map(t=>t.league.table), last=tables.length-1;
   const divisions=tables.map(()=>[]), moves=[];
   tables.forEach((table,i)=>{
     const up=i?s.divisions[i].up:0, down=i<last?s.divisions[i+1].up:0;
@@ -110,14 +191,19 @@ function seasonOutcome(s){
     });
   });
   const powers=Object.fromEntries(s.fixedPower ? Object.values(s.teams).map(t=>[t.id,t.power]) : tables.flatMap(t=>nextPower(s,t)));
-  return {moves,divisions,powers};
+  const berths=s.cups.some(c=>c.kind==="continental") ? continentalBerths(s,tables[0].map(x=>x.id),nationalChampionId(s)) : [];
+  return {moves,divisions,powers,berths};
 }
 function advanceSeason(s){
   if(!seasonFinished(s)) return false;
   const out=seasonOutcome(s);
-  s.history.push({number:s.number,divisions:s.tournaments.map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power])}))});
+  const id=(t,name)=>t.teams.find(x=>x.name===name)?.id;
+  fillCups(s,leagueTournaments(s).map(t=>t.league.table.map(x=>x.id)),nationalChampionId(s));
+  s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power])}))});
   s.divisions.forEach((d,i)=>{ d.ids=out.divisions[i]; });
   Object.entries(out.powers).forEach(([id,p])=>{ s.teams[id].power=p; });
+  // Os adversários de fora não jogam a liga: a força deles só oscila perto da original.
+  if(!s.fixedPower) Object.values(s.guests).forEach(t=>{ t.power=clamp(t.power+Math.round((crestHash(`${s.id}:${s.number}:${t.id}`)%2001)/1000-1+(t.base-t.power)*.25),1,100); });
   s.number++;
   startSeason(s);
   return true;
@@ -126,5 +212,5 @@ function advanceSeason(s){
 function setSeasonPower(s,id,value){
   const t=s.teams[id]; if(!t) return;
   t.power=t.base=clamp(Math.round(Number(value))||t.power,1,100);
-  s.tournaments.forEach(x=>[...x.teams,...x.league.teams,...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) y.power=t.power; }));
+  s.tournaments.forEach(x=>[...x.teams,...(x.league?.teams||[]),...x.groups.flatMap(g=>[...g.teams,...g.table]),...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) y.power=t.power; }));
 }
