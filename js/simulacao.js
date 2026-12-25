@@ -35,9 +35,17 @@ function applyPositionDeltas(t,before){
   (t.groups||[]).forEach(g=>(g.table.length?g.table:g.teams).forEach((x,i)=>x.posDelta=(before.groups[x.id]||i+1)-(i+1)));
   if(t.league) (t.league.table.length?t.league.table:t.league.teams).forEach((x,i)=>x.posDelta=(before.league[x.id]||i+1)-(i+1));
 }
+// Quando a chave não fecha, os primeiros da lista entram direto e os demais jogam a preliminar.
+function splitPreliminary(teams){
+  const cut=isPowerOfTwo(teams.length) ? 0 : 2*prevPowerOfTwo(teams.length)-teams.length;
+  return {byes:teams.slice(0,cut),prelim:teams.slice(cut)};
+}
 function orderForBracket(teams,c){
   if(c.bracketShuffle==="strength"){
-    const s=[...teams].sort((a,b)=>b.power-a.power), out=[]; while(s.length){ out.push(s.shift()); if(s.length) out.push(s.pop()); } return out;
+    // Os mais fortes pulam a preliminar; nos jogos, o mais forte que resta pega o mais fraco.
+    const {byes,prelim}=splitPreliminary([...teams].sort((a,b)=>b.power-a.power)), out=[...byes];
+    while(prelim.length){ out.push(prelim.shift()); if(prelim.length) out.push(prelim.pop()); }
+    return out;
   }
   return shuffle(teams);
 }
@@ -118,10 +126,9 @@ function setupKnockout(t, orderedTeams){
     t.autoAdjustment=null;
     return;
   }
-  const target=prevPowerOfTwo(teams.length), prelimMatches=teams.length-target, prelimTeamsCount=prelimMatches*2;
-  const byes=teams.slice(0,teams.length-prelimTeamsCount), prelimTeams=teams.slice(teams.length-prelimTeamsCount);
-  t.knockout=[{...round("Rodada preliminar", seeded?seededPairs(prelimTeams):sequentialPairs(shuffle(prelimTeams))), byes}];
-  t.autoAdjustment={classified:teams.length,target,byes:byes.length,prelimTeams:prelimTeams.length,prelimWinners:prelimMatches};
+  const {byes,prelim}=splitPreliminary(teams);
+  t.knockout=[{...round("Rodada preliminar", seeded?seededPairs(prelim):sequentialPairs(prelim)), byes}];
+  t.autoAdjustment={classified:teams.length,target:prevPowerOfTwo(teams.length),byes:byes.length,prelimTeams:prelim.length,prelimWinners:prelim.length/2};
 }
 function setupLeague(t){
   const teams=t.teams.map(blankStats), rounds=[], base=[...teams];

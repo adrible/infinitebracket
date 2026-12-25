@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -43,6 +43,19 @@ test("todo tamanho de torneio termina, sem grupo vazio ou de um time",()=>{
     b.playAll(t);
     assert.equal(t.status,"finished",`${format} ${n}`);
     assert.ok(t.champion);
+  }
+});
+test("cabeças de chave por força: só os mais fortes pulam a preliminar, e a prévia vale",()=>{
+  for(let n=3;n<=64;n++){
+    const c={format:"playoffs",bracketShuffle:"strength"}, list=Array.from({length:n},(_,i)=>({id:`t${i}`,name:`Time ${i}`,power:100-i})).sort(()=>Math.random()-.5);
+    const t={cfg:c,teams:b.orderForBracket(list,c),groups:[],knockout:[]};
+    b.setupKnockout(t,t.teams);
+    const r=t.knockout[0], byes=r.byes||[], power=x=>x.power, games=r.matches.map(m=>[m.home.id,m.away.id]);
+    assert.equal(new Set([...byes.map(x=>x.id),...games.flat()]).size,n);
+    assert.deepEqual(plain([...byes.map(x=>x.id),...games.flat()]),plain(t.teams.map(x=>x.id)));
+    assert.deepEqual(plain(byes.map(power)),Array.from({length:byes.length},(_,i)=>100-i));
+    // Em cada jogo, o mais forte que resta pega o mais fraco que resta.
+    r.matches.forEach((m,i)=>assert.deepEqual([m.home.power,m.away.power],[100-byes.length-i,100-(n-1)+i]));
   }
 });
 test("primeiro colocado não pega outro primeiro nem time do próprio grupo",()=>{

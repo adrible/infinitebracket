@@ -1,4 +1,10 @@
-# Brocket 0.14.0
+# Brocket 0.14.1
+
+## 0.14.1
+
+- "Cabeças de chave por força": quando a quantidade de times exige rodada preliminar, só os times mais fortes entram direto. Antes, times fracos também pulavam a preliminar.
+- A prévia do mata-mata mostra quem entra direto e os jogos da preliminar, iguais aos do torneio criado.
+- Dados: torneios já criados continuam como estão.
 
 ## 0.14.0
 
