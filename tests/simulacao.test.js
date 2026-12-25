@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -99,7 +99,9 @@ test("editar grupo encerrado refaz o mata-mata só se os classificados mudarem",
   assert.equal(g.table[0].id,last);
   assert.ok(lost>=7);
   assert.notEqual(t.knockout[0],first);
-  const kept=t.knockout[0], top=g.matches.find(m=>m.home.id===last||m.away.id===last);
+  const kept=t.knockout[0], bottom=g.table.at(-1).id;
+  // Contra o último colocado: um gol a mais não pode trocar o segundo com o terceiro pelo saldo.
+  const top=g.matches.find(m=>[m.home.id,m.away.id].includes(last) && [m.home.id,m.away.id].includes(bottom));
   b.applyManualResult(t,top.id,{homeGoals:top.home.id===last?10:0,awayGoals:top.away.id===last?10:0});
   assert.equal(t.knockout[0],kept);
 });
@@ -280,4 +282,83 @@ test("copas em ligas pequenas ajustam o tamanho ou explicam o problema",()=>{
   assert.ok(make({on:false,name:""},{on:true,name:"M",source:"europaElite",spots:2}).error);
   assert.ok(make({on:true,name:" "},{on:false}).error);
   assert.equal(x.data.seasons.length,1);
+});
+
+// ---------- Motor de partidas ----------
+const club=(name,power=80,style=0)=>({id:name,name,power,style});
+const rates=(home,away,cfg={},context={},n=40000)=>{
+  const r={home:0,draw:0,away:0,goals:0,rout:0};
+  for(let i=0;i<n;i++){ const g=b.playSingle(home,away,cfg,context), d=g.homeGoals-g.awayGoals; r[d>0?"home":d?"away":"draw"]++; r.goals+=g.homeGoals+g.awayGoals; if(Math.max(g.homeGoals,g.awayGoals)>4) r.rout++; }
+  return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v/n]));
+};
+const near=(x,target,tolerance,what)=>assert.ok(Math.abs(x-target)<=tolerance,`${what}: ${x}, esperado ${target}`);
+test("motor: resultados perto dos do Brasileirão real",()=>{
+  const even=rates(club("a"),club("b"));
+  near(even.home,.476,.015,"mandante"); near(even.draw,.265,.015,"empate"); near(even.goals,2.4,.08,"gols"); near(even.rout,.02,.006,"goleadas");
+  near(rates(club("a",90),club("b")).home,.637,.015,"favorito em casa");
+});
+test("motor: as opções de zebra e de realismo mudam o jogo na ordem certa",()=>{
+  const wins=["low","medium","high","chaos"].map(upset=>rates(club("a",90),club("b"),{upset}).home);
+  assert.ok(wins.every((x,i)=>!i || x<wins[i-1]-.02),wins.join());
+  const goals=["realistic","normal","chaotic"].map(realism=>rates(club("a"),club("b"),{realism}).goals);
+  assert.ok(goals.every((x,i)=>!i || x>goals[i-1]+.1),goals.join());
+});
+test("motor: a final em jogo único é neutra; as outras fases e a final em ida e volta não",()=>{
+  const share=(cfg,final)=>{ let n=0; for(let i=0;i<30000;i++) if(b.playKnockout(club("a"),club("b"),cfg,final).winner.id==="a") n++; return n/30000; };
+  const single={legs:"single",finalRule:"single",extraTime:true,penalties:true};
+  near(share(single,true),.5,.015,"final");
+  assert.ok(share(single,false)>.57);
+  assert.equal(b.playKnockout(club("a"),club("b"),{...single,legs:"two",finalRule:"same"},true).legs.length,2);
+  assert.equal(b.playKnockout(club("a"),club("b"),{...single,legs:"two"},true).legs,undefined);
+});
+test("motor: ataque e defesa mudam os gols, e a média é sempre a força",()=>{
+  const open=rates(club("a",80,10),club("b",80,10)), closed=rates(club("a",80,-10),club("b",80,-10));
+  assert.ok(open.goals>closed.goals+.8,`${open.goals} ${closed.goals}`);
+  for(const t of b.packs.brasileiros.teams.map(([name,power])=>({name,power}))){
+    assert.equal(b.teamAttack(t)+b.teamDefense(t),t.power*2);
+    assert.ok(Math.abs(b.teamAttack(t)-t.power)<=4);
+  }
+  const t=club("a",80,2);
+  assert.equal(b.styleFor(t,"attack","86"),6); assert.equal(b.styleFor(t,"defense","86"),-6);
+  assert.equal(b.styleFor(t,"attack",""),2); assert.equal(b.styleFor(t,"attack","999"),15);
+});
+test("fase: sai dos últimos 5 jogos, conta resultado digitado e nunca passa de 3",()=>{
+  const t=create("league",6,{leagueTurns:"double"});
+  t.teams.concat(t.league.teams).forEach(x=>{ x.power=80; });
+  assert.equal(b.teamForms(t).size,0);
+  const id=t.league.teams[0].id, games=b.allTournamentMatches(t).filter(m=>m.home.id===id || m.away.id===id);
+  const result=(m,win)=>b.applyManualResult(t,m.id,(m.home.id===id)===win?{homeGoals:3,awayGoals:0}:{homeGoals:0,awayGoals:3});
+  games.slice(0,5).forEach(m=>result(m,true));
+  const good=b.teamForms(t).get(id); assert.ok(good>2.5 && good<=3,String(good));
+  games.slice(5).forEach(m=>result(m,false));
+  const bad=b.teamForms(t).get(id); assert.ok(bad<-2.5 && bad>=-3,String(bad));
+  const up=rates(club("a"),club("b"),{},{form:new Map([["a",3]])}).home, down=rates(club("a"),club("b"),{},{form:new Map([["a",-3]])}).home;
+  assert.ok(up>down+.05);
+});
+test("ataque corrigido na temporada vale nos jogos que faltam, é salvo e segue no ano seguinte",()=>{
+  const x=brocket(), {season:s}=x.createSeasons({...x.SEASON_PRESET,number:1}), id=s.divisions[0].ids[0], power=s.teams[id].power;
+  x.setSeasonStyle(s,id,"attack",String(power+9));
+  assert.equal(s.teams[id].power,power);
+  assert.ok(s.tournaments.flatMap(t=>b.allTournamentMatches(t)).flatMap(m=>[m.home,m.away]).filter(y=>y.id===id).every(y=>y.style===9));
+  x.save();
+  const again=brocket(Object.fromEntries(x.store)), s2=again.data.seasons[0];
+  assert.equal(s2.teams[id].style,9);
+  again.simulateSeason(s2); again.advanceSeason(s2);
+  assert.equal(s2.teams[id].style,9);
+  assert.equal(again.teamAttack(s2.tournaments.flatMap(t=>t.teams).find(y=>y.id===id)),s2.teams[id].power+9);
+});
+test("ano do time: espalha a tabela da liga, repete nas copas da temporada e não entra em torneio avulso",()=>{
+  const names=b.packs.brasileiros.teams.map(([name,power])=>({...club(name,power),style:undefined}));
+  let first=0, last=0; const n=60;
+  for(let i=0;i<n;i++){
+    const t={id:`liga${i}`,cfg:{format:"league",leagueTurns:"double"},teams:names.map(x=>({...x})),status:"running",groups:[],knockout:[]};
+    b.setupLeague(t); b.playAll(t);
+    first+=t.league.table[0].pts/n; last+=t.league.table.at(-1).pts/n;
+  }
+  near(first,77.6,3.5,"campeão"); near(last,26,3.5,"último");
+  const team=names[0], season=number=>({id:"s",number});
+  const inLeague=b.yearBoost({cfg:{format:"league",season:season(1)}},team);
+  assert.equal(b.yearBoost({cfg:{format:"groups",season:season(1)}},team),inLeague);
+  assert.notEqual(b.yearBoost({cfg:{format:"league",season:season(2)}},team),inLeague);
+  assert.equal(b.yearBoost({id:"x",cfg:{format:"playoffs"}},team),0);
 });

@@ -201,7 +201,7 @@ function advanceIfNeeded(t){
 function finishTournament(t, finalMatch){
   t.status="finished"; t.champion=finalMatch.winner.name; t.runnerUp=finalMatch.loser?.name || "—"; t.finishedAt=new Date().toISOString();
 }
-function playGroupOrLeague(a,b,c){ const r=playSingle(a,b,c,true); return {...r,winner:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?a:b),loser:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?b:a),meta:""}; }
+function playGroupOrLeague(a,b,c,form){ const r=playSingle(a,b,c,{form}); return {...r,winner:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?a:b),loser:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?b:a),meta:""}; }
 function twoLegMeta(a,b,l1,l2Home,l2Away,notes=[]){
   return notes.join(" • ");
 }
@@ -209,15 +209,16 @@ function legDetail(home,away,hg,ag){
   return {home, away, homeGoals:hg, awayGoals:ag};
 }
 
-function playKnockout(a,b,c,isFinal){
+function playKnockout(a,b,c,isFinal,form){
   const two = c.legs==="two" && !(isFinal && c.finalRule==="single");
   if(!two){
-    let r=playSingle(a,b,c,true), hg=r.homeGoals, ag=r.awayGoals;
+    const context={neutral:isFinal,form};   // final em jogo único: campo neutro
+    let r=playSingle(a,b,c,context), hg=r.homeGoals, ag=r.awayGoals;
     let meta="Jogo único";
     let usedET=false;
     if(hg===ag && c.extraTime){
-      const et=extraGoals(a,b,c);
-      hg+=et.a; ag+=et.b;
+      const et=extraGoals(a,b,c,context);
+      hg+=et.homeGoals; ag+=et.awayGoals;
       usedET=true;
       meta="A.P.";
     }
@@ -236,7 +237,7 @@ function playKnockout(a,b,c,isFinal){
     return {homeGoals:hg,awayGoals:ag,winner:win?a:b,loser:win?b:a,meta};
   }
 
-  const l1=playSingle(a,b,c,true), l2=playSingle(b,a,c,true);
+  const l1=playSingle(a,b,c,{form}), l2=playSingle(b,a,c,{form});
   let l2Home=l2.homeGoals, l2Away=l2.awayGoals; // volta: casa é b, visitante é a
   let ga=l1.homeGoals+l2Away, gb=l1.awayGoals+l2Home;
   let usedET=false;
@@ -252,11 +253,11 @@ function playKnockout(a,b,c,isFinal){
   }
 
   if(ga===gb && c.extraTime){
-    const et=extraGoals(a,b,c);
-    l2Away+=et.a;
-    l2Home+=et.b;
-    ga+=et.a;
-    gb+=et.b;
+    const et=extraGoals(b,a,c,{form});   // a prorrogação é na casa de quem joga a volta
+    l2Away+=et.awayGoals;
+    l2Home+=et.homeGoals;
+    ga+=et.awayGoals;
+    gb+=et.homeGoals;
     usedET=true;
   }
 
@@ -283,66 +284,86 @@ function playKnockout(a,b,c,isFinal){
   const win=ga>gb;
   return {homeGoals:ga,awayGoals:gb,winner:win?a:b,loser:win?b:a,meta,legs};
 }
-function playSingle(a,b,c,allowDraw){
-  const diff=(a.power||70)-(b.power||70);
 
-  // 0.8.4.2: motor universal de placares.
-  // A mesma lógica vale para liga, grupos, mata-mata e ida/volta.
-  // A diferença de força altera a chance antes do placar sair; o placar final não é reduzido depois.
-  const realism=c.realism||"realistic";
-  const upset=c.upset||"medium";
-  const base={realistic:1.16,normal:1.28,chaotic:1.48}[realism] ?? 1.16;
-  const strength={low:1.95,medium:1.62,high:1.22,chaos:.82}[upset] ?? 1.62;
-  const volatility={low:.10,medium:.16,high:.26,chaos:.42}[upset] ?? .16;
+// ---------- Motor de placares ----------
+// Os números foram ajustados com os jogos do Brasileirão de 2017 a 2026: "Média" e "Realista" ficam perto deles.
+// weight: quanto pesa cada ponto de diferença de força. luck: quanto o dia do time muda os gols esperados.
+const UPSET_LEVELS={low:{weight:.034,luck:0},medium:{weight:.026,luck:.05},high:{weight:.018,luck:.15},chaos:{weight:.009,luck:.25}};
+const SCORE_LEVELS={realistic:{goals:1.19,luck:0},normal:{goals:1.32,luck:.05},chaotic:{goals:1.55,luck:.2}};
+const HOME_EDGE=.19, MAX_GOALS=9, AUTO_STYLE=4, MAX_STYLE=15;
+function upsetLevel(c){ return UPSET_LEVELS[c?.upset] || UPSET_LEVELS.medium; }
+function scoreLevel(c){ return SCORE_LEVELS[c?.realism] || SCORE_LEVELS.realistic; }
 
-  const homeAdv=.12;
-  const form=(Math.random()*2-1)*volatility;
-  const split=(diff/100)*strength;
-  let homeXg=base + homeAdv + split + form;
-  let awayXg=base - homeAdv - split - form;
-
-  // Azarão ainda pode ganhar, mas a explosão ofensiva contra favorito grande fica rara.
-  const gap=Math.abs(diff);
-  if(gap>=10){
-    const damp=clamp((gap-10)/42,0,.42);
-    if(diff>0 && awayXg>base*.95) awayXg*=1-damp;
-    if(diff<0 && homeXg>base*.95) homeXg*=1-damp;
-  }
-
-  // Empates e placares comuns precisam aparecer bastante no futebol real.
-  homeXg=clamp(homeXg,0.28,2.85);
-  awayXg=clamp(awayXg,0.28,2.85);
-  let hg=sampleGoals(homeXg,realism), ag=sampleGoals(awayXg,realism);
-
-  if(!allowDraw && hg===ag){
-    const winHome=Math.random()+diff/170>.5;
-    if(winHome) hg++; else ag++;
-  }
-
-  return {homeGoals:clamp(hg,0,9),awayGoals:clamp(ag,0,9)};
+// Estilo: quantos pontos o ataque fica acima da força; a defesa fica o mesmo tanto abaixo.
+// Sem correção à mão, sai do nome do time e é sempre o mesmo.
+function teamStyle(t){
+  if(Number.isFinite(t.style)) return clamp(t.style,-MAX_STYLE,MAX_STYLE);
+  return Math.round(((crestHash(`estilo:${slug(t.name)}`)%2001)/1000-1)*AUTO_STYLE);
 }
-function sampleGoals(lambda,realism){
-  const raw=poisson(lambda);
-  const chaos=realism==="chaotic";
-  const normal=realism==="normal";
-  if(!chaos && raw>=5 && Math.random()<.72) return 4;
-  if(!chaos && raw===4 && Math.random()<.18) return 3;
-  if(normal && raw>=6 && Math.random()<.45) return 5;
-  return clamp(raw,0,chaos?9:7);
+function teamAttack(t){ return (t.power||70)+teamStyle(t); }
+function teamDefense(t){ return (t.power||70)-teamStyle(t); }
+// Corrigir um lado move o outro, porque a média dos dois é a força.
+function styleFor(t,side,value){
+  const power=t.power||70, n=Number(value);
+  if(`${value}`.trim()==="" || !Number.isFinite(n)) return teamStyle(t);
+  return clamp(Math.round(side==="attack" ? n-power : power-n),-MAX_STYLE,MAX_STYLE);
+}
+
+// Fase: média de pontos acima ou abaixo do esperado nos últimos jogos do campeonato, em pontos de força.
+// Sai sempre dos resultados, então não é gravada e acompanha as correções à mão.
+const FORM_GAMES=5, FORM_WEIGHT=2.5, MAX_FORM=3, FORM_MARK=2;
+function expectedPoints(a,b,c,neutral){ return clamp(1.37+(neutral?0:.32)+((a.power||70)-(b.power||70))*upsetLevel(c).weight*1.6,.2,2.75); }
+function teamForms(t){
+  const last=new Map();
+  const add=(team,surprise)=>{ const list=last.get(team.id)||[]; list.push(surprise); if(list.length>FORM_GAMES) list.shift(); last.set(team.id,list); };
+  const points=(x,y)=>x>y?3:x===y?1:0;
+  allTournamentMatches(t).filter(m=>m.played).forEach(m=>(m.legs?.length===2 ? m.legs : [m]).forEach(g=>{
+    const neutral=g===m && isFinalStage(m.stage);
+    add(g.home,points(g.homeGoals,g.awayGoals)-expectedPoints(g.home,g.away,t.cfg,neutral));
+    add(g.away,points(g.awayGoals,g.homeGoals)-(neutral?expectedPoints(g.away,g.home,t.cfg,true):2.74-expectedPoints(g.home,g.away,t.cfg,false)));
+  }));
+  return new Map([...last].map(([id,list])=>[id,clamp(list.reduce((x,y)=>x+y,0)/FORM_GAMES*FORM_WEIGHT,-MAX_FORM,MAX_FORM)]));
+}
+// Ano do time: nas ligas e temporadas, cada time rende um pouco acima ou abaixo da força durante o ano todo.
+// Sai do ano e do nome, então é igual nas copas da mesma temporada e não é gravado.
+// Um ano ruim pesa mais do que um ano bom: nas ligas de verdade, o último fica mais longe do meio do que o campeão.
+const GOOD_YEAR=4, BAD_YEAR=6.5;
+function yearBoost(t,team){
+  const s=t.cfg.season;
+  if(!s && t.cfg.format!=="league") return 0;
+  const luck=i=>(crestHash(`ano:${i}:${s?`${s.id}:${s.number}`:t.id||""}:${team.id}`)%10007+.5)/10007;
+  const year=clamp(Math.sqrt(-2*Math.log(luck(1)))*Math.cos(2*Math.PI*luck(2)),-2.5,2);
+  return year*(year>0?GOOD_YEAR:BAD_YEAR);
+}
+// O que soma na força de cada time nesta partida: a fase e o ano.
+function matchBoosts(t){
+  const forms=teamForms(t);
+  return new Map(t.teams.map(x=>[x.id,(forms.get(x.id)||0)+yearBoost(t,x)]));
+}
+function formMark(value){ return value>=FORM_MARK ? "good" : value<=-FORM_MARK ? "bad" : ""; }
+
+// Gols esperados de cada lado. context: { neutral, form }, form é o mapa de matchBoosts.
+function expectedGoals(a,b,c,{neutral=false,form}={}){
+  const w=upsetLevel(c).weight, edge=neutral?0:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
+  const goals=(attack,defense,extra)=>scoreLevel(c).goals*Math.exp(w*(attack-defense)+extra);
+  return {home:goals(teamAttack(a),teamDefense(b),w*phase+edge),away:goals(teamAttack(b),teamDefense(a),-w*phase-edge)};
+}
+function gaussian(){ return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()); }
+function playSingle(a,b,c,context){
+  const x=expectedGoals(a,b,c,context), luck=upsetLevel(c).luck+scoreLevel(c).luck;
+  const score=goals=>clamp(poisson(goals*Math.exp(gaussian()*luck)),0,MAX_GOALS);
+  return {homeGoals:score(x.home),awayGoals:score(x.away)};
 }
 function poisson(lambda){
-  const L=Math.exp(-Math.max(.05,lambda));
+  const L=Math.exp(-clamp(lambda,.05,12));
   let k=0, p=1;
-  do{ k++; p*=Math.random(); }while(p>L && k<12);
+  do{ k++; p*=Math.random(); }while(p>L);
   return k-1;
 }
-function extraGoals(a,b,c){
-  const diff=(a.power||70)-(b.power||70);
-  const base=.24;
-  const strength={low:.38,medium:.30,high:.22,chaos:.16}[c.upset||"medium"] ?? .30;
-  const hx=clamp(base + (diff/100)*strength, .06, .62);
-  const ax=clamp(base - (diff/100)*strength, .06, .62);
-  return {a:clamp(poisson(hx),0,3),b:clamp(poisson(ax),0,3)};
+// Meia hora de jogo, com times cansados: cerca de um quinto dos gols de uma partida.
+function extraGoals(a,b,c,context){
+  const x=expectedGoals(a,b,c,context), score=goals=>clamp(poisson(goals*.2),0,3);
+  return {homeGoals:score(x.home),awayGoals:score(x.away)};
 }
 function pens(a,b){ const bias=((a.power||70)-(b.power||70))/220, winA=Math.random()+bias>.5, base=4+Math.floor(Math.random()*2); return winA?{a:base+1,b:base,winA:true}:{a:base,b:base+1,winA:false}; }
 function updateLeagueTable(t,m){ applyStats(t.league.teams,m); sortLeague(t); }
@@ -427,16 +448,22 @@ function sequentialPairs(teams){
 }
 function roundNumber(stage){ return Number(stage?.match(/Rodada (\d+)/)?.[1]) || 1; }
 // Joga uma partida. Quem chama decide quando avançar de fase, salvar e desenhar.
-function playMatch(t,m){
+function playMatch(t,m,form){
   if(!m || m.played || t.status==="finished") return;
-  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg) : playKnockout(m.home,m.away,t.cfg, m.stage==="Final");
+  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg,form) : playKnockout(m.home,m.away,t.cfg,isFinalStage(m.stage),form);
   Object.assign(m,result,{played:true});
   if(t.currentStage==="league") updateLeagueTable(t,m);
   if(t.currentStage==="groups") updateGroupTable(t,m);
 }
 function playMatches(t,matches){
-  const before=snapshotPositions(t);
-  matches.forEach(m=>playMatch(t,m));
+  const before=snapshotPositions(t), seen=new Set();
+  let form=matchBoosts(t);
+  matches.forEach(m=>{
+    // "Simular grupo" joga várias rodadas de uma vez: a fase é refeita quando um time joga de novo.
+    if(seen.has(m.home.id) || seen.has(m.away.id)){ form=matchBoosts(t); seen.clear(); }
+    seen.add(m.home.id).add(m.away.id);
+    playMatch(t,m,form);
+  });
   advanceIfNeeded(t);
   applyPositionDeltas(t,before);
 }

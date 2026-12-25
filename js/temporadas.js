@@ -1,7 +1,8 @@
 // Temporadas: divisões ligadas, acesso, rebaixamento e força que muda de um ano para o outro. Sem tela aqui.
 //
 // Uma liga com temporadas guarda:
-//   teams      {id: {id, name, short, crest, source, base, power}}, base é a força para onde o time tende a voltar
+//   teams      {id: {id, name, short, crest, source, base, power, style}}, base é a força para onde o time tende a voltar;
+//              style só existe se o ataque ou a defesa foram corrigidos à mão
 //   divisions  [{name, competitionId, ids, up}], da primeira para a última; up é quantos sobem para a divisão de cima
 //   cups       [{kind, name, competitionId, ids, ...}], ids são os classificados para a copa desta temporada
 //   guests     {id: time}, adversários de fora que completam a copa continental
@@ -212,5 +213,14 @@ function advanceSeason(s){
 function setSeasonPower(s,id,value){
   const t=s.teams[id]; if(!t) return;
   t.power=t.base=clamp(Math.round(Number(value))||t.power,1,100);
-  s.tournaments.forEach(x=>[...x.teams,...(x.league?.teams||[]),...x.groups.flatMap(g=>[...g.teams,...g.table]),...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) y.power=t.power; }));
+  updateSeasonTeam(s,id,{power:t.power});
+}
+// side: "attack" ou "defense". O estilo novo acompanha o time nas próximas temporadas.
+function setSeasonStyle(s,id,side,value){
+  const t=s.teams[id]; if(!t) return;
+  t.style=styleFor(t,side,value);
+  updateSeasonTeam(s,id,{style:t.style});
+}
+function updateSeasonTeam(s,id,changes){
+  s.tournaments.forEach(x=>[...x.teams,...(x.league?.teams||[]),...x.groups.flatMap(g=>[...g.teams,...g.table]),...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) Object.assign(y,changes); }));
 }
