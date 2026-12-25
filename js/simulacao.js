@@ -288,7 +288,7 @@ function playKnockout(a,b,c,isFinal,form){
 // ---------- Motor de placares ----------
 // Os números foram ajustados com os jogos do Brasileirão de 2017 a 2026: "Média" e "Realista" ficam perto deles.
 // weight: quanto pesa cada ponto de diferença de força. luck: quanto o dia do time muda os gols esperados.
-const UPSET_LEVELS={low:{weight:.034,luck:.05},medium:{weight:.026,luck:.1},high:{weight:.018,luck:.15},chaos:{weight:.009,luck:.25}};
+const UPSET_LEVELS={low:{weight:.034,luck:0},medium:{weight:.026,luck:.05},high:{weight:.018,luck:.15},chaos:{weight:.009,luck:.25}};
 const SCORE_LEVELS={realistic:{goals:1.19,luck:0},normal:{goals:1.32,luck:.05},chaotic:{goals:1.55,luck:.2}};
 const HOME_EDGE=.19, MAX_GOALS=9, AUTO_STYLE=4, MAX_STYLE=15;
 function upsetLevel(c){ return UPSET_LEVELS[c?.upset] || UPSET_LEVELS.medium; }
@@ -324,9 +324,25 @@ function teamForms(t){
   }));
   return new Map([...last].map(([id,list])=>[id,clamp(list.reduce((x,y)=>x+y,0)/FORM_GAMES*FORM_WEIGHT,-MAX_FORM,MAX_FORM)]));
 }
+// Ano do time: nas ligas e temporadas, cada time rende um pouco acima ou abaixo da força durante o ano todo.
+// Sai do ano e do nome, então é igual nas copas da mesma temporada e não é gravado.
+// Um ano ruim pesa mais do que um ano bom: nas ligas de verdade, o último fica mais longe do meio do que o campeão.
+const GOOD_YEAR=4, BAD_YEAR=6.5;
+function yearBoost(t,team){
+  const s=t.cfg.season;
+  if(!s && t.cfg.format!=="league") return 0;
+  const luck=i=>(crestHash(`ano:${i}:${s?`${s.id}:${s.number}`:t.id||""}:${team.id}`)%10007+.5)/10007;
+  const year=clamp(Math.sqrt(-2*Math.log(luck(1)))*Math.cos(2*Math.PI*luck(2)),-2.5,2);
+  return year*(year>0?GOOD_YEAR:BAD_YEAR);
+}
+// O que soma na força de cada time nesta partida: a fase e o ano.
+function matchBoosts(t){
+  const forms=teamForms(t);
+  return new Map(t.teams.map(x=>[x.id,(forms.get(x.id)||0)+yearBoost(t,x)]));
+}
 function formMark(value){ return value>=FORM_MARK ? "good" : value<=-FORM_MARK ? "bad" : ""; }
 
-// Gols esperados de cada lado. context: { neutral, form }, form é o mapa de teamForms.
+// Gols esperados de cada lado. context: { neutral, form }, form é o mapa de matchBoosts.
 function expectedGoals(a,b,c,{neutral=false,form}={}){
   const w=upsetLevel(c).weight, edge=neutral?0:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
   const goals=(attack,defense,extra)=>scoreLevel(c).goals*Math.exp(w*(attack-defense)+extra);
@@ -441,10 +457,10 @@ function playMatch(t,m,form){
 }
 function playMatches(t,matches){
   const before=snapshotPositions(t), seen=new Set();
-  let form=teamForms(t);
+  let form=matchBoosts(t);
   matches.forEach(m=>{
     // "Simular grupo" joga várias rodadas de uma vez: a fase é refeita quando um time joga de novo.
-    if(seen.has(m.home.id) || seen.has(m.away.id)){ form=teamForms(t); seen.clear(); }
+    if(seen.has(m.home.id) || seen.has(m.away.id)){ form=matchBoosts(t); seen.clear(); }
     seen.add(m.home.id).add(m.away.id);
     playMatch(t,m,form);
   });

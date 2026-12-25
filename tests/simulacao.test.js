@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -346,4 +346,19 @@ test("ataque corrigido na temporada vale nos jogos que faltam, é salvo e segue 
   again.simulateSeason(s2); again.advanceSeason(s2);
   assert.equal(s2.teams[id].style,9);
   assert.equal(again.teamAttack(s2.tournaments.flatMap(t=>t.teams).find(y=>y.id===id)),s2.teams[id].power+9);
+});
+test("ano do time: espalha a tabela da liga, repete nas copas da temporada e não entra em torneio avulso",()=>{
+  const names=b.packs.brasileiros.teams.map(([name,power])=>({...club(name,power),style:undefined}));
+  let first=0, last=0; const n=60;
+  for(let i=0;i<n;i++){
+    const t={id:`liga${i}`,cfg:{format:"league",leagueTurns:"double"},teams:names.map(x=>({...x})),status:"running",groups:[],knockout:[]};
+    b.setupLeague(t); b.playAll(t);
+    first+=t.league.table[0].pts/n; last+=t.league.table.at(-1).pts/n;
+  }
+  near(first,77.6,3.5,"campeão"); near(last,26,3.5,"último");
+  const team=names[0], season=number=>({id:"s",number});
+  const inLeague=b.yearBoost({cfg:{format:"league",season:season(1)}},team);
+  assert.equal(b.yearBoost({cfg:{format:"groups",season:season(1)}},team),inLeague);
+  assert.notEqual(b.yearBoost({cfg:{format:"league",season:season(2)}},team),inLeague);
+  assert.equal(b.yearBoost({id:"x",cfg:{format:"playoffs"}},team),0);
 });
