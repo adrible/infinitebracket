@@ -13,6 +13,17 @@ const MAX_POWER_CHANGE=3;
 const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:20,up:4}],
   national:{on:true,name:"Copa do Brasil"},continental:{on:true,name:"Libertadores",source:"sulamericanos",spots:6}};
 
+// Na Europa há só a primeira divisão, sem rebaixamento. Os quatro primeiros vão à Champions League.
+const europeanLeague=(label,name,division,source,count,cup)=>({label,name,divisions:[{name:division,source,count,up:0}],national:{on:false,name:cup},continental:{on:true,name:"Champions League",source:"championsLeague",spots:4}});
+const SEASON_PRESETS={
+  brasil:{label:"Brasil",...SEASON_PRESET},
+  inglaterra:europeanLeague("Inglaterra","Liga inglesa","Premier League","inglaterra",20,"Copa da Inglaterra"),
+  espanha:europeanLeague("Espanha","Liga espanhola","La Liga","espanha",20,"Copa do Rei"),
+  italia:europeanLeague("Itália","Liga italiana","Serie A Italiana","italia",20,"Copa da Itália"),
+  alemanha:europeanLeague("Alemanha","Liga alemã","Bundesliga","alemanha",18,"Copa da Alemanha"),
+  franca:europeanLeague("França","Liga francesa","Ligue 1","franca",18,"Copa da França")
+};
+
 // De onde saem os times de uma divisão: um pacote ou a última edição de um campeonato de pontos corridos.
 function leagueCompetitions(){ return data.competitions.filter(c=>c.editions.some(e=>e.leagueTable?.length)); }
 function seasonSourceTeams(source){
@@ -121,7 +132,7 @@ function addCups(s,spec){
   return {season:s};
 }
 function startCup(s,i){
-  const cup=s.cups[i], c=seasonCompetition(cup,cup.name), n=cup.ids.length, national=cup.kind==="national";
+  const cup=s.cups[i], c=seasonCompetition(cup,cup.name,s), n=cup.ids.length, national=cup.kind==="national";
   const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",saveMode:"history",competitionId:c.id,teamCount:n,
     upset:"medium",realism:"realistic",legs:"two",finalRule:"single",extraTime:false,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:s.divisions.length+i,cup:cup.kind},
     ...(national ? {format:"playoffs",bracketShuffle:"shuffle",tiePreset:"brasileirao"}
@@ -135,9 +146,10 @@ function startCup(s,i){
 
 // ---------- O ano ----------
 // O campeonato que guarda as edições pode ter sido apagado entre uma temporada e outra.
-function seasonCompetition(owner,name){
+// Se já existe outro campeonato com o mesmo nome, o da liga leva o nome dela entre parênteses.
+function seasonCompetition(owner,name,s){
   let c=data.competitions.find(x=>x.id===owner.competitionId);
-  if(!c){ c={id:uid(),name,editions:[]}; owner.competitionId=c.id; data.competitions.push(c); }
+  if(!c){ const taken=data.competitions.some(x=>normalizeCompetitionName(x.name)===normalizeCompetitionName(name)); c={id:uid(),name:taken?`${name} (${s.name})`:name,editions:[]}; owner.competitionId=c.id; data.competitions.push(c); }
   return c;
 }
 function seasonTeam({base,...t}){ return t; }
@@ -145,7 +157,7 @@ function newSeasonTournament(cfg,teams){
   return {id:uid(),cfg,teams,status:"running",saved:false,champion:null,runnerUp:null,groups:[],knockout:[],league:null,currentStage:"",createdAt:new Date().toISOString()};
 }
 function seasonDivisionCfg(s,i){
-  const d=s.divisions[i], last=s.divisions.length-1, c=seasonCompetition(d,`${s.name} ${d.name}`);
+  const d=s.divisions[i], last=s.divisions.length-1, c=seasonCompetition(d,last?`${s.name} ${d.name}`:d.name,s);
   const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",divisionTier:i===0?"top":i===last?"bottom":"middle",
     promotedCount:d.up,relegatedCount:s.divisions[i+1]?.up||0,saveMode:"history",competitionId:c.id,format:"league",teamCount:d.ids.length,leagueTurns:"double",
     tiePreset:"brasileirao",upset:"medium",realism:"realistic",legs:"single",finalRule:"single",extraTime:true,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:i}};

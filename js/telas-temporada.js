@@ -120,8 +120,10 @@ function renderSeasonEnd(){
 
 // ---------- Criar ----------
 function newSeasonDraft(preset){
-  return {name:preset?SEASON_PRESET.name:"Minha liga",number:"",fixedPower:false,divisions:preset?structuredClone(SEASON_PRESET.divisions):[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}],
-    national:preset?{...SEASON_PRESET.national}:{on:false,name:"Copa da liga"},continental:preset?{...SEASON_PRESET.continental}:{on:false,name:"Copa continental",source:"globais",spots:4}};
+  const {label,...ready}=structuredClone(SEASON_PRESETS[preset]||{});
+  if(label) return {preset,number:"",fixedPower:false,...ready};
+  return {preset:"",name:"Minha liga",number:"",fixedPower:false,divisions:[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}],
+    national:{on:false,name:"Copa da liga"},continental:{on:false,name:"Copa continental",source:"globais",spots:4}};
 }
 const options=(list,value)=>list.map(([v,text])=>`<option value="${escapeAttr(v)}" ${String(v)===String(value)?"selected":""}>${escapeHtml(text)}</option>`).join("");
 function cupsPanel(d,first){
@@ -135,18 +137,23 @@ function cupsPanel(d,first){
     <label class="full">Adversários<select data-cup="continental" data-field="source">${options(packsList,c.source)}</select></label></div>
     <small class="muted">O campeão da copa nacional também ganha vaga na continental.</small></div>`;
 }
+// O modelo pronto que combina com a primeira divisão de uma liga já criada.
+function presetOfLeague(s){
+  const ids=new Set(s.divisions[0].ids);
+  return Object.keys(SEASON_PRESETS).find(k=>seasonSourceTeams(SEASON_PRESETS[k].divisions[0].source).filter(t=>ids.has(t.id)).length>ids.size/2) || "";
+}
 function renderSeasonCups(){
   const s=currentSeason(); if(!s || s.cups.length){ go(s?"season":"competitions"); return; }
-  seasonDraft ||= (d=>({...d,national:{...d.national,on:true},continental:{...d.continental,on:true}}))(newSeasonDraft(!!s.teams.flamengo));
+  seasonDraft ||= (d=>d.preset?d:{...d,national:{...d.national,on:true},continental:{...d.continental,on:true}})(newSeasonDraft(presetOfLeague(s)));
   setHeader(s.name,"Adicionar copas");
   $("#seasonCups").innerHTML=`${cupsPanel(seasonDraft,s.divisions[0].name)}<p class="lead">As copas começam já na temporada ${s.number}. ${s.history.length?"Os classificados saem da última temporada.":"Como ainda não há temporada anterior, entram os times mais fortes."}</p><button class="big-action" data-season-action="addCups">Adicionar</button>`;
 }
 function renderSeasonCreate(){
-  seasonDraft ||= newSeasonDraft(true);
-  const d=seasonDraft, preset=d.divisions[0]?.source==="brasileiros";
+  seasonDraft ||= newSeasonDraft("brasil");
+  const d=seasonDraft;
   const comps=leagueCompetitions(), packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
   const source=v=>`<optgroup label="Lista de times">${options(packsList,v)}</optgroup>${comps.length?`<optgroup label="Continuar um campeonato seu">${options(comps.map(c=>[`comp:${c.id}`,`${c.name} (${plural(c.editions.length,"edição","edições")})`]),v)}</optgroup>`:""}`;
-  $("#seasonCreate").innerHTML=`<div class="chips"><button class="chip ${preset?"active":""}" data-season-preset="1">Brasil pronto</button><button class="chip ${preset?"":"active"}" data-season-preset="">Montar a minha</button></div>
+  $("#seasonCreate").innerHTML=`<div class="chips">${[...Object.entries(SEASON_PRESETS).map(([k,p])=>[k,p.label]),["","Montar a minha"]].map(([k,label])=>`<button class="chip ${d.preset===k?"active":""}" data-season-preset="${k}" aria-pressed="${d.preset===k}">${label}</button>`).join("")}</div>
   <div class="panel"><div class="form-grid"><label>Nome da liga<input data-draft="name" value="${escapeAttr(d.name)}" /></label><label>Primeira temporada<input data-draft="number" type="number" min="1" inputmode="numeric" value="${escapeAttr(d.number)}" placeholder="1 ou 2027" /></label></div>
   <div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div></div>
   ${d.divisions.map((x,i)=>`<div class="panel"><div class="group-head"><h3>${escapeHtml(x.name||`Divisão ${i+1}`)}</h3>${d.divisions.length>1&&i===d.divisions.length-1?`<button class="link" data-season-remove>Tirar</button>`:""}</div>
@@ -191,7 +198,7 @@ const SEASON_ACTIONS={
 document.addEventListener("click",e=>{
   const hit=s=>e.target.closest(s);
   if(hit("[data-season-new]")){ seasonDraft=null; go("seasonCreate"); return; }
-  const preset=hit("[data-season-preset]"); if(preset){ seasonDraft=newSeasonDraft(!!preset.dataset.seasonPreset); renderSeasonCreate(); return; }
+  const preset=hit("[data-season-preset]"); if(preset){ seasonDraft=newSeasonDraft(preset.dataset.seasonPreset); const x=$("#seasonCreate .chips").scrollLeft; renderSeasonCreate(); $("#seasonCreate .chips").scrollLeft=x; return; }
   if(hit("[data-season-add]")){ const n=seasonDraft.divisions.length; seasonDraft.divisions.push({...seasonDraft.divisions[n-1],name:`${n+1}ª divisão`,up:seasonDraft.divisions[n-1].up||2}); renderSeasonCreate(); return; }
   if(hit("[data-season-remove]")){ seasonDraft.divisions.pop(); renderSeasonCreate(); return; }
   if(hit("[data-season-cups]")){ seasonDraft=null; go("seasonCups"); return; }

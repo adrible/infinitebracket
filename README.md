@@ -1,4 +1,11 @@
-# Brocket 0.13.0
+# Brocket 0.14.0
+
+## 0.14.0
+
+- Ligas prontas da Inglaterra, Espanha, Itália, Alemanha e França, com os times de 2026/27 e escudos reais. Têm só a primeira divisão, sem rebaixamento.
+- Os quatro primeiros de cada liga vão à Champions League da temporada seguinte, com 28 clubes de fora.
+- Os modelos Premier League, La Liga, Serie A Italiana, Bundesliga e Ligue 1 usam os times do país, e não mais o pacote europeu misto.
+- Campeonatos criados por uma temporada não repetem o nome de outro que já existe.
 
 ## 0.13.0
 
