@@ -1,4 +1,15 @@
-# Brocket 0.9.0
+# Brocket 0.10.0
+
+## 0.10.0
+
+- Temporadas: até 4 divisões ligadas, com acesso e rebaixamento, um ano depois do outro. "Brasil pronto" traz as Séries A, B e C, com 20 times cada.
+- Tela da temporada com todas as divisões, quem subiria e quem cairia hoje. "Próxima temporada" mostra a virada antes de confirmar.
+- A força dos times muda até 3 pontos por temporada, conforme a campanha. Dá para corrigir à mão ou deixar fixa.
+- Um campeonato de pontos corridos que já existe pode virar uma das divisões e continuar o histórico.
+- O torneio único continua separado: abrir uma temporada não apaga o torneio em andamento.
+- Dados: a chave continua `brocket-0-7`, com a parte nova `seasons`. Jogos das temporadas ficam em formato curto (cerca de 7 mil caracteres por edição, contra 57 mil).
+- Pacotes: Série B completada até 20 times e Série C nova, com escudos reais.
+- Código: `js/temporadas.js` (regras) e `js/telas-temporada.js` (telas). Testes: `node --test`.
 
 ## 0.9.0
 

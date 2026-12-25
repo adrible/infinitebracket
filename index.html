@@ -32,9 +32,11 @@
         <div id="homeCurrent"></div>
         <div class="quick-grid">
           <button class="quick-card" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Criar torneio</strong><small>Mata-mata, grupos ou liga</small></button>
+          <button class="quick-card" data-season-new><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><strong>Temporadas</strong><small>Divisões com acesso e queda</small></button>
           <button class="quick-card" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><strong>Campeonatos</strong><small>Edições e estatísticas</small></button>
           <button class="quick-card" data-go="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4c4-1.5 10-1.5 14 0v8c0 5-3 7-7 9-4-2-7-4-7-9z"/></svg><strong>Times</strong><small>Pacotes e times criados</small></button>
         </div>
+        <div id="homeSeasons" class="list"></div>
         <div class="section-title"><h2>Seus campeonatos</h2><button class="link" data-go="competitions">Ver todos</button></div>
         <div id="homeCompetitions" class="list"></div>
       </section>
@@ -208,7 +210,14 @@
         <div id="tournamentDock" class="dock"></div>
       </section>
 
+      <section id="seasonCreate" class="screen"></section>
+      <section id="season" class="screen"></section>
+      <section id="seasonEnd" class="screen"></section>
+
       <section id="competitions" class="screen">
+        <div class="section-title"><h2>Temporadas</h2><button class="link" data-season-new>Criar temporadas</button></div>
+        <div id="seasonList" class="list"></div>
+        <div class="section-title"><h2>Campeonatos</h2></div>
         <button class="secondary wide" id="toggleCompetitionForm">Novo campeonato</button>
         <div class="panel mini" id="competitionForm" hidden>
           <label>Campeonato<input id="newCompetitionName" placeholder="Ex: Brasileirão, Liga Mundial" /></label>
@@ -350,7 +359,9 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/dados.js"></script>
   <script src="js/simulacao.js"></script>
+  <script src="js/temporadas.js"></script>
   <script src="js/torneio.js"></script>
+  <script src="js/telas-temporada.js"></script>
   <script src="js/telas.js"></script>
 </body>
 </html>

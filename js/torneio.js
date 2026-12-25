@@ -6,7 +6,8 @@
 // Desenhos: - liso, h faixas, v listras, t topo, m metade, d diagonal.
 const TEAM_COLORS=Object.fromEntries(`
 Flamengo:rkh|Palmeiras:gw-|Botafogo:kw-|Atlético-MG:kcv|São Paulo:wrt|Fluminense:mgm|Corinthians:wk-|Grêmio:skv|Internacional:rw-|Athletico-PR:rkd|Bahia:brt|Fortaleza:brm|Cruzeiro:bw-|Vasco:kcd|Santos:wk-|Ceará:kcv|Sport:rkh|Vitória:rkm|Bragantino:wr-|Cuiabá:gyt
-Goiás:gw-|Coritiba:wgh|Avaí:bwv|Chapecoense:gw-|Guarani:gw-|Ponte Preta:kcd|Vila Nova:rw-|Novorizontino:ykv|CRB:rw-|Operário-PR:kcv|Paysandu:sbv|Remo:nw-|Amazonas:kyt|Botafogo-SP:rkt|Criciúma:ykh|Juventude:gw-
+Goiás:gw-|Coritiba:wgh|Avaí:bwv|Chapecoense:gw-|Guarani:gw-|Ponte Preta:kcd|Vila Nova:rw-|Novorizontino:ykv|CRB:rw-|Operário-PR:kcv|Paysandu:sbv|Remo:nw-|Amazonas:kyt|Botafogo-SP:rkt|Criciúma:ykh|Juventude:gw-|Mirassol:yg-|Atlético-GO:rkv|América-MG:gwt|Náutico:rwv
+Londrina:swv|Athletic-MG:kwh|Santa Cruz:rkh|Figueirense:kwv|Ituano:rkv|Volta Redonda:ykt|São Bernardo:ykt|Brusque:rgv|CSA:bwh|ABC:kwd|Botafogo-PB:kwv|Caxias:mbt|Ypiranga-RS:gyv|Portuguesa:rgv|Confiança:bwt|América-RN:rw-|Tombense:rwt|Joinville:rkv|Itabaiana:brt|Anápolis:rwv
 Real Madrid:wp-|Manchester City:sw-|Bayern München:rw-|PSG:nrv|Liverpool:rw-|Barcelona:bmv|Arsenal:rwt|Inter de Milão:bkv|Bayer Leverkusen:krt|Atlético de Madrid:rwv|Borussia Dortmund:yk-|Milan:rkv|Juventus:wkv|Napoli:sw-|Chelsea:bw-|RB Leipzig:wr-|Benfica:rw-|Sporting:gwh|Porto:bwv|Tottenham:wn-|Manchester United:rkt|Roma:myt|Ajax:wrv|Sevilla:wr-
 Aston Villa:mst|Newcastle:kcv|Brighton:bwv|Lille:rnt|Lyon:wbt|Marseille:ws-|Atalanta:bkv|Fiorentina:pw-|Lazio:sw-|Real Sociedad:bwv|Villarreal:yb-|Athletic Bilbao:rwv|Braga:rwt|PSV:rwv|Feyenoord:rwm|Celtic:gwh|Rangers:bw-|Galatasaray:rym|Fenerbahçe:nyv|Shakhtar Donetsk:okh
 River Plate:wrd|Boca Juniors:nyh|Independiente del Valle:nk-|Racing:swv|Estudiantes:rwv|LDU:wr-|Peñarol:kyv|Nacional-URU:wbt|Atlético Nacional:gwv|Olimpia:wkh|Colo-Colo:wk-|San Lorenzo:nrv|Cerro Porteño:rbv|Barcelona SC:yk-|Millonarios:bw-|Universidad de Chile:bw-|Deportivo Cali:gw-|Independiente:rw-
@@ -42,7 +43,8 @@ function drawnCrest(name,short){
 // Quem não está aqui (ou não carrega) fica com o escudo desenhado. O "*" marca escudos escuros, que têm uma versão clara.
 const REAL_CRESTS=Object.fromEntries(`
 Flamengo:819|Palmeiras:2029|Botafogo:6086|Atlético-MG:7632|São Paulo:2026|Fluminense:3445|Corinthians:874|Grêmio:6273|Internacional:1936|Athletico-PR:3458|Bahia:9967|Fortaleza:6272|Cruzeiro:2022|Vasco:3454|Santos:2674|Ceará:9969|Sport:7635|Vitória:3457|Bragantino:6079|Cuiabá:17313
-Goiás:3395|Coritiba:3456|Avaí:9966|Chapecoense:9318|Guarani:3448|Ponte Preta:3459|Vila Nova:9973|Novorizontino:18127|CRB:9970|Operário-PR:18187|Paysandu:15424|Remo:4936|Amazonas:21888|Botafogo-SP:10281|Criciúma:9971|Juventude:6270
+Goiás:3395|Coritiba:3456|Avaí:9966|Chapecoense:9318|Guarani:3448|Ponte Preta:3459|Vila Nova:9973|Novorizontino:18127|CRB:9970|Operário-PR:18187|Paysandu:15424|Remo:4936|Amazonas:21888|Botafogo-SP:10281|Criciúma:9971|Juventude:6270|Mirassol:9169|Atlético-GO:10357|América-MG:6154|Náutico:7633
+Londrina:17333|Athletic-MG:20851|Santa Cruz:4929|Figueirense:3461|Ituano:4774|Volta Redonda:4806|São Bernardo:11268|Brusque:18428|CSA:7531|ABC:9965|Botafogo-PB:17317|Caxias:17131|Ypiranga-RS:4935|Portuguesa:4773|Confiança:4875|América-RN:7634|Tombense:17339|Joinville:13143|Itabaiana:6214|Anápolis:18424
 Real Madrid:86|Manchester City:382|Bayern München:132|PSG:160|Liverpool:364*|Barcelona:83|Arsenal:359|Inter de Milão:110|Inter:110|Bayer Leverkusen:131|Atlético de Madrid:1068|Borussia Dortmund:124|Milan:103|Juventus:111*|Napoli:114|Chelsea:363|RB Leipzig:11420|Benfica:1929|Sporting:2250|Porto:437|Tottenham:367*|Manchester United:360|Roma:104|Ajax:139|Sevilla:243
 Aston Villa:362|Newcastle:361|Brighton:331|Lille:166|Lyon:167|Marseille:176|Atalanta:105|Fiorentina:109|Lazio:112|Real Sociedad:89|Villarreal:102|Athletic Bilbao:93|Braga:2994|PSV:148|Feyenoord:142|Celtic:256|Rangers:257|Galatasaray:432|Fenerbahçe:436|Shakhtar Donetsk:493
 River Plate:16|Boca Juniors:5|Independiente del Valle:17086*|Racing:15|Estudiantes:8|LDU:4816|Peñarol:2683|Nacional-URU:2684|Atlético Nacional:5264|Olimpia:2675|Colo-Colo:2688|San Lorenzo:18|Cerro Porteño:2671|Barcelona SC:2686|Millonarios:5484|Universidad de Chile:4139|Deportivo Cali:2672|Independiente:11
@@ -145,7 +147,7 @@ function currentTab(t){
   return t.status==="finished" ? "champion" : t.currentStage==="knockout" ? "bracket" : "table";
 }
 function renderTournament(){
-  const t=data.activeTournament, active=$("#tournament").classList.contains("active");
+  const t=currentTournament(), active=$("#tournament").classList.contains("active");
   renderHomeCurrent(t);
   $("#menuButton").hidden=!active || !t;
   if(!t){
@@ -171,7 +173,7 @@ function simulateLabel(t){ return t.currentStage==="knockout" ? `Simular ${phase
 function dockMarkup(t,tab){
   if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button>${t.currentStage==="knockout"?`<button class="secondary" data-action="simulate-all">Simular tudo</button>`:`<button class="secondary" data-action="simulate-next">Só um jogo</button>`}`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
-  return `<button class="primary" data-go="create">Jogar outra edição</button><button class="secondary" data-export="${image}">Baixar imagem</button>`;
+  return `${t.cfg.season?`<button class="primary" data-go="season">Voltar à temporada</button>`:`<button class="primary" data-go="create">Jogar outra edição</button>`}<button class="secondary" data-export="${image}">Baixar imagem</button>`;
 }
 function menuMarkup(t){
   const running=t.status!=="finished";
@@ -182,7 +184,8 @@ function menuMarkup(t){
     t.knockout.length&&`<button data-export="bracket">Baixar imagem do mata-mata</button>`,
     !running&&`<button data-export="champion">Baixar imagem do campeão</button>`,
     `<button data-go="create">Criar outro torneio</button>`,
-    `<button class="menu-danger" data-action="delete-tournament">Apagar este torneio</button>`
+    t.cfg.season&&`<button data-go="season">Ver a temporada</button>`,
+    !t.cfg.season&&`<button class="menu-danger" data-action="delete-tournament">Apagar este torneio</button>`
   ].filter(Boolean).join("");
 }
 function toggleMenu(open){
@@ -192,10 +195,10 @@ function toggleMenu(open){
 function renderHomeCurrent(t){
   const box=$("#homeCurrent"); if(!box) return;
   if(!t){ box.innerHTML=`<h2 class="headline">Monte seu campeonato e veja quem leva a taça</h2>`; return; }
-  const m=nextPlayable(t);
+  const m=nextPlayable(t), single=openSeasonData() && data.activeTournament;
   box.innerHTML=`<h2 class="headline">${escapeHtml(headline(t))}</h2><button class="next-match" data-go="tournament"><small>${escapeHtml(t.cfg.championshipName||t.cfg.name)}, ${escapeHtml(statusLine(t).toLowerCase())}</small>${m
     ? `<span class="next-side">${teamCrest(m.home,44)}<strong>${escapeHtml(m.home.name)}</strong></span><span class="next-score"><b class="tile big"></b>x<b class="tile big"></b></span><span class="next-side">${teamCrest(m.away,44)}<strong>${escapeHtml(m.away.name)}</strong></span>`
-    : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>`;
+    : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>${single?`<button class="list-card" data-open-single><div class="grow"><strong>${escapeHtml(single.cfg.championshipName||single.cfg.name)}</strong><small>Torneio único, ${escapeHtml(statusLine(single).toLowerCase())}</small></div><span class="pill">Abrir</span></button>`:""}`;
 }
 
 // ---------- Tabela ----------
@@ -333,7 +336,7 @@ function bracketMarkup(t){
 function openMatch(id){ openMatchId=id; renderMatchSheet(); $("#matchSheet").hidden=false; $("#matchSheetBody button")?.focus({preventScroll:true}); }
 function closeMatch(){ openMatchId=null; $("#matchSheet").hidden=true; }
 function renderMatchSheet(){
-  const t=data.activeTournament, m=t && allTournamentMatches(t).find(x=>x.id===openMatchId);
+  const t=currentTournament(), m=t && allTournamentMatches(t).find(x=>x.id===openMatchId);
   if(!m){ closeMatch(); return; }
   const row=s=>`<div class="sheet-team ${sideState(m,s)}">${teamCrest(m[s],36)}<strong>${escapeHtml(m[s].name)}</strong><b class="tile big">${m.played?m[s+"Goals"]:""}</b></div>`;
   const leg=(name,l)=>`<p><span>${name}</span>${escapeHtml(l.home.name)} ${l.homeGoals} a ${l.awayGoals} ${escapeHtml(l.away.name)}</p>`;
@@ -416,7 +419,7 @@ const EXPORTS={
   champion:{width:()=>390,name:"campeao",body:championMarkup}
 };
 async function exportImage(kind){
-  const t=data.activeTournament; if(!t) return;
+  const t=currentTournament(); if(!t) return;
   if(typeof html2canvas!=="function"){ toast("Para baixar imagens é preciso estar com internet."); return; }
   const spec=EXPORTS[kind], width=spec.width(t);
   const sheet=document.createElement("div");
@@ -455,4 +458,4 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{ if(e.target.matches("[data-round-select]")){ selectedRound=Number(e.target.value); renderTournament(); } });
 document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; toggleMenu(false); if(!$("#manualResultModal").hidden) closeManualResult(); else closeMatch(); });
 window.addEventListener("resize",()=>fitChampionName($("#tournamentBody")));
-document.fonts?.ready.then(()=>fitChampionName($("#tournamentBody")));
+window.addEventListener("load",()=>document.fonts?.ready.then(()=>fitChampionName($("#tournamentBody"))));
