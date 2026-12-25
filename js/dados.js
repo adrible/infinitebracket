@@ -1,0 +1,392 @@
+const STORAGE = "brocket-0-7";
+const LEGACY_KEYS = ["brocket-0-7-6-1","brocket-v7","brocket-v6-polida","brocket-v5","brocket-v4","brocket-v3"];
+
+const packs = {
+  brasileiros:{ name:"Clubes brasileiros", icon:"🇧🇷", teams:[["Flamengo",86],["Palmeiras",86],["Botafogo",84],["Atlético-MG",82],["São Paulo",82],["Fluminense",81],["Corinthians",80],["Grêmio",80],["Internacional",80],["Athletico-PR",79],["Bahia",78],["Fortaleza",78],["Cruzeiro",78],["Vasco",77],["Santos",77],["Ceará",74],["Sport",73],["Vitória",73],["Bragantino",78],["Cuiabá",72]]},
+  europeus:{ name:"Clubes europeus", icon:"🇪🇺", teams:[["Real Madrid",94],["Manchester City",93],["Bayern München",91],["PSG",90],["Liverpool",90],["Barcelona",89],["Arsenal",88],["Inter de Milão",88],["Bayer Leverkusen",87],["Atlético de Madrid",87],["Borussia Dortmund",86],["Milan",85],["Juventus",84],["Napoli",84],["Chelsea",84],["RB Leipzig",83],["Benfica",83],["Sporting",82],["Porto",82],["Tottenham",82],["Manchester United",82],["Roma",82],["Ajax",79],["Sevilla",79]]},
+  sulamericanos:{ name:"Sul-americanos", icon:"🌎", teams:[["River Plate",84],["Boca Juniors",82],["Independiente del Valle",78],["Racing",78],["Estudiantes",77],["LDU",76],["Peñarol",76],["Nacional-URU",76],["Atlético Nacional",76],["Olimpia",75],["Colo-Colo",75],["San Lorenzo",75],["Cerro Porteño",74],["Barcelona SC",74],["Millonarios",74],["Universidad de Chile",73],["Deportivo Cali",72],["Independiente",76]]},
+  globais:{ name:"Clubes globais", icon:"🌍", teams:[["Al Hilal",82],["Al Nassr",81],["Al Ahly",79],["Al Ittihad",79],["Monterrey",78],["América-MEX",78],["Tigres",77],["Mamelodi Sundowns",76],["Wydad Casablanca",76],["Inter Miami",76],["LAFC",75],["Urawa Red Diamonds",75],["Kawasaki Frontale",75],["Zamalek",75],["Yokohama F. Marinos",74],["Ulsan HD",74],["Seattle Sounders",74],["Jeonbuk Hyundai",73]]},
+  selecoes:{ name:"Seleções mundiais", icon:"🏳️", teams:[
+["França",93],["Argentina",92],["Brasil",91],["Inglaterra",90],["Espanha",89],["Portugal",89],["Alemanha",88],["Holanda",87],["Itália",86],["Bélgica",85],["Uruguai",84],["Croácia",84],
+["Colômbia",82],["Marrocos",82],["Suíça",82],["Senegal",81],["Dinamarca",81],["Japão",80],["México",79],["Estados Unidos",79],["Coreia do Sul",79],["Egito",79],["Chile",78],["Austrália",77],
+["Equador",80],["Nigéria",79],["Irã",78],["Costa do Marfim",78],["Argélia",78],["Turquia",80],["Sérvia",79],["Noruega",78],["Polônia",78],["Ucrânia",78],["Áustria",80],["Canadá",77],
+["Arábia Saudita",76],["Qatar",75],["Gana",76],["Camarões",77],["Tunísia",77],["África do Sul",75],["Paraguai",75],["Peru",76],["Panamá",73],["Jamaica",73],["Nova Zelândia",72],["Uzbequistão",74]
+]},
+  brasilB:{ name:"Brasil Série B", icon:"🇧🇷", teams:[["Goiás",75],["Coritiba",74],["Avaí",72],["Chapecoense",71],["Guarani",70],["Ponte Preta",70],["Vila Nova",70],["Novorizontino",71],["CRB",70],["Operário-PR",69],["Paysandu",69],["Remo",69],["Amazonas",68],["Botafogo-SP",68],["Criciúma",73],["Juventude",73]]},
+  europaElite:{ name:"Europa elite", icon:"⭐", teams:[["Real Madrid",94],["Manchester City",93],["Bayern München",91],["PSG",90],["Liverpool",90],["Barcelona",89],["Arsenal",88],["Inter de Milão",88],["Atlético de Madrid",87],["Bayer Leverkusen",87],["Borussia Dortmund",86],["Juventus",84]]},
+  europaAlternativos:{ name:"Europa alternativos", icon:"🇪🇺", teams:[["Aston Villa",83],["Newcastle",82],["Brighton",80],["Lille",79],["Lyon",79],["Marseille",80],["Atalanta",83],["Fiorentina",81],["Lazio",81],["Real Sociedad",81],["Villarreal",80],["Athletic Bilbao",81],["Braga",78],["PSV",82],["Feyenoord",81],["Celtic",78],["Rangers",77],["Galatasaray",81],["Fenerbahçe",80],["Shakhtar Donetsk",78]]},
+  africa:{ name:"Clubes africanos", icon:"🌍", teams:[["Al Ahly",79],["Zamalek",75],["Pyramids",74],["Mamelodi Sundowns",76],["Orlando Pirates",72],["Wydad Casablanca",76],["Raja Casablanca",75],["Esperance",74],["Étoile du Sahel",72],["TP Mazembe",73],["Simba SC",71],["Young Africans",71]]},
+  asia:{ name:"Clubes asiáticos", icon:"🌏", teams:[["Al Hilal",82],["Al Nassr",81],["Al Ittihad",79],["Al Ahli",78],["Urawa Red Diamonds",75],["Kawasaki Frontale",75],["Yokohama F. Marinos",74],["Vissel Kobe",74],["Ulsan HD",74],["Jeonbuk Hyundai",73],["Pohang Steelers",72],["Shanghai Port",72],["Al Sadd",73],["Persepolis",72]]},
+  concacaf:{ name:"Clubes CONCACAF", icon:"🌎", teams:[["América-MEX",78],["Monterrey",78],["Tigres",77],["Cruz Azul",76],["Chivas",75],["Pachuca",76],["Inter Miami",76],["LAFC",75],["Seattle Sounders",74],["Columbus Crew",74],["NYCFC",72],["Philadelphia Union",72],["Toronto FC",70],["Saprissa",69],["Alajuelense",68]]},
+  selecoesEuropa:{ name:"Seleções Europa", icon:"🇪🇺", teams:[["França",93],["Inglaterra",90],["Espanha",89],["Portugal",89],["Alemanha",88],["Holanda",87],["Itália",86],["Bélgica",85],["Croácia",84],["Suíça",82],["Dinamarca",81],["Áustria",80],["Turquia",80],["Sérvia",79],["Escócia",77],["Noruega",78],["Polônia",78],["Ucrânia",78]]},
+  selecoesAmerica:{ name:"Seleções América do Sul", icon:"🌎", teams:[["Argentina",92],["Brasil",91],["Uruguai",84],["Colômbia",82],["Equador",80],["Chile",78],["Peru",76],["Paraguai",75],["Venezuela",75],["Bolívia",72]]},
+  selecoesAfrica:{ name:"Seleções África", icon:"🌍", teams:[["Marrocos",82],["Senegal",81],["Egito",79],["Nigéria",79],["Costa do Marfim",78],["Argélia",78],["Tunísia",77],["Camarões",77],["Gana",76],["África do Sul",75],["Mali",75],["Congo DR",74]]},
+  selecoesAsia:{ name:"Seleções Ásia", icon:"🌏", teams:[["Japão",80],["Coreia do Sul",79],["Irã",78],["Austrália",77],["Arábia Saudita",76],["Qatar",75],["Iraque",74],["Uzbequistão",74],["Emirados Árabes",73],["China",70]]},
+  selecoesConcacaf:{ name:"Seleções CONCACAF", icon:"🌎", teams:[["México",79],["Estados Unidos",79],["Canadá",77],["Costa Rica",74],["Panamá",73],["Jamaica",73],["Honduras",71],["El Salvador",69],["Haiti",69],["Trinidad e Tobago",68]]},
+  classicos:{ name:"Times clássicos", icon:"📜", teams:[["Santos 1962",94],["Brasil 1970",98],["Milan 1989",95],["Barcelona 2011",97],["Real Madrid 2017",95],["Manchester United 1999",93],["Ajax 1995",92],["Boca Juniors 2003",90],["São Paulo 2005",89],["Flamengo 1981",91],["Palmeiras 1999",88],["Inter 2010",90]]},
+    bluelock: {
+    name: "Blue Lock",
+    icon: "🔒",
+    teams: [
+      ["Japão",86],
+      ["França",96],
+      ["Espanha",94],
+      ["Brasil",91],
+      ["Argentina",88],
+      ["Itália",87],
+      ["Suíça",84],
+      ["Holanda",92],
+      ["Austrália",85],
+      ["Portugal",86],
+      ["Canadá",82],
+      ["Arábia Saudita",82],
+      ["Marrocos",85],
+      ["Uruguai",84],
+      ["Turquia",82],
+      ["Noruega",84],
+      ["Estados Unidos",83],
+      ["Polônia",84],
+      ["México",80],
+      ["Alemanha",91],
+      ["Sérvia",82],
+      ["Camarões",81],
+      ["China",85],
+      ["Colômbia",83],
+      ["Argélia",80],
+      ["Senegal",83],
+      ["Tunísia",83],
+      ["Suécia",83],
+      ["Áustria",82],
+      ["Peru",81],
+      ["Croácia",81],
+      ["Venezuela",80]
+    ]
+  }
+};
+
+const KNOWN_SHORTS = {
+  "Flamengo":"FLA", "Palmeiras":"PAL", "Botafogo":"BOT", "Atlético-MG":"CAM", "São Paulo":"SAO", "Fluminense":"FLU", "Corinthians":"COR", "Grêmio":"GRE", "Internacional":"INT", "Athletico-PR":"CAP", "Bahia":"BAH", "Fortaleza":"FOR", "Cruzeiro":"CRU", "Vasco":"VAS", "Santos":"SAN", "Ceará":"CEA", "Sport":"SPT", "Vitória":"VIT", "Bragantino":"RBB", "Cuiabá":"CUI",
+  "Goiás":"GOI", "Coritiba":"CFC", "Avaí":"AVA", "Chapecoense":"CHA", "Guarani":"GUA", "Ponte Preta":"PON", "Vila Nova":"VIL", "Novorizontino":"NOV", "CRB":"CRB", "Operário-PR":"OPE", "Paysandu":"PAY", "Remo":"REM", "Amazonas":"AMA", "Botafogo-SP":"BSP", "Criciúma":"CRI", "Juventude":"JUV",
+  "Real Madrid":"RMA", "Manchester City":"MCI", "Bayern München":"BAY", "PSG":"PSG", "Liverpool":"LIV", "Barcelona":"BAR", "Arsenal":"ARS", "Inter de Milão":"INT", "Bayer Leverkusen":"B04", "Atlético de Madrid":"ATM", "Borussia Dortmund":"BVB", "Milan":"MIL", "Juventus":"JUV", "Napoli":"NAP", "Chelsea":"CHE", "RB Leipzig":"RBL", "Benfica":"BEN", "Sporting":"SCP", "Porto":"POR", "Tottenham":"TOT", "Manchester United":"MUN", "Roma":"ROM", "Ajax":"AJA", "Sevilla":"SEV",
+  "Aston Villa":"AVL", "Newcastle":"NEW", "Brighton":"BHA", "Lille":"LIL", "Lyon":"LYO", "Marseille":"OM", "Atalanta":"ATA", "Fiorentina":"FIO", "Lazio":"LAZ", "Real Sociedad":"RSO", "Villarreal":"VIL", "Athletic Bilbao":"ATH", "Braga":"BRA", "PSV":"PSV", "Feyenoord":"FEY", "Celtic":"CEL", "Rangers":"RAN", "Galatasaray":"GAL", "Fenerbahçe":"FEN", "Shakhtar Donetsk":"SHK",
+  "River Plate":"RIV", "Boca Juniors":"BOC", "Independiente del Valle":"IDV", "Racing":"RAC", "Estudiantes":"EST", "LDU":"LDU", "Peñarol":"PEN", "Nacional-URU":"NAC", "Atlético Nacional":"NAL", "Olimpia":"OLI", "Colo-Colo":"COL", "San Lorenzo":"SLO", "Cerro Porteño":"CER", "Barcelona SC":"BSC", "Millonarios":"MIL", "Universidad de Chile":"UCH", "Deportivo Cali":"CAL", "Independiente":"IND",
+  "Al Hilal":"HIL", "Al Nassr":"NAS", "Al Ahly":"AHL", "Al Ittihad":"ITT", "Monterrey":"MTY", "América-MEX":"AME", "Tigres":"TIG", "Mamelodi Sundowns":"SUN", "Wydad Casablanca":"WYD", "Inter Miami":"MIA", "LAFC":"LAFC", "Urawa Red Diamonds":"URA", "Kawasaki Frontale":"KAW", "Zamalek":"ZAM", "Yokohama F. Marinos":"YFM", "Ulsan HD":"ULS", "Seattle Sounders":"SEA", "Jeonbuk Hyundai":"JEO",
+  "Al Ahli":"AHL", "Vissel Kobe":"VIS", "Pohang Steelers":"POH", "Shanghai Port":"SIP", "Al Sadd":"SAD", "Persepolis":"PER", "Orlando Pirates":"PIR", "Raja Casablanca":"RCA", "Esperance":"EST", "Étoile du Sahel":"ESS", "TP Mazembe":"TPM", "Simba SC":"SIM", "Young Africans":"YNG",
+  "Cruz Azul":"CAZ", "Chivas":"CHI", "Pachuca":"PAC", "Columbus Crew":"CLB", "NYCFC":"NYC", "Philadelphia Union":"PHI", "Toronto FC":"TOR", "Saprissa":"SAP", "Alajuelense":"ALA",
+  "França":"FRA", "Argentina":"ARG", "Brasil":"BRA", "Inglaterra":"ENG", "Espanha":"ESP", "Portugal":"POR", "Alemanha":"GER", "Holanda":"NED", "Itália":"ITA", "Bélgica":"BEL", "Uruguai":"URU", "Croácia":"CRO", "Colômbia":"COL", "Marrocos":"MAR", "Suíça":"SUI", "Senegal":"SEN", "Dinamarca":"DEN", "Japão":"JPN", "México":"MEX", "Estados Unidos":"USA", "Coreia do Sul":"KOR", "Egito":"EGY", "Chile":"CHI", "Austrália":"AUS", "Equador":"ECU", "Nigéria":"NGA", "Irã":"IRN", "Costa do Marfim":"CIV", "Argélia":"ALG", "Turquia":"TUR", "Sérvia":"SRB", "Noruega":"NOR", "Polônia":"POL", "Ucrânia":"UKR", "Áustria":"AUT", "Canadá":"CAN", "Arábia Saudita":"KSA", "Qatar":"QAT", "Gana":"GHA", "Camarões":"CMR", "Tunísia":"TUN", "África do Sul":"RSA", "Paraguai":"PAR", "Peru":"PER", "Panamá":"PAN", "Jamaica":"JAM", "Nova Zelândia":"NZL", "Uzbequistão":"UZB", "Escócia":"SCO", "Iraque":"IRQ", "Emirados Árabes":"UAE", "China":"CHN", "Venezuela":"VEN", "Bolívia":"BOL", "Mali":"MLI", "Congo DR":"COD", "Costa Rica":"CRC", "Honduras":"HON", "El Salvador":"SLV", "Haiti":"HAI", "Trinidad e Tobago":"TRI",
+  "Santos 1962":"SAN", "Brasil 1970":"BRA", "Milan 1989":"MIL", "Barcelona 2011":"BAR", "Real Madrid 2017":"RMA", "Manchester United 1999":"MUN", "Ajax 1995":"AJA", "Boca Juniors 2003":"BOC", "São Paulo 2005":"SAO", "Flamengo 1981":"FLA", "Palmeiras 1999":"PAL", "Inter 2010":"INT"
+};
+function cleanShort(v){ return `${v||""}`.trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5); }
+function fallbackShort(name){ const letters=`${name||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]/g,"").toUpperCase(); return (letters||"---").slice(0,3); }
+function teamShort(t){ return cleanShort(t?.short) || cleanShort(KNOWN_SHORTS[t?.name]) || fallbackShort(t?.name); }
+
+function crestHash(str){
+  let h=2166136261;
+  for(let i=0;i<`${str||""}`.length;i++){ h^=`${str||""}`.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  return h>>>0;
+}
+const CREST_PALETTE=[
+  ["#e11d48","#7f1d1d"],["#f59e0b","#78350f"],["#10b981","#064e3b"],["#3b82f6","#1e3a8a"],
+  ["#8b5cf6","#4c1d95"],["#ec4899","#831843"],["#14b8a6","#134e4a"],["#f97316","#7c2d12"],
+  ["#0ea5e9","#0c4a6e"],["#a3a3a3","#3f3f46"],["#eab308","#713f12"],["#22c55e","#14532d"]
+];
+function crestInitials(name){
+  const clean=`${name||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\s-]/gu,"").trim();
+  const parts=clean.split(/\s+/).filter(Boolean);
+  if(!parts.length) return "?";
+  if(parts.length===1) return (parts[0][0]+(parts[0][1]||"")).toUpperCase();
+  return (parts[0][0]+parts.at(-1)[0]).toUpperCase();
+}
+function builtinPackCrest(name,source=""){
+  const h=crestHash(`${source}:${name}`);
+  const [a,b]=CREST_PALETTE[h%CREST_PALETTE.length];
+  const initials=crestInitials(name).replace(/[^A-Z0-9]/g,"").slice(0,3) || "?";
+  const shape=["shield","round","diamond"][h%3];
+  const band=(h>>3)%4;
+  const stripe = band===0
+    ? `<path d="M0 36h96v24H0z" fill="rgba(255,255,255,.22)"/>`
+    : band===1
+      ? `<path d="M22 0h18v96H22zM56 0h18v96H56z" fill="rgba(255,255,255,.18)"/>`
+      : band===2
+        ? `<path d="M-8 75L74-7l16 16L8 91z" fill="rgba(255,255,255,.18)"/>`
+        : `<circle cx="48" cy="48" r="22" fill="rgba(255,255,255,.13)"/>`;
+  const mask = shape==="round"
+    ? `<circle cx="48" cy="48" r="44"/>`
+    : shape==="diamond"
+      ? `<path d="M48 4 92 48 48 92 4 48z"/>`
+      : `<path d="M48 4 86 14 82 58 48 92 14 58 10 14z"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><clipPath id="c">${mask}</clipPath></defs><g clip-path="url(#c)"><rect width="96" height="96" fill="url(#g)"/>${stripe}<path d="M8 8h80v80H8z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4"/></g><text x="48" y="57" text-anchor="middle" font-family="Arial, sans-serif" font-size="${initials.length>2?24:30}" font-weight="900" fill="white" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:3">${initials}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+function ensureTeamCrest(name,source=""){
+  const n=`${name||""}`.trim();
+  if(!n) return "";
+  data.crests ||= {};
+  if(!data.crests[n]) data.crests[n]=builtinPackCrest(n,source);
+  return data.crests[n];
+}
+
+function teamCrestUrl(t){
+  const name=typeof t==="string"?t:t?.name;
+  return (typeof t==="object" && t?.crest) || data.crests?.[name] || data.crests?.[`${name||""}`.trim()] || "";
+}
+function escapeHtml(v){ return `${v??""}`.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+function escapeAttr(v){ return escapeHtml(v).replace(/`/g,"&#96;"); }
+
+const starter = { competitions:[], customTeams:[], customPacks:[], crests:{}, footballDataToken:"", activeTournament:null };
+
+let data = load();
+function sanitizeLoadedData(d){
+  if(!d) return structuredClone(starter);
+  d.competitions = Array.isArray(d.competitions) ? d.competitions : [];
+  d.customTeams = Array.isArray(d.customTeams) ? d.customTeams : [];
+  d.customPacks = Array.isArray(d.customPacks) ? d.customPacks : [];
+  d.crests = d.crests && typeof d.crests==="object" ? d.crests : {};
+  d.footballDataToken = `${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
+  if(d?.activeTournament?.cfg?.format==="league" && Number(d.activeTournament.cfg.teamCount)>24){
+    d.activeTournament=null;
+  }
+  return d;
+}
+data=sanitizeLoadedData(data);
+if(data.competitions?.length===1 && data.competitions[0]?.name==="Copa da Galera" && data.competitions[0]?.editions?.some(e=>e.name==="2024") && data.competitions[0]?.editions?.some(e=>e.name==="2025")){
+  data.competitions=[];
+  save();
+}
+if(!data.crests || !Object.keys(data.crests).length){
+  Object.values(packs).forEach(p=>p.teams.forEach(([name])=>{ data.crests[name]=builtinPackCrest(name,p.name); }));
+  save();
+}
+
+function uid(){ return crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); }
+function mSaved(home,away,hg,ag,winner,loser,stage,meta,pens=null){ return {home,away,homeGoals:hg,awayGoals:ag,winner,loser,stage,meta,pens,played:true}; }
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE) || LEGACY_KEYS.map(k=>localStorage.getItem(k)).find(Boolean);
+    if(!raw) return structuredClone(starter);
+    const parsed = JSON.parse(raw);
+    return { ...structuredClone(starter), ...parsed, competitions: Array.isArray(parsed.competitions) ? parsed.competitions : structuredClone(starter.competitions), customTeams: parsed.customTeams || [],
+        customPacks: parsed.customPacks || [], activeTournament: parsed.activeTournament || null };
+  }catch{ return structuredClone(starter); }
+}
+function save(){ localStorage.setItem(STORAGE, JSON.stringify(data)); }
+function slug(s){ return `${s}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+function team(name,power,source="",short="",crest=""){
+  const manualShort=cleanShort(short);
+  return { id:slug(name), name, power, source, short: manualShort || cleanShort(KNOWN_SHORTS[name]) || "", crest: `${crest||""}`.trim() };
+}
+function shuffle(a){ return a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]); }
+function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
+function label(v){ return {low:"baixa",medium:"média",high:"alta",chaos:"caótica"}[v] || v; }
+function formatLabel(f){ return {playoffs:"Mata-mata direto",groups:"Grupos + mata-mata",clubWorldCup:"Grupos + mata-mata",league:"Pontos corridos"}[f] || f; }
+function competitionNameFromCfg(c){ return (c?.championshipName || c?.competitionName || c?.name || "Campeonato").trim(); }
+function divisionLabel(c){ return (c?.divisionName || "").trim(); }
+function autoEditionName(c){
+  const comp=competitionNameFromCfg(c);
+  const div=divisionLabel(c);
+  const season=c?.seasonName || c?.customEditionName || "Temporada 1";
+  return [comp, div, season].filter(Boolean).join(" — ");
+}
+function allPacks(){
+  const custom = {};
+  (data.customPacks||[]).forEach(p=>custom[p.id]={name:p.name, icon:"🧩", teams:p.teams.map(t=>[t.name,t.power,t.short||"",t.crest||data.crests?.[t.name]||""])});
+  return {...packs, ...custom};
+}
+function rankEntries(obj,asc=false){ return Object.entries(obj).sort((a,b)=>asc ? (a[1]-b[1] || a[0].localeCompare(b[0])) : (b[1]-a[1] || a[0].localeCompare(b[0]))); }
+
+function isFinalStage(stage){ return String(stage||"").trim().toLowerCase()==="final"; }
+
+function normalizeCompetitionName(name){
+  return `${name||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+const COMPETITION_TEMPLATES=[
+  {key:"champions", title:"Champions League", aliases:["champions league","champions","ucl","uefa champions league"], format:"groups", packs:["europeus"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"two", legs:"two", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CL", hint:"Clubes europeus, fase de grupos e mata-mata."},
+  {key:"libertadores", title:"Copa Libertadores", aliases:["libertadores","copa libertadores","conmebol libertadores"], format:"groups", packs:["sulamericanos","brasileiros"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"two", legs:"two", finalRule:"single", extraTime:false, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CLI", hint:"Clubes sul-americanos, sem prorrogação no modelo Libertadores."},
+  {key:"world-cup", title:"Copa do Mundo", aliases:["copa do mundo","world cup","mundial de selecoes","mundial de seleções","fifa world cup"], format:"groups", packs:["selecoes"], teamCount:48, groupCount:12, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:8, groupTurns:"one", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"WC", hint:"Seleções, 12 grupos de 4 e melhores terceiros."},
+  {key:"club-world-cup", title:"Mundial de Clubes", aliases:["mundial de clubes","club world cup","fifa club world cup","super mundial"], format:"groups", packs:["globais","europeus","brasileiros","sulamericanos"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"one", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"", hint:"Clubes globais com grupos e mata-mata."},
+  {key:"brasileirao", title:"Brasileirão Série A", aliases:["brasileirao","brasileirão","serie a brasil","série a brasil","campeonato brasileiro","brasileiro serie a","brasileiro série a"], format:"league", packs:["brasileiros"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:4, tiePreset:"brasileirao", footballDataCode:"BSA", hint:"Pontos corridos, clubes brasileiros e rebaixamento."},
+  {key:"premier-league", title:"Premier League", aliases:["premier league","epl","inglaterra premier"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PL", hint:"Liga nacional em pontos corridos."},
+  {key:"la-liga", title:"La Liga", aliases:["la liga","laliga","primera division","primera división","liga espanhola"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PD", hint:"Liga nacional em pontos corridos."},
+  {key:"serie-a-italia", title:"Serie A Italiana", aliases:["serie a italiana","serie a italia","série a italiana","calcio","liga italiana"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"SA", hint:"Liga nacional em pontos corridos."},
+  {key:"bundesliga", title:"Bundesliga", aliases:["bundesliga","liga alema","liga alemã"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"BL1", hint:"Liga nacional alemã em pontos corridos."},
+  {key:"ligue-1", title:"Ligue 1", aliases:["ligue 1","liga francesa","francesao","francesão"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"FL1", hint:"Liga nacional francesa em pontos corridos."}
+];
+function resolveCompetitionTemplate(name){
+  const n=normalizeCompetitionName(name);
+  if(!n || n==="liga mundial") return null;
+  return COMPETITION_TEMPLATES.find(t=>t.aliases.some(a=>{
+    const x=normalizeCompetitionName(a);
+    return n===x || n.includes(x) || x.includes(n);
+  })) || null;
+}
+const footballOrgConfig={
+  baseUrl:"https://api.football-data.org/v4",
+  codes:{champions:"CL", premier:"PL", laliga:"PD", serieA:"SA", bundesliga:"BL1", ligue1:"FL1", worldCup:"WC", brasileirao:"BSA"}
+};
+async function footballDataRequest(path){
+  const token=(data.footballDataToken || localStorage.getItem("brocket-football-data-token") || "").trim();
+  if(!token) throw new Error("Cole e salve o token do football-data.org em Configurações antes de buscar escudos oficiais.");
+  const res=await fetch(`${footballOrgConfig.baseUrl}${path}`,{headers:{"X-Auth-Token":token}});
+  if(!res.ok){
+    let msg=`Erro ${res.status}`;
+    try{ const body=await res.json(); msg=body.message || body.error || msg; }catch(e){}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+async function fetchFootballOrgCompetition(code){
+  return footballDataRequest(`/competitions/${encodeURIComponent(code)}`);
+}
+async function fetchFootballOrgTeams(competitionCode){
+  const fd=await footballDataRequest(`/competitions/${encodeURIComponent(competitionCode)}/teams`);
+  return fd.teams || [];
+}
+function mapFootballOrgTeamToBrocketTeam(t,source="Football-data.org"){
+  const name=t.shortName || t.name || t.tla;
+  if(!name) return null;
+  const short=cleanShort(t.tla || t.shortName || t.name);
+  const crest=t.crest || t.crestUrl || t.crestURI || t.logo || t.logoUrl || "";
+  if(crest) data.crests[name]=crest;
+  return team(name,70,source,short,crest);
+}
+function applyOfficialCrestsToPack(packName, teams){
+  data.customPacks ||= [];
+  const mapped=(teams||[]).map(t=>mapFootballOrgTeamToBrocketTeam(t,packName)).filter(Boolean);
+  if(!mapped.length) return null;
+  const id=`pack_fd_${slug(packName)}_${Date.now()}`;
+  data.customPacks.push({id, name:`${packName} — oficial`, teams:mapped});
+  return {id,name:`${packName} — oficial`,teams:mapped};
+}
+
+function applyImportedCrests(input){
+  if(!input || typeof input!=="object") return 0;
+  data.crests ||= {};
+  let count=0;
+  const add=(name,url)=>{
+    if(!name || !url) return;
+    data.crests[String(name).trim()] = String(url).trim();
+    count++;
+  };
+  Object.entries(input.crests||input.crestMap||input.logos||{}).forEach(([name,url])=>add(name,url));
+  const scanTeams=(teams=[])=>teams.forEach(t=>{
+    if(typeof t==="string") return;
+    const name=t.name||t.team||t.title;
+    const url=t.crest||t.crestUrl||t.logo||t.logoUrl||t.badge||t.badgeUrl;
+    add(name,url);
+  });
+  scanTeams(input.teams||[]);
+  (input.customTeams||[]).forEach(t=>scanTeams([t]));
+  (input.packs||input.customPacks||[]).forEach(p=>scanTeams(p.teams||[]));
+  (input.competitions||[]).forEach(c=>{
+    scanTeams(c.teams||[]);
+    (c.editions||[]).forEach(e=>scanTeams((e.teams||[]).map(x=>typeof x==="string"?{name:x}:x)));
+  });
+  return count;
+}
+function normalizeImportedTeam(t,source="Importado"){
+  if(typeof t==="string") return team(t,70,source);
+  const name=t.name||t.team||t.title;
+  if(!name) return null;
+  const power=clamp(Number(t.power||t.rating||t.strength)||70,1,100);
+  const short=cleanShort(t.short||t.shortName||t.abbr||t.code);
+  const crest=t.crest||t.crestUrl||t.logo||t.logoUrl||t.badge||t.badgeUrl||"";
+  if(crest) data.crests[name]=crest;
+  return team(name,power,source,short,crest);
+}
+function importChampionshipPayload(raw){
+  let input;
+  try{ input=JSON.parse(raw); }catch(e){ alert("JSON inválido."); return; }
+  if(Array.isArray(input)) input={competitions:input};
+  if(!input || typeof input!=="object"){ alert("Importação inválida."); return; }
+  data.competitions ||= []; data.customPacks ||= []; data.customTeams ||= []; data.crests ||= {};
+  const crestCount=applyImportedCrests(input);
+  let compCount=0, packCount=0, teamCount=0;
+
+  if(Array.isArray(input.customTeams)){
+    input.customTeams.map(t=>normalizeImportedTeam(t,"Importado")).filter(Boolean).forEach(t=>{
+      if(!data.customTeams.some(x=>x.id===t.id)) { data.customTeams.push(t); teamCount++; }
+    });
+  }
+  const packs=[...(input.packs||[]), ...(input.customPacks||[])];
+  packs.forEach(p=>{
+    const name=p.name||p.title||"Pacote importado";
+    const teams=(p.teams||[]).map(t=>normalizeImportedTeam(t,name)).filter(Boolean);
+    if(teams.length){
+      data.customPacks.push({id:"pack_"+slug(name)+"_"+Date.now()+"_"+packCount, name, teams});
+      packCount++;
+    }
+  });
+  (input.competitions||[]).forEach(c=>{
+    const name=c.name||c.championshipName||c.title||"Campeonato importado";
+    const comp={id:uid(), name, editions:Array.isArray(c.editions)?c.editions:[]};
+    data.competitions.push(comp);
+    compCount++;
+    const teams=(c.teams||[]).map(t=>normalizeImportedTeam(t,name)).filter(Boolean);
+    if(teams.length){
+      data.customPacks.push({id:"pack_"+slug(name)+"_"+Date.now()+"_"+packCount, name:`${name} — importado`, teams});
+      packCount++;
+    }
+  });
+  if(input.name && input.teams && !input.competitions){
+    const name=input.name||"Campeonato importado";
+    const teams=(input.teams||[]).map(t=>normalizeImportedTeam(t,name)).filter(Boolean);
+    data.competitions.push({id:uid(), name, editions:[]});
+    compCount++;
+    if(teams.length){
+      data.customPacks.push({id:"pack_"+slug(name)+"_"+Date.now(), name:`${name} — importado`, teams});
+      packCount++;
+    }
+  }
+  currentCompetitionId=data.competitions[0]?.id||null;
+  save(); renderAll();
+  alert(`Importado: ${compCount} campeonato(s), ${packCount} pacote(s), ${teamCount} time(s), ${crestCount} escudo(s).`);
+}
+function exampleChampionshipImport(){
+  return JSON.stringify({
+    competitions:[{name:"Champions Brocket", editions:[]}],
+    packs:[{name:"Champions Brocket", teams:[
+      {name:"Liverpool",power:88,short:"LIV"},
+      {name:"PSG",power:88,short:"PSG"},
+      {name:"Bayern München",power:89,short:"BAY"},
+      {name:"Barcelona",power:87,short:"BAR"}
+    ]}],
+    crests:{
+      "Liverpool":"",
+      "PSG":"",
+      "Bayern München":"",
+      "Barcelona":""
+    }
+  },null,2);
+}
+
+function refreshBuiltinPackCrests(){
+  data.crests ||= {};
+  let count=0;
+  Object.values(packs).forEach(p=>p.teams.forEach(([name])=>{
+    if(name && !data.crests[name]){ data.crests[name]=builtinPackCrest(name,p.name); count++; }
+  }));
+  (data.customPacks||[]).forEach(p=>(p.teams||[]).forEach(t=>{
+    if(t?.name && !t.crest && !data.crests[t.name]){ const u=builtinPackCrest(t.name,p.name); data.crests[t.name]=u; t.crest=u; count++; }
+  }));
+  save(); renderAll();
+  return count;
+}
+
+function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true})); }
+function saveEdition(t){ if(t.cfg.saveMode==="single") return; const c=data.competitions.find(x=>x.id===t.cfg.competitionId); if(!c) return; c.editions.push({id:uid(), name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, date:new Date().getFullYear().toString(), teams:t.teams.map(x=>x.name), matches:flattenMatches(t), promoted:t.league?.table?.filter((x,i)=>leagueRowTag(t,x,i,"class")==="promoted")?.map(x=>x.name)||[], relegated:t.league?.table?.filter((x,i)=>leagueRowTag(t,x,i,"class")==="relegated")?.map(x=>x.name)||[], leagueTable:t.league?.table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null}); save(); }
+
+function statsFor(c){
+  const editions=c.editions||[], matches=editions.flatMap(e=>e.matches||[]), teams=[...new Set(editions.flatMap(e=>e.teams||[]))];
+  const titles={}, vices={}, finals={}, parts={}, pensTitles={}, teamStats={};
+  const ensure=n=> n ? (teamStats[n] ||= {team:n,titles:0,vices:0,finals:0,parts:0,played:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,points:0}) : null;
+  editions.forEach(e=>{ if(e.champion){titles[e.champion]=(titles[e.champion]||0)+1; ensure(e.champion).titles++;} if(e.runnerUp){vices[e.runnerUp]=(vices[e.runnerUp]||0)+1; ensure(e.runnerUp).vices++;} [e.champion,e.runnerUp].filter(Boolean).forEach(n=>{finals[n]=(finals[n]||0)+1; ensure(n).finals++;}); (e.teams||[]).forEach(n=>{parts[n]=(parts[n]||0)+1; ensure(n).parts++;}); const fm=(e.matches||[]).find(m=>isFinalStage(m.stage)); if(fm?.pens && e.champion) pensTitles[e.champion]=(pensTitles[e.champion]||0)+1; });
+  matches.forEach(m=>{ const h=ensure(m.home), a=ensure(m.away); if(!h||!a) return; const hg=Number(m.homeGoals||0), ag=Number(m.awayGoals||0); h.gf+=hg;h.ga+=ag;h.played++;a.gf+=ag;a.ga+=hg;a.played++; if(hg>ag){h.w++;a.l++;h.points+=3;} else if(hg<ag){a.w++;h.l++;a.points+=3;} else {h.d++;a.d++;h.points++;a.points++;} });
+  Object.values(teamStats).forEach(t=>t.gd=t.gf-t.ga);
+    const leaguePoints={}, leagueWins={}, leagueGF={}, leagueDefense={};
+  editions.forEach(e=>(e.leagueTable||[]).forEach(r=>{ leaguePoints[r.team]=(leaguePoints[r.team]||0)+(r.pts||0); leagueWins[r.team]=(leagueWins[r.team]||0)+(r.w||0); leagueGF[r.team]=(leagueGF[r.team]||0)+(r.gf||0); leagueDefense[r.team]=(leagueDefense[r.team]===undefined?(r.ga||0):Math.min(leagueDefense[r.team],r.ga||0)); }));
+const biggestWin=matches.map(m=>({m,diff:Math.abs((m.homeGoals||0)-(m.awayGoals||0)),total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.diff-a.diff||b.total-a.total)[0]?.m;
+  const finalGoals=matches.filter(m=>isFinalStage(m.stage)).map(m=>({m,total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.total-a.total)[0]?.m;
+  const undefeated=editions.filter(e=>e.champion && !(e.matches||[]).some(m=> (m.home===e.champion && m.homeGoals<m.awayGoals) || (m.away===e.champion && m.awayGoals<m.homeGoals))).map(e=>e.champion);
+  const topChampion=rankEntries(titles)[0]?.[0] || "—";
+  return {editions,matches,teams,titles,vices,finals,parts,pensTitles,teamStats,leaguePoints,leagueWins,leagueGF,leagueDefense,biggestWin,finalGoals,undefeated,topChampion};
+}
