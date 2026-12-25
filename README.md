@@ -1,3 +1,18 @@
+# Brocket 0.9.0
+
+## 0.9.0
+
+- Visual novo em todas as telas: placar de estádio com a organização de um jornal.
+- Tela do torneio com manchete, abas (Tabela ou Grupos, Jogos, Mata-mata, Campeão, Números) e a ação principal sempre à mão.
+- Mata-mata em chave inteira na tela do celular. Fases com mais de 16 times ficam em uma lista separada.
+- Tela do campeão nova, com troféu, caminho até o título e imagem para baixar.
+- Baixar imagens, criar outro torneio e apagar ficam no menu "..." do torneio.
+- Escudos reais dos clubes e bandeiras das seleções, carregados do serviço público de imagens da ESPN. Enquanto carregam, sem internet ou para times sem escudo conhecido, aparece um escudo desenhado com as cores do time.
+- Escudos importados pela pessoa têm prioridade, e os dados salvos não mudam.
+- `style.css` refeito do zero, sem `!important`.
+
+As notas abaixo descrevem versões anteriores, inclusive o visual antigo.
+
 # Brocket 0.8.4
 
 Versão organizada com correções de lógica, navegação e visual, sem duplicar funcionalidades já existentes.
@@ -51,7 +66,7 @@ Suba somente estes arquivos na raiz do GitHub:
 
 - index.html
 - style.css
-- pasta js, com dados.js, simulacao.js e telas.js
+- pasta js, com dados.js, simulacao.js, torneio.js e telas.js
 - README.md
 
 O antigo script.js não é mais usado e pode ser apagado.
@@ -60,9 +75,10 @@ O antigo script.js não é mais usado e pode ser apagado.
 
 - `js/dados.js`: pacotes de times, modelos, gravação no navegador, backup, importação e histórico.
 - `js/simulacao.js`: sorteio, tabelas, mata-mata e resultados. Não acessa a tela.
-- `js/telas.js`: tudo o que aparece na página e os botões.
+- `js/torneio.js`: tela do torneio (tabela, jogos, mata-mata, campeão), escudos e imagens exportadas.
+- `js/telas.js`: as outras telas, os formulários e os botões.
 
-Os três são carregados nessa ordem pelo index.html. Para rodar os testes: `node --test`.
+Os quatro são carregados nessa ordem pelo index.html. Para rodar os testes: `node --test`.
 
 
 ## Brocket 0.8.4
