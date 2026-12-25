@@ -470,8 +470,9 @@ function renderDrawPreview(){
     const groups=completeManualGroups(ordered,c,manualGroups);
     box.innerHTML=`<div class="preview-grid">${groups.map((g,i)=>`<div class="preview-card"><strong>Grupo ${String.fromCharCode(65+i)}</strong>${g.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${previewAdjustmentText(c,ordered)}</div>`;
   }else if(c.format==="playoffs"){
-    const adj=!isPowerOfTwo(ordered.length)?`<div class="preview-card auto-adjust"><strong>Rodada preliminar</strong><small>${ordered.length} times não fecham chave perfeita.</small><small>O Brocket criará uma preliminar automática.</small></div>`:"";
-    box.innerHTML=`<div class="preview-grid">${sequentialPairs(ordered).map((p,i)=>`<div class="preview-card"><strong>Jogo ${i+1}</strong>${p.filter(Boolean).map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${adj}</div>`;
+    const {byes,prelim}=splitPreliminary(ordered), card=(title,list)=>`<div class="preview-card"><strong>${title}</strong>${list.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`;
+    const adj=byes.length?`<div class="preview-card auto-adjust"><strong>Rodada preliminar</strong><small>${ordered.length} times não fecham chave perfeita.</small><small>${byes.length===1?"1 time entra":`${byes.length} times entram`} direto na fase seguinte e ${prelim.length} jogam a preliminar.</small></div>`:"";
+    box.innerHTML=`<div class="preview-grid">${adj}${byes.length?card(byes.length===1?"Entra direto":"Entram direto",byes):""}${sequentialPairs(prelim).map((p,i)=>card(byes.length?`Preliminar ${i+1}`:`Jogo ${i+1}`,p)).join("")}</div>`;
   }else{
     const rounds=(ordered.length%2?ordered.length:ordered.length-1)*(c.leagueTurns==="double"?2:1);
     box.innerHTML=`<div class="preview-grid"><div class="preview-card"><strong>Liga</strong><small>${ordered.length} times em tabela de pontos corridos</small><small>${c.leagueTurns==="double"?"Turno e returno":"Turno único"}: ${rounds} rodadas</small></div></div>`;
