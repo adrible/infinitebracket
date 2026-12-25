@@ -12,7 +12,8 @@ const packs = {
 ["Equador",80],["Nigéria",79],["Irã",78],["Costa do Marfim",78],["Argélia",78],["Turquia",80],["Sérvia",79],["Noruega",78],["Polônia",78],["Ucrânia",78],["Áustria",80],["Canadá",77],
 ["Arábia Saudita",76],["Qatar",75],["Gana",76],["Camarões",77],["Tunísia",77],["África do Sul",75],["Paraguai",75],["Peru",76],["Panamá",73],["Jamaica",73],["Nova Zelândia",72],["Uzbequistão",74]
 ]},
-  brasilB:{ name:"Brasil Série B", icon:"🇧🇷", teams:[["Goiás",75],["Coritiba",74],["Avaí",72],["Chapecoense",71],["Guarani",70],["Ponte Preta",70],["Vila Nova",70],["Novorizontino",71],["CRB",70],["Operário-PR",69],["Paysandu",69],["Remo",69],["Amazonas",68],["Botafogo-SP",68],["Criciúma",73],["Juventude",73]]},
+  brasilB:{ name:"Brasil Série B", icon:"🇧🇷", teams:[["Goiás",75],["Coritiba",74],["Avaí",72],["Chapecoense",71],["Guarani",70],["Ponte Preta",70],["Vila Nova",70],["Novorizontino",71],["CRB",70],["Operário-PR",69],["Paysandu",69],["Remo",69],["Amazonas",68],["Botafogo-SP",68],["Criciúma",73],["Juventude",73],["Mirassol",75],["Atlético-GO",73],["América-MG",72],["Náutico",70]]},
+  brasilC:{ name:"Brasil Série C", icon:"🇧🇷", teams:[["Londrina",69],["Athletic-MG",69],["Santa Cruz",68],["Figueirense",68],["Ituano",68],["Volta Redonda",68],["São Bernardo",68],["Brusque",67],["CSA",67],["ABC",67],["Botafogo-PB",67],["Caxias",67],["Ypiranga-RS",67],["Portuguesa",67],["Confiança",66],["América-RN",66],["Tombense",66],["Joinville",65],["Itabaiana",65],["Anápolis",65]]},
   europaElite:{ name:"Europa elite", icon:"⭐", teams:[["Real Madrid",94],["Manchester City",93],["Bayern München",91],["PSG",90],["Liverpool",90],["Barcelona",89],["Arsenal",88],["Inter de Milão",88],["Atlético de Madrid",87],["Bayer Leverkusen",87],["Borussia Dortmund",86],["Juventus",84]]},
   europaAlternativos:{ name:"Europa alternativos", icon:"🇪🇺", teams:[["Aston Villa",83],["Newcastle",82],["Brighton",80],["Lille",79],["Lyon",79],["Marseille",80],["Atalanta",83],["Fiorentina",81],["Lazio",81],["Real Sociedad",81],["Villarreal",80],["Athletic Bilbao",81],["Braga",78],["PSV",82],["Feyenoord",81],["Celtic",78],["Rangers",77],["Galatasaray",81],["Fenerbahçe",80],["Shakhtar Donetsk",78]]},
   africa:{ name:"Clubes africanos", icon:"🌍", teams:[["Al Ahly",79],["Zamalek",75],["Pyramids",74],["Mamelodi Sundowns",76],["Orlando Pirates",72],["Wydad Casablanca",76],["Raja Casablanca",75],["Esperance",74],["Étoile du Sahel",72],["TP Mazembe",73],["Simba SC",71],["Young Africans",71]]},
@@ -66,7 +67,8 @@ const packs = {
 
 const KNOWN_SHORTS = {
   "Flamengo":"FLA", "Palmeiras":"PAL", "Botafogo":"BOT", "Atlético-MG":"CAM", "São Paulo":"SAO", "Fluminense":"FLU", "Corinthians":"COR", "Grêmio":"GRE", "Internacional":"INT", "Athletico-PR":"CAP", "Bahia":"BAH", "Fortaleza":"FOR", "Cruzeiro":"CRU", "Vasco":"VAS", "Santos":"SAN", "Ceará":"CEA", "Sport":"SPT", "Vitória":"VIT", "Bragantino":"RBB", "Cuiabá":"CUI",
-  "Goiás":"GOI", "Coritiba":"CFC", "Avaí":"AVA", "Chapecoense":"CHA", "Guarani":"GUA", "Ponte Preta":"PON", "Vila Nova":"VIL", "Novorizontino":"NOV", "CRB":"CRB", "Operário-PR":"OPE", "Paysandu":"PAY", "Remo":"REM", "Amazonas":"AMA", "Botafogo-SP":"BSP", "Criciúma":"CRI", "Juventude":"JUV",
+  "Goiás":"GOI", "Coritiba":"CFC", "Avaí":"AVA", "Chapecoense":"CHA", "Guarani":"GUA", "Ponte Preta":"PON", "Vila Nova":"VIL", "Novorizontino":"NOV", "CRB":"CRB", "Operário-PR":"OPE", "Paysandu":"PAY", "Remo":"REM", "Amazonas":"AMA", "Botafogo-SP":"BSP", "Criciúma":"CRI", "Juventude":"JUV", "Mirassol":"MIR", "Atlético-GO":"ACG", "América-MG":"AMG", "Náutico":"NAU",
+  "Londrina":"LON", "Athletic-MG":"ATC", "Santa Cruz":"STA", "Figueirense":"FIG", "Ituano":"ITU", "Volta Redonda":"VOL", "São Bernardo":"SBE", "Brusque":"BRU", "CSA":"CSA", "ABC":"ABC", "Botafogo-PB":"BPB", "Caxias":"CAX", "Ypiranga-RS":"YPI", "Portuguesa":"POR", "Confiança":"CON", "América-RN":"ARN", "Tombense":"TOM", "Joinville":"JEC", "Itabaiana":"ITA", "Anápolis":"ANA",
   "Real Madrid":"RMA", "Manchester City":"MCI", "Bayern München":"BAY", "PSG":"PSG", "Liverpool":"LIV", "Barcelona":"BAR", "Arsenal":"ARS", "Inter de Milão":"INT", "Bayer Leverkusen":"B04", "Atlético de Madrid":"ATM", "Borussia Dortmund":"BVB", "Milan":"MIL", "Juventus":"JUV", "Napoli":"NAP", "Chelsea":"CHE", "RB Leipzig":"RBL", "Benfica":"BEN", "Sporting":"SCP", "Porto":"POR", "Tottenham":"TOT", "Manchester United":"MUN", "Roma":"ROM", "Ajax":"AJA", "Sevilla":"SEV",
   "Aston Villa":"AVL", "Newcastle":"NEW", "Brighton":"BHA", "Lille":"LIL", "Lyon":"LYO", "Marseille":"OM", "Atalanta":"ATA", "Fiorentina":"FIO", "Lazio":"LAZ", "Real Sociedad":"RSO", "Villarreal":"VIL", "Athletic Bilbao":"ATH", "Braga":"BRA", "PSV":"PSV", "Feyenoord":"FEY", "Celtic":"CEL", "Rangers":"RAN", "Galatasaray":"GAL", "Fenerbahçe":"FEN", "Shakhtar Donetsk":"SHK",
   "River Plate":"RIV", "Boca Juniors":"BOC", "Independiente del Valle":"IDV", "Racing":"RAC", "Estudiantes":"EST", "LDU":"LDU", "Peñarol":"PEN", "Nacional-URU":"NAC", "Atlético Nacional":"NAL", "Olimpia":"OLI", "Colo-Colo":"COL", "San Lorenzo":"SLO", "Cerro Porteño":"CER", "Barcelona SC":"BSC", "Millonarios":"MIL", "Universidad de Chile":"UCH", "Deportivo Cali":"CAL", "Independiente":"IND",
@@ -133,7 +135,7 @@ function teamCrestUrl(t){
 function escapeHtml(v){ return `${v??""}`.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 function escapeAttr(v){ return escapeHtml(v).replace(/`/g,"&#96;"); }
 
-const starter = { competitions:[], customTeams:[], customPacks:[], crests:{}, footballDataToken:"", activeTournament:null };
+const starter = { competitions:[], customTeams:[], customPacks:[], crests:{}, footballDataToken:"", activeTournament:null, seasons:[], openSeason:null };
 
 const RECOVERY = "brocket-0-7-recuperacao";
 let loadProblem=false;   // os dados salvos estavam ilegíveis ao abrir
@@ -153,6 +155,15 @@ function sanitizeLoadedData(d){
   d.customPacks.forEach(p=>{ p.id ||= `pack_${uid()}`; p.teams=objects(p.teams); });
   d.crests=isObject(d.crests) ? d.crests : {};
   d.footballDataToken=`${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
+  // Temporadas: os torneios do ano são guardados em formato curto e abertos aqui.
+  d.seasons=objects(d.seasons).filter(s=>isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name)));
+  d.seasons.forEach(s=>{
+    s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history);
+    Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
+    // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
+    try{ s.tournaments=s.divisions.map((_,i)=>unpackTournament(s.tournaments[i])); }catch{ s.tournaments=null; }
+  });
+  if(!isObject(d.openSeason) || !d.seasons.find(s=>s.id===d.openSeason.id)?.divisions[d.openSeason.division]) d.openSeason=null;
   const t=d.activeTournament;
   if(!isObject(t) || !isObject(t.cfg) || !Array.isArray(t.teams) || (t.cfg.format==="league" && Number(t.cfg.teamCount)>24)) d.activeTournament=null;
   else{
@@ -194,7 +205,7 @@ function load(){
 // Devolve false quando o navegador não aceita gravar (por exemplo, sem espaço).
 function save(){
   let ok=!saveBlocked;
-  if(ok) try{ localStorage.setItem(STORAGE, JSON.stringify(data)); }catch{ ok=false; }
+  if(ok) try{ localStorage.setItem(STORAGE, JSON.stringify(storedData())); }catch{ ok=false; }
   if(!ok && !saveFailed) onSaveFailed?.();
   saveFailed=!ok;
   return ok;
@@ -414,20 +425,81 @@ function saveEdition(t){
 }
 
 function statsFor(c){
-  const editions=c.editions||[], matches=editions.flatMap(e=>e.matches||[]), teams=[...new Set(editions.flatMap(e=>e.teams||[]))];
+  const editions=c.editions||[], games=new Map(editions.map(e=>[e,editionMatches(e)])), matches=[...games.values()].flat(), teams=[...new Set(editions.flatMap(e=>e.teams||[]))];
   const titles={}, vices={}, finals={}, parts={}, pensTitles={}, teamStats={};
   const ensure=n=> n ? (teamStats[n] ||= {team:n,titles:0,vices:0,finals:0,parts:0,played:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,points:0}) : null;
-  editions.forEach(e=>{ if(e.champion){titles[e.champion]=(titles[e.champion]||0)+1; ensure(e.champion).titles++;} if(e.runnerUp){vices[e.runnerUp]=(vices[e.runnerUp]||0)+1; ensure(e.runnerUp).vices++;} [e.champion,e.runnerUp].filter(Boolean).forEach(n=>{finals[n]=(finals[n]||0)+1; ensure(n).finals++;}); (e.teams||[]).forEach(n=>{parts[n]=(parts[n]||0)+1; ensure(n).parts++;}); const fm=(e.matches||[]).find(m=>isFinalStage(m.stage)); if(fm?.pens && e.champion) pensTitles[e.champion]=(pensTitles[e.champion]||0)+1; });
+  editions.forEach(e=>{ if(e.champion){titles[e.champion]=(titles[e.champion]||0)+1; ensure(e.champion).titles++;} if(e.runnerUp){vices[e.runnerUp]=(vices[e.runnerUp]||0)+1; ensure(e.runnerUp).vices++;} [e.champion,e.runnerUp].filter(Boolean).forEach(n=>{finals[n]=(finals[n]||0)+1; ensure(n).finals++;}); (e.teams||[]).forEach(n=>{parts[n]=(parts[n]||0)+1; ensure(n).parts++;}); const fm=games.get(e).find(m=>isFinalStage(m.stage)); if(fm?.pens && e.champion) pensTitles[e.champion]=(pensTitles[e.champion]||0)+1; });
   matches.forEach(m=>{ const h=ensure(m.home), a=ensure(m.away); if(!h||!a) return; const hg=Number(m.homeGoals||0), ag=Number(m.awayGoals||0); h.gf+=hg;h.ga+=ag;h.played++;a.gf+=ag;a.ga+=hg;a.played++; if(hg>ag){h.w++;a.l++;h.points+=3;} else if(hg<ag){a.w++;h.l++;a.points+=3;} else {h.d++;a.d++;h.points++;a.points++;} });
   Object.values(teamStats).forEach(t=>t.gd=t.gf-t.ga);
   const leaguePoints={}, leagueWins={}, leagueGF={}, leagueDefense={};
   editions.forEach(e=>(e.leagueTable||[]).forEach(r=>{ leaguePoints[r.team]=(leaguePoints[r.team]||0)+(r.pts||0); leagueWins[r.team]=(leagueWins[r.team]||0)+(r.w||0); leagueGF[r.team]=(leagueGF[r.team]||0)+(r.gf||0); leagueDefense[r.team]=(leagueDefense[r.team]===undefined?(r.ga||0):Math.min(leagueDefense[r.team],r.ga||0)); }));
   const biggestWin=matches.map(m=>({m,diff:Math.abs((m.homeGoals||0)-(m.awayGoals||0)),total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.diff-a.diff||b.total-a.total)[0]?.m;
   const finalGoals=matches.filter(m=>isFinalStage(m.stage)).map(m=>({m,total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.total-a.total)[0]?.m;
-  const undefeated=editions.filter(e=>e.champion && !(e.matches||[]).some(m=> (m.home===e.champion && m.homeGoals<m.awayGoals) || (m.away===e.champion && m.awayGoals<m.homeGoals))).map(e=>e.champion);
+  const undefeated=editions.filter(e=>e.champion && !games.get(e).some(m=> (m.home===e.champion && m.homeGoals<m.awayGoals) || (m.away===e.champion && m.awayGoals<m.homeGoals))).map(e=>e.champion);
   const topChampion=rankEntries(titles)[0]?.[0] || "—";
   return {editions,matches,teams,titles,vices,finals,parts,pensTitles,teamStats,leaguePoints,leagueWins,leagueGF,leagueDefense,biggestWin,finalGoals,undefeated,topChampion};
 }
+
+// Só o maior campeão, para as listas: não precisa abrir os jogos de todas as edições.
+function topChampionOf(c){
+  const titles={};
+  (c.editions||[]).forEach(e=>{ if(e.champion) titles[e.champion]=(titles[e.champion]||0)+1; });
+  return rankEntries(titles)[0]?.[0] || "—";
+}
+
+// ---------- Formato curto ----------
+// Uma liga de 20 times tem 380 jogos. Nas temporadas, cada jogo vira uma lista de números:
+// [mandante, visitante, gols, gols, vencedor, decisão, pênaltis, ida e volta]. Os times são posições na lista da edição.
+function trimEnd(a){ while(a.length && (a.at(-1)===null || a.at(-1)===undefined || a.at(-1)==="")) a.pop(); return a; }
+function packEditionMatches(names,matches){
+  const at=new Map(names.map((n,i)=>[n,i])), stages=[...new Set(matches.map(m=>m.stage))];
+  return {stages,games:matches.map(m=>trimEnd([stages.indexOf(m.stage),at.get(m.home),at.get(m.away),m.homeGoals,m.awayGoals,
+    m.homeGoals===m.awayGoals && m.winner ? (m.winner===m.home?0:1) : null, m.meta||null, m.pens?[m.pens.a,m.pens.b]:null]))};
+}
+function editionMatches(e){
+  if(!Array.isArray(e.games)) return e.matches||[];
+  return e.games.map(([stage,h,a,homeGoals,awayGoals,tied,meta,pens])=>{
+    const home=e.teams[h], away=e.teams[a], homeWon=homeGoals===awayGoals ? tied===0 : homeGoals>awayGoals;
+    const draw=homeGoals===awayGoals && (tied===null || tied===undefined);
+    return {home,away,homeGoals,awayGoals,winner:draw?null:homeWon?home:away,loser:draw?null:homeWon?away:home,stage:e.stages[stage],meta:meta||"",pens:pens?{a:pens[0],b:pens[1]}:null,played:true};
+  });
+}
+// Torneio em andamento de uma temporada. Os times aparecem uma vez só; as partidas apontam para eles.
+function packTournament(t){
+  const at=new Map(t.teams.map((x,i)=>[x.id,i])), i=x=>at.get(x.id);
+  const game=m=>trimEnd([i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:[])]);
+  const byes=list=>list?.map(b=>[b.stage,i(b.team)]);
+  return {...t,packed:1,
+    league:t.league && {teams:t.league.teams,table:t.league.table.map(i),rounds:t.league.rounds.map(r=>[r.name,r.matches.map(game)])},
+    groups:t.groups.map(g=>({name:g.name,teams:g.teams,table:g.table.map(i),byes:byes(g.byes),matches:g.matches.map(m=>[m.stage,game(m)])})),
+    knockout:t.knockout.map(r=>({name:r.name,byes:r.byes?.map(i),matches:r.matches.map(game)}))};
+}
+function unpackTournament(t){
+  if(!t.packed) return t;
+  const {packed,...out}=t, team=i=>{ const x=t.teams[i]; if(!x) throw new Error("time ausente"); return x; };
+  // No mata-mata, o time carrega o grupo de onde veio.
+  const origin=new Map(t.groups.flatMap(g=>g.table.map((i,pos)=>[i,{group:g.name,pos:pos+1}])));
+  const seeded=i=>origin.has(i) ? {...team(i),...origin.get(i)} : team(i);
+  const game=(stage,allowDraw,find)=>([h,a,homeGoals=null,awayGoals=null,won,meta,pens,legs])=>{
+    const home=find(h), away=find(a), played=homeGoals!==null, decided=played && (won===0 || won===1);
+    const m={id:uid(),home,away,stage,allowDraw,played,homeGoals,awayGoals,winner:decided?(won?away:home):null,loser:decided?(won?home:away):null,meta:meta||""};
+    if(pens) m.pens={a:pens[0],b:pens[1]};
+    if(legs) m.legs=legs.map(([hg,ag],k)=>({home:k?away:home,away:k?home:away,homeGoals:hg,awayGoals:ag}));
+    return m;
+  };
+  const rows=(g)=>{ const byId=new Map(g.teams.map(x=>[x.id,x])); return g.table.map(i=>byId.get(team(i).id)); };
+  out.league=t.league && {teams:t.league.teams,table:rows(t.league),rounds:t.league.rounds.map(([name,matches])=>({name,matches:matches.map(game(name,true,team))}))};
+  out.groups=t.groups.map(g=>({name:g.name,teams:g.teams,table:rows(g),byes:g.byes?.map(([stage,i])=>({stage,team:team(i)})),matches:g.matches.map(([stage,m])=>game(stage,true,team)(m))}));
+  out.knockout=t.knockout.map(r=>{ const x={name:r.name,matches:r.matches.map(game(r.name,false,seeded))}; if(r.byes) x.byes=r.byes.map(seeded); return x; });
+  return out;
+}
+function storedData(){ return {...data,seasons:data.seasons.map(s=>({...s,tournaments:s.tournaments?.map(packTournament)}))}; }
+
+// ---------- Torneio na tela ----------
+// Pode ser o torneio único ou uma divisão de uma temporada: abrir um não apaga o outro.
+function openSeasonData(){ return data.seasons.find(s=>s.id===data.openSeason?.id) || null; }
+function currentTournament(){ const s=openSeasonData(); return s ? s.tournaments[data.openSeason.division] : data.activeTournament; }
+function setCurrentTournament(t){ const s=openSeasonData(); if(s) s.tournaments[data.openSeason.division]=t; else data.activeTournament=t; }
 
 // Tira dos times do torneio os escudos que já estão em data.crests: cada partida repetia os dois.
 function compactCrests(node,crests){
@@ -438,21 +510,22 @@ function compactCrests(node,crests){
 }
 // O backup não leva a chave de acesso do football-data.org.
 function backupText(){
-  const {footballDataToken,...rest}=data;
+  const {footballDataToken,...rest}=storedData();
   return JSON.stringify(rest,null,2);
 }
 // Confere um backup antes de trocar os dados. Devolve { data } ou { error }.
 function readBackup(text){
   let input;
   try{ input=JSON.parse(text); }catch{ return {error:"Backup inválido: o texto não está completo."}; }
-  const lists=["competitions","customTeams","customPacks"];
+  const lists=["competitions","customTeams","customPacks","seasons"];
   if(!input || typeof input!=="object" || !lists.some(k=>Array.isArray(input[k]))) return {error:"Este texto não parece um backup do Brocket. Nada foi alterado."};
   return {data:sanitizeLoadedData({...input,footballDataToken:data.footballDataToken || input.footballDataToken})};
 }
 function buildEdition(t){
   const table=t.league?.table;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, teams:t.teams.map(x=>x.name), matches:flattenMatches(t), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;
