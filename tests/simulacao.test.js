@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -388,4 +388,32 @@ test("ano do time: espalha a tabela da liga, repete nas copas da temporada e nã
   assert.equal(b.yearBoost({cfg:{format:"groups",season:season(1)}},team),inLeague);
   assert.notEqual(b.yearBoost({cfg:{format:"league",season:season(2)}},team),inLeague);
   assert.equal(b.yearBoost({id:"x",cfg:{format:"playoffs"}},team),0);
+});
+
+test("ligas da Europa: times próprios, sem rebaixamento, quatro vagas na Champions",()=>{
+  const x=brocket(), screen=fs.readFileSync(path.join(__dirname,"../js/torneio.js"),"utf8").split(/[|\n]/);
+  const drawn=new Set(screen.filter(l=>/:[a-z]{2}[-hvtmd]$/.test(l)).map(l=>l.split(":")[0])), real=new Set(screen.filter(l=>/:\d+\*?$/.test(l)).map(l=>l.split(":")[0]));
+  for(const key of ["inglaterra","espanha","italia","alemanha","franca"]){
+    const spec=plain(x.SEASON_PRESETS[key]), size=["alemanha","franca"].includes(key)?18:20;
+    assert.equal(x.packs[key].teams.length,size);
+    x.packs[key].teams.forEach(([name])=>assert.ok(real.has(name) && drawn.has(name) && x.KNOWN_SHORTS[name],name));
+    assert.equal(new Set(x.packs[key].teams.map(([n])=>x.KNOWN_SHORTS[n])).size,size,`${key}: siglas repetidas`);
+    const {season:s,error}=x.createSeasons({...spec,number:1});
+    assert.equal(error,undefined);
+    const own=[...s.divisions[0].ids].sort();
+    for(let y=0;y<5;y++){
+      assert.equal(s.tournaments[1].teams.length,32);
+      x.simulateSeason(s);
+      const top=s.tournaments[0].league.table.slice(0,4).map(t=>t.id);
+      assert.equal(x.seasonOutcome(s).moves.length,0);
+      x.advanceSeason(s);
+      assert.deepEqual([...s.cups[0].ids].slice(0,4),[...top]);
+      assert.equal(new Set(s.cups[0].ids).size,32);
+      assert.equal(s.cups[0].ids.filter(id=>s.teams[id]).length,4);
+      assert.deepEqual([...s.divisions[0].ids].sort(),own);
+    }
+  }
+  const names=x.data.competitions.map(c=>c.name);
+  assert.equal(new Set(names).size,10);
+  assert.ok(names.includes("Champions League") && names.includes("Champions League (Liga espanhola)"));
 });
