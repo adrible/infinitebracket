@@ -305,6 +305,7 @@
           <div class="action-row">
             <button class="secondary" id="exportBackup">Exportar backup</button>
             <button class="secondary" id="importBackup">Importar backup</button>
+            <button class="secondary" id="showRecovery" hidden>Ver dados recuperados</button>
           </div>
           <textarea id="backupBox" class="backup-box" placeholder="O backup aparece aqui. Para importar, cole o JSON aqui."></textarea>
         </div>
@@ -355,8 +356,10 @@
         <div class="section-title tight"><h3>Resultado manual</h3><button class="link" id="closeManualResult">fechar</button></div>
         <div id="manualMatchTitle" class="manual-title">Partida</div>
         <div class="form-grid">
-          <label>Gols mandante<input id="manualHomeGoals" type="number" min="0" value="0" /></label>
-          <label>Gols visitante<input id="manualAwayGoals" type="number" min="0" value="0" /></label>
+          <label><span id="manualHomeGoalsLabel">Gols mandante</span><input id="manualHomeGoals" type="number" min="0" value="0" /></label>
+          <label><span id="manualAwayGoalsLabel">Gols visitante</span><input id="manualAwayGoals" type="number" min="0" value="0" /></label>
+          <label><span id="manualLeg2HomeLabel">Volta: mandante</span><input id="manualLeg2Home" type="number" min="0" value="0" /></label>
+          <label><span id="manualLeg2AwayLabel">Volta: visitante</span><input id="manualLeg2Away" type="number" min="0" value="0" /></label>
           <label>Decisão<select id="manualDecision"><option value="normal">Tempo normal</option><option value="ap">Após prorrogação</option><option value="pens">Pênaltis</option><option value="ap_pens">A.P. + Pênaltis</option></select></label>
           <label>Vencedor<select id="manualWinner"></select></label>
           <label>Pênaltis mandante<input id="manualHomePens" type="number" min="0" value="0" /></label>

@@ -41,37 +41,18 @@ function orderForBracket(teams,c){
   }
   return shuffle(teams);
 }
+// Devolve a lista na ordem dos grupos; splitIntoGroups recorta cada grupo depois.
 function orderForGroups(teams,c){
-  const gs=Math.max(1,Number(c.groupCount)||Math.ceil(teams.length/(Number(c.groupSize)||4)));
-  const size=Math.max(1,Number(c.groupSize)||Math.ceil(teams.length/gs));
+  const count=Math.max(1,Number(c.groupCount)||Math.ceil(teams.length/(Number(c.groupSize)||4)));
+  if(c.groupShuffle!=="pots" && c.groupShuffle!=="balanced") return shuffle(teams);
   const sorted=[...teams].sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
-
-  if(c.groupShuffle==="pots"){
-    // Sorteio por potes: divide por power e sorteia um time de cada pote nos grupos.
-    // Ex.: 32 times / 8 grupos => 4 potes de 8.
-    const groups=Array.from({length:gs},()=>[]);
-    const pots=[];
-    for(let i=0;i<sorted.length;i+=gs) pots.push(shuffle(sorted.slice(i,i+gs)));
-    pots.forEach(pot=>{
-      const order=shuffle(Array.from({length:gs},(_,i)=>i));
-      pot.forEach((team,idx)=>{
-        let target=order[idx%order.length];
-        if(groups[target].length>=size){
-          target=groups.reduce((best,g,i)=>g.length<groups[best].length ? i : best,0);
-        }
-        groups[target].push(team);
-      });
-    });
-    return groups.flat();
+  const groups=Array.from({length:count},()=>[]);
+  for(let i=0;i<sorted.length;i+=count){
+    // Cada pote dá um time por grupo. Ex.: 32 times em 8 grupos => 4 potes de 8.
+    const pot=sorted.slice(i,i+count);
+    (c.groupShuffle==="pots"?shuffle(pot):pot).forEach((t,idx)=>groups[idx].push(t));
   }
-
-  if(c.groupShuffle==="balanced"){
-    const groups=Array.from({length:gs},()=>[]);
-    sorted.forEach((t,i)=>groups[i%gs].push(t));
-    return shuffle(groups.map(g=>shuffle(g))).flat();
-  }
-
-  return shuffle(teams);
+  return shuffle(groups.map(g=>shuffle(g))).sort((a,b)=>b.length-a.length).flat();
 }
 function blankStats(t){ return {...t, pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,sortSeed:Math.random()}; }
 function roundRobinScheduleDetailed(rows, groupName, double=false){
@@ -96,34 +77,28 @@ function roundRobinScheduleDetailed(rows, groupName, double=false){
   }
   return {matches:rounds.flat(), byes};
 }
-function roundRobinSchedule(rows, groupName, double=false){ return roundRobinScheduleDetailed(rows, groupName, double).matches; }
 
-function completeManualGroups(ordered,c){
-  const groupCount=Number(c.groupCount)||Math.ceil(c.teamCount/c.groupSize);
-  const groups=Array.from({length:groupCount},()=>[]);
-  const allowed=new Set(ordered.map(t=>t.id));
-  const used=new Set();
-  if(Array.isArray(manualGroups)){
-    manualGroups.slice(0,groupCount).forEach((group,idx)=>{
-      (group||[]).forEach(t=>{
-        if(!t || !allowed.has(t.id) || used.has(t.id) || groups[idx].length>=Number(c.groupSize)) return;
-        const original=ordered.find(x=>x.id===t.id) || t;
-        groups[idx].push(original);
-        used.add(t.id);
-      });
-    });
-  }
-  const free=ordered.filter(t=>!used.has(t.id));
-  groups.forEach(g=>{
-    while(g.length<Number(c.groupSize) && free.length) g.push(free.shift());
+// Grupos finais: respeita a montagem manual e completa as vagas restantes.
+function completeManualGroups(ordered,c,manual=null){
+  const count=Number(c.groupCount)||Math.ceil(c.teamCount/c.groupSize);
+  const size=Number(c.groupSize);
+  if(!Array.isArray(manual) || !manual.some(g=>g?.length)) return splitIntoGroups(ordered,count);
+  const groups=Array.from({length:count},()=>[]);
+  const byId=new Map(ordered.map(t=>[t.id,t])), used=new Set();
+  manual.slice(0,count).forEach((group,idx)=>(group||[]).forEach(t=>{
+    if(!t || !byId.has(t.id) || used.has(t.id) || groups[idx].length>=size) return;
+    groups[idx].push(byId.get(t.id));
+    used.add(t.id);
+  }));
+  ordered.filter(t=>!used.has(t.id)).forEach(t=>{
+    groups.reduce((best,g)=>g.length<best.length?g:best).push(t);
   });
   return groups;
 }
 
-function setupGroups(t){
-  const c=t.cfg, ordered=[...t.teams];
-  const groupsSource=completeManualGroups(ordered,c);
-  groupsSource.forEach((source,idx)=>{
+function setupGroups(t,manual=null){
+  const c=t.cfg;
+  completeManualGroups([...t.teams],c,manual).forEach((source,idx)=>{
     const g={ name:String.fromCharCode(65+idx), teams:source.map((team,seed)=>({...blankStats(team),sortSeed:idx*100+seed})), matches:[], table:[] };
     const sched=roundRobinScheduleDetailed(g.teams,g.name,c.groupTurns==="double");
     g.matches=sched.matches; g.byes=sched.byes;
@@ -131,19 +106,22 @@ function setupGroups(t){
   });
   t.currentStage="groups";
 }
-function setupKnockout(t, orderedTeams, title="Mata-mata"){
+// Depois dos grupos os times chegam ordenados por campanha; no mata-mata direto, pela ordem do sorteio.
+function setupKnockout(t, orderedTeams){
+  const seeded=t.cfg.format!=="playoffs";
   const teams=orderedTeams.filter(Boolean);
   if(teams.length<2) return;
+  const round=(name,pairs)=>({name, matches:pairs.map(([a,b])=>newMatch(a,b,name,false))});
+  t.currentStage="knockout";
   if(isPowerOfTwo(teams.length)){
-    const r={ name:roundName(teams.length), matches:[] };
-    for(let i=0;i<teams.length;i+=2) r.matches.push(newMatch(teams[i],teams[i+1],r.name,false));
-    t.knockout=[r]; t.currentStage="knockout"; t.autoAdjustment=null; return;
+    t.knockout=[round(roundName(teams.length), seeded?seededPairs(teams):sequentialPairs(teams))];
+    t.autoAdjustment=null;
+    return;
   }
   const target=prevPowerOfTwo(teams.length), prelimMatches=teams.length-target, prelimTeamsCount=prelimMatches*2;
-  const byes=teams.slice(0,teams.length-prelimTeamsCount), prelimTeams=shuffle(teams.slice(teams.length-prelimTeamsCount));
-  const r={ name:"Rodada preliminar", matches:[], byes };
-  for(let i=0;i<prelimTeams.length;i+=2) r.matches.push(newMatch(prelimTeams[i],prelimTeams[i+1],"Rodada preliminar",false));
-  t.knockout=[r]; t.currentStage="knockout"; t.autoAdjustment={classified:teams.length,target,byes:byes.length,prelimTeams:prelimTeams.length,prelimWinners:prelimMatches};
+  const byes=teams.slice(0,teams.length-prelimTeamsCount), prelimTeams=teams.slice(teams.length-prelimTeamsCount);
+  t.knockout=[{...round("Rodada preliminar", seeded?seededPairs(prelimTeams):sequentialPairs(shuffle(prelimTeams))), byes}];
+  t.autoAdjustment={classified:teams.length,target,byes:byes.length,prelimTeams:prelimTeams.length,prelimWinners:prelimMatches};
 }
 function setupLeague(t){
   const teams=t.teams.map(blankStats), rounds=[], base=[...teams];
@@ -168,21 +146,13 @@ function allTournamentMatches(t){ return [...(t.league?.rounds||[]).flatMap(r=>r
 function nextPlayable(t){ return allTournamentMatches(t).find(m=>!m.played); }
 function currentRoundMatches(t){
   if(!t) return [];
-  if(t.currentStage==="league"){
-    const r=(t.league?.rounds||[]).find(r=>r.matches.some(m=>!m.played));
-    return r ? r.matches.filter(m=>!m.played) : [];
-  }
   if(t.currentStage==="groups"){
-    const all=t.groups.flatMap(g=>g.matches.filter(m=>!m.played));
-    if(!all.length) return [];
-    const rodada=(all[0].stage.match(/Rodada \d+/)||["Rodada 1"])[0];
-    return all.filter(m=>m.stage.includes(rodada));
+    const open=t.groups.flatMap(g=>g.matches.filter(m=>!m.played));
+    const current=Math.min(...open.map(m=>roundNumber(m.stage)));
+    return open.filter(m=>roundNumber(m.stage)===current);
   }
-  if(t.currentStage==="knockout"){
-    const r=(t.knockout||[]).find(r=>r.matches.some(m=>!m.played));
-    return r ? r.matches.filter(m=>!m.played) : [];
-  }
-  return [];
+  const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : [];
+  return (rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || [];
 }
 function rankedQualifiedFromGroups(t){
   t.groups.forEach(g=>sortGroup(g,t.cfg));
@@ -206,25 +176,30 @@ function rankedQualifiedFromGroups(t){
 }
 function advanceIfNeeded(t){
   if(t.currentStage==="groups" && t.groups.every(g=>g.matches.every(m=>m.played))){
-    setupKnockout(t, rankedQualifiedFromGroups(t), "Mata-mata");
+    const qualified=rankedQualifiedFromGroups(t);
+    if(qualified.length<2){
+      const table=t.groups[0].table;
+      finishTournament(t,{winner:table[0],loser:table[1]});
+      return;
+    }
+    setupKnockout(t, qualified);
   }
   if(t.currentStage==="knockout"){
     const last=t.knockout.at(-1); if(last && last.matches.every(m=>m.played)){
       if(last.matches.length===1 && !last.byes?.length){ finishTournament(t,last.matches[0]); return; }
-      let winners=last.matches.map(m=>m.winner).filter(Boolean);
-      if(last.byes?.length) winners=shuffle([...last.byes,...winners]);
-      const r={ name:roundName(winners.length), matches:[] };
-      for(let i=0;i<winners.length;i+=2) r.matches.push(newMatch(winners[i],winners[i+1],r.name,false));
-      t.knockout.push(r);
+      const winners=last.matches.map(m=>m.winner).filter(Boolean);
+      const teams=[...(last.byes||[]),...winners], name=roundName(teams.length);
+      const pairs=!last.byes?.length ? sequentialPairs(teams) : t.cfg.format!=="playoffs" ? seededPairs(teams) : sequentialPairs(shuffle(teams));
+      t.knockout.push({name, matches:pairs.map(([a,b])=>newMatch(a,b,name,false))});
     }
   }
   if(t.currentStage==="league" && t.league.rounds.every(r=>r.matches.every(m=>m.played))){
-    sortLeague(t); const champ=t.league.table[0], vice=t.league.table[1]; finishTournament(t,{winner:champ, loser:vice, home:champ, away:vice, homeGoals:0, awayGoals:0, meta:"pontos corridos"});
+    sortLeague(t);
+    finishTournament(t,{winner:t.league.table[0], loser:t.league.table[1]});
   }
 }
 function finishTournament(t, finalMatch){
   t.status="finished"; t.champion=finalMatch.winner.name; t.runnerUp=finalMatch.loser?.name || "—"; t.finishedAt=new Date().toISOString();
-  if(!t.saved){ saveEdition(t); t.saved=true; }
 }
 function playGroupOrLeague(a,b,c){ const r=playSingle(a,b,c,true); return {...r,winner:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?a:b),loser:r.homeGoals===r.awayGoals?null:(r.homeGoals>r.awayGoals?b:a),meta:""}; }
 function twoLegMeta(a,b,l1,l2Home,l2Away,notes=[]){
@@ -373,8 +348,7 @@ function pens(a,b){ const bias=((a.power||70)-(b.power||70))/220, winA=Math.rand
 function updateLeagueTable(t,m){ applyStats(t.league.teams,m); sortLeague(t); }
 function sortLeague(t){ t.league.teams.forEach(x=>x.gd=x.gf-x.ga); t.league.table=[...t.league.teams].sort((a,b)=>compareRows(a,b,t.cfg)); }
 function updateGroupTable(t,m){ const g=t.groups.find(x=>x.matches.some(mm=>mm.id===m.id)); if(!g) return; applyStats(g.teams,m); sortGroup(g,t.cfg); }
-function sortGroup(g,cfg=data.activeTournament?.cfg){ g.teams.forEach(x=>x.gd=x.gf-x.ga); g.table=[...g.teams].sort((a,b)=>compareRows(a,b,cfg)); }
-function tableSort(a,b){ return compareRows(a,b,data.activeTournament?.cfg); }
+function sortGroup(g,cfg){ g.teams.forEach(x=>x.gd=x.gf-x.ga); g.table=[...g.teams].sort((a,b)=>compareRows(a,b,cfg)); }
 function applyStats(rows,m){ const h=rows.find(x=>x.id===m.home.id), a=rows.find(x=>x.id===m.away.id); h.gf+=m.homeGoals; h.ga+=m.awayGoals; a.gf+=m.awayGoals; a.ga+=m.homeGoals; if(m.homeGoals>m.awayGoals){h.pts+=3;h.w++;a.l++;} else if(m.homeGoals<m.awayGoals){a.pts+=3;a.w++;h.l++;} else {h.pts++;a.pts++;h.d++;a.d++;} }
 
 function recalcLeague(t){
@@ -402,17 +376,167 @@ function groupClassificationInfo(t){
   extras.slice(0,extra).forEach(x=>extraIds.add(x.id));
   return {directIds, extraIds, relegatedIds, per, extra, relegated:releg, isCopa48:Number(t.cfg.teamCount)===48 && Number(t.cfg.groupSize)===4 && t.groups.length===12};
 }
-function leagueRowTag(t,x,i,mode="screen"){
+// Situação do time na liga: "champion", "promoted", "relegated" ou "".
+function leagueRowTag(t,x,i){
   const cfg=t.cfg||{};
   const n=(t.league?.table||[]).length;
   const tier=cfg.divisionTier||"top";
   const promoted=Number(cfg.promotedCount)||0;
   const relegated=Number(cfg.relegatedCount)||0;
-  if(t.status==="finished" && i===0 && tier==="top"){ if(mode==="class") return "champion"; return mode==="export" ? statusMarker("champion","Campeão") : ""; }
-  if(tier!=="top" && promoted>0 && i<promoted){ if(mode==="class") return "promoted"; return mode==="export" ? statusMarker("promoted","Promovido") : ""; }
-  if(tier!=="bottom" && relegated>0 && i>=n-relegated){ if(mode==="class") return "relegated"; return mode==="export" ? statusMarker("relegated","Rebaixado") : ""; }
+  if(t.status==="finished" && i===0 && tier==="top") return "champion";
+  if(tier!=="top" && promoted>0 && i<promoted) return "promoted";
+  if(tier!=="bottom" && relegated>0 && i>=n-relegated) return "relegated";
   return "";
 }
 function normalizeRoundLabel(stage){
   return (stage?.match(/Rodada \d+/)||[stage||"Rodada"])[0];
+}
+
+// Quantidade de grupos: cabe todo mundo e nenhum grupo fica vazio ou com um time só.
+function groupCountFor(teamCount,groupSize,selected){
+  const min=Math.ceil(teamCount/groupSize);
+  return Math.max(min, Math.min(Number(selected)||min, Math.floor(teamCount/3)));
+}
+// Divide uma lista em grupos de tamanhos iguais (diferença máxima de um time).
+function splitIntoGroups(teams,count){
+  const base=Math.floor(teams.length/count), rest=teams.length%count, groups=[];
+  let pos=0;
+  for(let i=0;i<count;i++){ const size=base+(i<rest?1:0); groups.push(teams.slice(pos,pos+size)); pos+=size; }
+  return groups;
+}
+// Melhores campanhas contra as piores, evitando times do mesmo grupo quando der.
+// A ordem dos confrontos deixa as duas melhores campanhas em lados opostos da chave.
+function seededPairs(teams){
+  const half=teams.length/2, top=teams.slice(0,half), bottom=teams.slice(half).reverse();
+  const clash=(a,b)=>!!a.group && a.group===b.group;
+  for(let i=half-1;i>=0;i--){
+    if(!clash(top[i],bottom[i])) continue;
+    const options=top.map((_,j)=>j).filter(j=>j!==i && !clash(top[i],bottom[j]) && !clash(top[j],bottom[i]));
+    if(!options.length) continue;
+    const j=options.sort((a,b)=>Math.abs(a-i)-Math.abs(b-i))[0];
+    [bottom[i],bottom[j]]=[bottom[j],bottom[i]];
+  }
+  let order=[0];
+  while(order.length<half){ const n=order.length*2; order=order.flatMap(x=>[x,n-1-x]); }
+  return order.filter(i=>i<half).map(i=>[top[i],bottom[i]]);
+}
+function sequentialPairs(teams){
+  const pairs=[];
+  for(let i=0;i<teams.length;i+=2) pairs.push([teams[i],teams[i+1]]);
+  return pairs;
+}
+function roundNumber(stage){ return Number(stage?.match(/Rodada (\d+)/)?.[1]) || 1; }
+// Joga uma partida. Quem chama decide quando avançar de fase, salvar e desenhar.
+function playMatch(t,m){
+  if(!m || m.played || t.status==="finished") return;
+  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg) : playKnockout(m.home,m.away,t.cfg, m.stage==="Final");
+  Object.assign(m,result,{played:true});
+  if(t.currentStage==="league") updateLeagueTable(t,m);
+  if(t.currentStage==="groups") updateGroupTable(t,m);
+}
+function playMatches(t,matches){
+  const before=snapshotPositions(t);
+  matches.forEach(m=>playMatch(t,m));
+  advanceIfNeeded(t);
+  applyPositionDeltas(t,before);
+}
+function playAll(t){
+  let guard=0;
+  while(t.status!=="finished" && guard++<2000){
+    const matches=currentRoundMatches(t);
+    if(!matches.length) break;
+    playMatches(t,matches);
+  }
+}
+function isTwoLegged(t,m){
+  if(m.allowDraw) return false;
+  if(m.played) return m.legs?.length===2;
+  return t.cfg.legs==="two" && !(m.stage==="Final" && t.cfg.finalRule==="single");
+}
+// Lê o resultado digitado e devolve o placar, o vencedor e a decisão, ou { error }.
+// input: { homeGoals, awayGoals, legs, decision, winnerId, homePens, awayPens }
+// legs: [ida, volta], cada uma com os gols de quem jogou em casa e fora naquela partida.
+function readManualResult(t,m,input){
+  const n=v=>Math.max(0,Math.floor(Number(v)||0));
+  let hg=n(input.homeGoals), ag=n(input.awayGoals), legs;
+  if(input.legs){
+    const [first,second]=input.legs.map(l=>({homeGoals:n(l.homeGoals),awayGoals:n(l.awayGoals)}));
+    hg=first.homeGoals+second.awayGoals; ag=first.awayGoals+second.homeGoals;
+    legs=[legDetail(m.home,m.away,first.homeGoals,first.awayGoals),legDetail(m.away,m.home,second.homeGoals,second.awayGoals)];
+  }
+  const result={homeGoals:hg,awayGoals:ag,winner:null,loser:null,meta:"",pens:null,legs};
+  const win=home=>Object.assign(result,{winner:home?m.home:m.away,loser:home?m.away:m.home});
+  if(m.allowDraw) return hg===ag ? result : win(hg>ag);
+  const extra=input.decision==="ap" || input.decision==="ap_pens";
+  const byPens=input.decision==="pens" || input.decision==="ap_pens";
+  if(extra) result.meta="A.P.";
+  if(hg!==ag) return win(hg>ag);
+  if(legs && t.cfg.awayGoals && input.decision==="normal" && legs[0].awayGoals!==legs[1].awayGoals){
+    result.meta="gol fora";
+    return win(legs[1].awayGoals>legs[0].awayGoals);
+  }
+  if(byPens){
+    const a=n(input.homePens), b=n(input.awayPens);
+    if(a===b) return {error:"Informe um placar de pênaltis com vencedor."};
+    result.meta=extra?"A.P. • pênaltis":"pênaltis";
+    result.pens={a,b};
+    return win(a>b);
+  }
+  return win(input.winnerId===m.home.id);
+}
+// Grava um resultado manual e refaz só as fases seguintes que dependem dele.
+// Devolve { error } ou { discarded }: quantas partidas já jogadas foram desfeitas.
+function applyManualResult(t,id,input){
+  const m=allTournamentMatches(t).find(x=>x.id===id);
+  if(!m) return {error:"Partida não encontrada."};
+  const result=readManualResult(t,m,input);
+  if(result.error) return result;
+  const before=snapshotPositions(t);
+  const playedLater=rounds=>rounds.flatMap(r=>r.matches).filter(x=>x.played).length;
+  const oldWinnerId=m.winner?.id;
+  let discarded=0;
+
+  if(t.league){
+    Object.assign(m,result,{played:true});
+    recalcLeague(t);
+  }else if(t.groups.some(g=>g.matches.includes(m))){
+    const g=t.groups.find(x=>x.matches.includes(m));
+    const adjustment=t.autoAdjustment;
+    const signature=()=>rankedQualifiedFromGroups(t).map(x=>`${x.group}${x.pos}:${x.id}`).sort().join();
+    const oldSignature=t.knockout.length ? signature() : "";
+    Object.assign(m,result,{played:true});
+    recalcGroup(t,g);
+    if(t.knockout.length){
+      if(signature()!==oldSignature){
+        discarded=playedLater(t.knockout);
+        reopenTournament(t);
+        setupKnockout(t,rankedQualifiedFromGroups(t));
+      }else t.autoAdjustment=adjustment;
+    }
+  }else{
+    Object.assign(m,result,{played:true});
+    const idx=t.knockout.findIndex(r=>r.matches.includes(m));
+    const next=t.knockout[idx+1]?.matches.find(x=>x.home.id===oldWinnerId || x.away.id===oldWinnerId);
+    if(next && m.winner.id!==oldWinnerId){
+      discarded=playedLater(t.knockout.slice(idx+2))+(next.played?1:0);
+      const side=next.home.id===oldWinnerId ? "home" : "away";
+      const home=side==="home"?m.winner:next.home, away=side==="away"?m.winner:next.away;
+      const rounds=t.knockout[idx+1].matches;
+      rounds[rounds.indexOf(next)]=newMatch(home,away,next.stage,false);
+      t.knockout.length=idx+2;
+      reopenTournament(t);
+    }
+  }
+  advanceIfNeeded(t);
+  applyPositionDeltas(t,before);
+  return {discarded};
+}
+function reopenTournament(t){
+  t.status="running"; t.champion=null; t.runnerUp=null; delete t.finishedAt;
+  t.currentStage="knockout";
+}
+function recalcGroup(t,g){
+  g.teams.forEach(tm=>Object.assign(tm,{pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
+  g.matches.filter(m=>m.played).forEach(m=>applyStats(g.teams,m));
+  sortGroup(g,t.cfg);
 }

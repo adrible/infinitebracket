@@ -51,8 +51,18 @@ Suba somente estes arquivos na raiz do GitHub:
 
 - index.html
 - style.css
-- script.js
+- pasta js, com dados.js, simulacao.js e telas.js
 - README.md
+
+O antigo script.js não é mais usado e pode ser apagado.
+
+## Organização do código
+
+- `js/dados.js`: pacotes de times, modelos, gravação no navegador, backup, importação e histórico.
+- `js/simulacao.js`: sorteio, tabelas, mata-mata e resultados. Não acessa a tela.
+- `js/telas.js`: tudo o que aparece na página e os botões.
+
+Os três são carregados nessa ordem pelo index.html. Para rodar os testes: `node --test`.
 
 
 ## Brocket 0.8.4

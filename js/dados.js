@@ -135,16 +135,33 @@ function escapeAttr(v){ return escapeHtml(v).replace(/`/g,"&#96;"); }
 
 const starter = { competitions:[], customTeams:[], customPacks:[], crests:{}, footballDataToken:"", activeTournament:null };
 
+const RECOVERY = "brocket-0-7-recuperacao";
+let loadProblem=false;   // os dados salvos estavam ilegíveis ao abrir
+let saveBlocked=false;   // não gravar: perderia dados ilegíveis que não couberam na cópia
+let saveFailed=false;
+let onSaveFailed=null;   // telas.js define como avisar
 let data = load();
+// Completa os campos que faltam. Vale para dados do navegador e para backups importados.
 function sanitizeLoadedData(d){
-  if(!d) return structuredClone(starter);
-  d.competitions = Array.isArray(d.competitions) ? d.competitions : [];
-  d.customTeams = Array.isArray(d.customTeams) ? d.customTeams : [];
-  d.customPacks = Array.isArray(d.customPacks) ? d.customPacks : [];
-  d.crests = d.crests && typeof d.crests==="object" ? d.crests : {};
-  d.footballDataToken = `${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
-  if(d?.activeTournament?.cfg?.format==="league" && Number(d.activeTournament.cfg.teamCount)>24){
-    d.activeTournament=null;
+  const isObject=x=>!!x && typeof x==="object" && !Array.isArray(x);
+  const objects=v=>Array.isArray(v) ? v.filter(isObject) : [];
+  d={...structuredClone(starter),...(isObject(d)?d:{})};
+  d.competitions=objects(d.competitions);
+  d.competitions.forEach(c=>{ c.id ||= uid(); c.name=`${c.name||"Campeonato"}`; c.editions=objects(c.editions); c.editions.forEach(e=>{ e.id ||= uid(); }); });
+  d.customTeams=objects(d.customTeams).filter(t=>t.name);
+  d.customPacks=objects(d.customPacks);
+  d.customPacks.forEach(p=>{ p.id ||= `pack_${uid()}`; p.teams=objects(p.teams); });
+  d.crests=isObject(d.crests) ? d.crests : {};
+  d.footballDataToken=`${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
+  const t=d.activeTournament;
+  if(!isObject(t) || !isObject(t.cfg) || !Array.isArray(t.teams) || (t.cfg.format==="league" && Number(t.cfg.teamCount)>24)) d.activeTournament=null;
+  else{
+    compactCrests(t,d.crests);
+    if(t.saved && !t.editionId){
+      // Torneios encerrados até a 0.8.4 não guardavam qual edição criaram.
+      const editions=d.competitions.find(c=>c.id===t.cfg.competitionId)?.editions||[];
+      t.editionId=editions.filter(e=>e.name===t.cfg.name && e.champion===t.champion).at(-1)?.id;
+    }
   }
   return d;
 }
@@ -159,17 +176,29 @@ if(!data.crests || !Object.keys(data.crests).length){
 }
 
 function uid(){ return crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); }
-function mSaved(home,away,hg,ag,winner,loser,stage,meta,pens=null){ return {home,away,homeGoals:hg,awayGoals:ag,winner,loser,stage,meta,pens,played:true}; }
+// Lê o que está salvo. Se estiver ilegível, guarda uma cópia antes que algo grave por cima.
 function load(){
+  const raw = localStorage.getItem(STORAGE) || LEGACY_KEYS.map(k=>localStorage.getItem(k)).find(Boolean);
+  if(!raw) return structuredClone(starter);
   try{
-    const raw = localStorage.getItem(STORAGE) || LEGACY_KEYS.map(k=>localStorage.getItem(k)).find(Boolean);
-    if(!raw) return structuredClone(starter);
-    const parsed = JSON.parse(raw);
-    return { ...structuredClone(starter), ...parsed, competitions: Array.isArray(parsed.competitions) ? parsed.competitions : structuredClone(starter.competitions), customTeams: parsed.customTeams || [],
-        customPacks: parsed.customPacks || [], activeTournament: parsed.activeTournament || null };
-  }catch{ return structuredClone(starter); }
+    const parsed=JSON.parse(raw);
+    if(!parsed || typeof parsed!=="object" || Array.isArray(parsed)) throw new Error("formato inesperado");
+    return parsed;
+  }catch{
+    loadProblem=true;
+    // Só libera a gravação se a cópia couber; sem ela, salvar perderia os dados.
+    try{ localStorage.setItem(RECOVERY,raw); }catch{ saveBlocked=true; }
+    return structuredClone(starter);
+  }
 }
-function save(){ localStorage.setItem(STORAGE, JSON.stringify(data)); }
+// Devolve false quando o navegador não aceita gravar (por exemplo, sem espaço).
+function save(){
+  let ok=!saveBlocked;
+  if(ok) try{ localStorage.setItem(STORAGE, JSON.stringify(data)); }catch{ ok=false; }
+  if(!ok && !saveFailed) onSaveFailed?.();
+  saveFailed=!ok;
+  return ok;
+}
 function slug(s){ return `${s}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 function team(name,power,source="",short="",crest=""){
   const manualShort=cleanShort(short);
@@ -177,7 +206,6 @@ function team(name,power,source="",short="",crest=""){
 }
 function shuffle(a){ return a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]); }
 function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
-function label(v){ return {low:"baixa",medium:"média",high:"alta",chaos:"caótica"}[v] || v; }
 function formatLabel(f){ return {playoffs:"Mata-mata direto",groups:"Grupos + mata-mata",clubWorldCup:"Grupos + mata-mata",league:"Pontos corridos"}[f] || f; }
 function competitionNameFromCfg(c){ return (c?.championshipName || c?.competitionName || c?.name || "Campeonato").trim(); }
 function divisionLabel(c){ return (c?.divisionName || "").trim(); }
@@ -200,24 +228,23 @@ function normalizeCompetitionName(name){
   return `${name||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
 const COMPETITION_TEMPLATES=[
-  {key:"champions", title:"Champions League", aliases:["champions league","champions","ucl","uefa champions league"], format:"groups", packs:["europeus"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"two", legs:"two", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CL", hint:"Clubes europeus, fase de grupos e mata-mata."},
-  {key:"libertadores", title:"Copa Libertadores", aliases:["libertadores","copa libertadores","conmebol libertadores"], format:"groups", packs:["sulamericanos","brasileiros"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"two", legs:"two", finalRule:"single", extraTime:false, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CLI", hint:"Clubes sul-americanos, sem prorrogação no modelo Libertadores."},
-  {key:"world-cup", title:"Copa do Mundo", aliases:["copa do mundo","world cup","mundial de selecoes","mundial de seleções","fifa world cup"], format:"groups", packs:["selecoes"], teamCount:48, groupCount:12, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:8, groupTurns:"one", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"WC", hint:"Seleções, 12 grupos de 4 e melhores terceiros."},
-  {key:"club-world-cup", title:"Mundial de Clubes", aliases:["mundial de clubes","club world cup","fifa club world cup","super mundial"], format:"groups", packs:["globais","europeus","brasileiros","sulamericanos"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"one", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"", hint:"Clubes globais com grupos e mata-mata."},
-  {key:"brasileirao", title:"Brasileirão Série A", aliases:["brasileirao","brasileirão","serie a brasil","série a brasil","campeonato brasileiro","brasileiro serie a","brasileiro série a"], format:"league", packs:["brasileiros"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:4, tiePreset:"brasileirao", footballDataCode:"BSA", hint:"Pontos corridos, clubes brasileiros e rebaixamento."},
-  {key:"premier-league", title:"Premier League", aliases:["premier league","epl","inglaterra premier"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PL", hint:"Liga nacional em pontos corridos."},
-  {key:"la-liga", title:"La Liga", aliases:["la liga","laliga","primera division","primera división","liga espanhola"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PD", hint:"Liga nacional em pontos corridos."},
-  {key:"serie-a-italia", title:"Serie A Italiana", aliases:["serie a italiana","serie a italia","série a italiana","calcio","liga italiana"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"SA", hint:"Liga nacional em pontos corridos."},
-  {key:"bundesliga", title:"Bundesliga", aliases:["bundesliga","liga alema","liga alemã"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"BL1", hint:"Liga nacional alemã em pontos corridos."},
-  {key:"ligue-1", title:"Ligue 1", aliases:["ligue 1","liga francesa","francesao","francesão"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"two", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"FL1", hint:"Liga nacional francesa em pontos corridos."}
+  {key:"champions", title:"Champions League", aliases:["champions league","champions","ucl","uefa champions league"], format:"groups", packs:["europeus","europaAlternativos"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"double", legs:"two", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CL", hint:"Clubes europeus, fase de grupos e mata-mata."},
+  {key:"libertadores", title:"Copa Libertadores", aliases:["libertadores","copa libertadores","conmebol libertadores"], format:"groups", packs:["sulamericanos","brasileiros"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"double", legs:"two", finalRule:"single", extraTime:false, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"CLI", hint:"Clubes sul-americanos, sem prorrogação no modelo Libertadores."},
+  {key:"world-cup", title:"Copa do Mundo", aliases:["copa do mundo","world cup","mundial de selecoes","mundial de seleções","fifa world cup","copa do mundo fifa"], format:"groups", packs:["selecoes"], teamCount:48, groupCount:12, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:8, groupTurns:"single", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"WC", hint:"Seleções, 12 grupos de 4 e melhores terceiros."},
+  {key:"club-world-cup", title:"Mundial de Clubes", aliases:["mundial de clubes","club world cup","fifa club world cup","super mundial","mundial de clubes fifa","copa do mundo de clubes"], format:"groups", packs:["globais","europeus","brasileiros","sulamericanos"], teamCount:32, groupCount:8, groupSize:4, qualifiersPerGroup:2, bestExtraQualifiers:0, groupTurns:"single", legs:"single", finalRule:"single", extraTime:true, penalties:true, awayGoals:false, tiePreset:"grupos", footballDataCode:"", hint:"Clubes globais com grupos e mata-mata."},
+  {key:"brasileirao", title:"Brasileirão Série A", aliases:["brasileirao","brasileirão","serie a brasil","série a brasil","campeonato brasileiro","brasileirao serie a","campeonato brasileiro serie a","brasileiro serie a","brasileiro série a"], format:"league", packs:["brasileiros"], teamCount:20, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:4, tiePreset:"brasileirao", footballDataCode:"BSA", hint:"Pontos corridos, clubes brasileiros e rebaixamento."},
+  {key:"premier-league", title:"Premier League", aliases:["premier league","epl","inglaterra premier"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PL", hint:"Liga nacional em pontos corridos."},
+  {key:"la-liga", title:"La Liga", aliases:["la liga","laliga","primera division","primera división","liga espanhola"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"PD", hint:"Liga nacional em pontos corridos."},
+  {key:"serie-a-italia", title:"Serie A Italiana", aliases:["serie a italiana","serie a italia","série a italiana","calcio","liga italiana"], format:"league", packs:["europeus"], teamCount:20, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:3, tiePreset:"brasileirao", footballDataCode:"SA", hint:"Liga nacional em pontos corridos."},
+  {key:"bundesliga", title:"Bundesliga", aliases:["bundesliga","liga alema","liga alemã"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"BL1", hint:"Liga nacional alemã em pontos corridos."},
+  {key:"ligue-1", title:"Ligue 1", aliases:["ligue 1","liga francesa","francesao","francesão"], format:"league", packs:["europeus"], teamCount:18, leagueTurns:"double", divisionTier:"top", promotedCount:0, relegatedCount:2, tiePreset:"brasileirao", footballDataCode:"FL1", hint:"Liga nacional francesa em pontos corridos."}
 ];
+// Reconhece o campeonato pelo nome exato, ignorando ano e temporada.
 function resolveCompetitionTemplate(name){
   const n=normalizeCompetitionName(name);
-  if(!n || n==="liga mundial") return null;
-  return COMPETITION_TEMPLATES.find(t=>t.aliases.some(a=>{
-    const x=normalizeCompetitionName(a);
-    return n===x || n.includes(x) || x.includes(n);
-  })) || null;
+  const base=n.replace(/\b(temporada|edicao)( \d+)?\b/g," ").replace(/\b\d{2,4}\b/g," ").replace(/\s+/g," ").trim();
+  if(!base) return null;
+  return COMPETITION_TEMPLATES.find(t=>[t.title,...t.aliases].map(normalizeCompetitionName).some(x=>x===n || x===base)) || null;
 }
 const footballOrgConfig={
   baseUrl:"https://api.football-data.org/v4",
@@ -373,7 +400,18 @@ function refreshBuiltinPackCrests(){
 }
 
 function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true})); }
-function saveEdition(t){ if(t.cfg.saveMode==="single") return; const c=data.competitions.find(x=>x.id===t.cfg.competitionId); if(!c) return; c.editions.push({id:uid(), name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, date:new Date().getFullYear().toString(), teams:t.teams.map(x=>x.name), matches:flattenMatches(t), promoted:t.league?.table?.filter((x,i)=>leagueRowTag(t,x,i,"class")==="promoted")?.map(x=>x.name)||[], relegated:t.league?.table?.filter((x,i)=>leagueRowTag(t,x,i,"class")==="relegated")?.map(x=>x.name)||[], leagueTable:t.league?.table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null}); save(); }
+// Cria a edição quando o torneio termina; se ele for editado depois, atualiza a mesma edição.
+function saveEdition(t){
+  if(t.status!=="finished" || t.cfg.saveMode==="single") return;
+  if(t.saved){
+    const edition=savedEdition(t);
+    if(edition) Object.assign(edition,buildEdition(t));
+    return;
+  }
+  const c=data.competitions.find(x=>x.id===t.cfg.competitionId); if(!c) return;
+  t.editionId=uid(); t.saved=true;
+  c.editions.push({id:t.editionId, ...buildEdition(t), date:new Date().getFullYear().toString()});
+}
 
 function statsFor(c){
   const editions=c.editions||[], matches=editions.flatMap(e=>e.matches||[]), teams=[...new Set(editions.flatMap(e=>e.teams||[]))];
@@ -382,11 +420,41 @@ function statsFor(c){
   editions.forEach(e=>{ if(e.champion){titles[e.champion]=(titles[e.champion]||0)+1; ensure(e.champion).titles++;} if(e.runnerUp){vices[e.runnerUp]=(vices[e.runnerUp]||0)+1; ensure(e.runnerUp).vices++;} [e.champion,e.runnerUp].filter(Boolean).forEach(n=>{finals[n]=(finals[n]||0)+1; ensure(n).finals++;}); (e.teams||[]).forEach(n=>{parts[n]=(parts[n]||0)+1; ensure(n).parts++;}); const fm=(e.matches||[]).find(m=>isFinalStage(m.stage)); if(fm?.pens && e.champion) pensTitles[e.champion]=(pensTitles[e.champion]||0)+1; });
   matches.forEach(m=>{ const h=ensure(m.home), a=ensure(m.away); if(!h||!a) return; const hg=Number(m.homeGoals||0), ag=Number(m.awayGoals||0); h.gf+=hg;h.ga+=ag;h.played++;a.gf+=ag;a.ga+=hg;a.played++; if(hg>ag){h.w++;a.l++;h.points+=3;} else if(hg<ag){a.w++;h.l++;a.points+=3;} else {h.d++;a.d++;h.points++;a.points++;} });
   Object.values(teamStats).forEach(t=>t.gd=t.gf-t.ga);
-    const leaguePoints={}, leagueWins={}, leagueGF={}, leagueDefense={};
+  const leaguePoints={}, leagueWins={}, leagueGF={}, leagueDefense={};
   editions.forEach(e=>(e.leagueTable||[]).forEach(r=>{ leaguePoints[r.team]=(leaguePoints[r.team]||0)+(r.pts||0); leagueWins[r.team]=(leagueWins[r.team]||0)+(r.w||0); leagueGF[r.team]=(leagueGF[r.team]||0)+(r.gf||0); leagueDefense[r.team]=(leagueDefense[r.team]===undefined?(r.ga||0):Math.min(leagueDefense[r.team],r.ga||0)); }));
-const biggestWin=matches.map(m=>({m,diff:Math.abs((m.homeGoals||0)-(m.awayGoals||0)),total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.diff-a.diff||b.total-a.total)[0]?.m;
+  const biggestWin=matches.map(m=>({m,diff:Math.abs((m.homeGoals||0)-(m.awayGoals||0)),total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.diff-a.diff||b.total-a.total)[0]?.m;
   const finalGoals=matches.filter(m=>isFinalStage(m.stage)).map(m=>({m,total:(m.homeGoals||0)+(m.awayGoals||0)})).sort((a,b)=>b.total-a.total)[0]?.m;
   const undefeated=editions.filter(e=>e.champion && !(e.matches||[]).some(m=> (m.home===e.champion && m.homeGoals<m.awayGoals) || (m.away===e.champion && m.awayGoals<m.homeGoals))).map(e=>e.champion);
   const topChampion=rankEntries(titles)[0]?.[0] || "—";
   return {editions,matches,teams,titles,vices,finals,parts,pensTitles,teamStats,leaguePoints,leagueWins,leagueGF,leagueDefense,biggestWin,finalGoals,undefeated,topChampion};
+}
+
+// Tira dos times do torneio os escudos que já estão em data.crests: cada partida repetia os dois.
+function compactCrests(node,crests){
+  if(!node || typeof node!=="object") return node;
+  if(node.crest && node.crest===crests[node.name]) delete node.crest;
+  Object.values(node).forEach(v=>compactCrests(v,crests));
+  return node;
+}
+// O backup não leva a chave de acesso do football-data.org.
+function backupText(){
+  const {footballDataToken,...rest}=data;
+  return JSON.stringify(rest,null,2);
+}
+// Confere um backup antes de trocar os dados. Devolve { data } ou { error }.
+function readBackup(text){
+  let input;
+  try{ input=JSON.parse(text); }catch{ return {error:"Backup inválido: o texto não está completo."}; }
+  const lists=["competitions","customTeams","customPacks"];
+  if(!input || typeof input!=="object" || !lists.some(k=>Array.isArray(input[k]))) return {error:"Este texto não parece um backup do Brocket. Nada foi alterado."};
+  return {data:sanitizeLoadedData({...input,footballDataToken:data.footballDataToken || input.footballDataToken})};
+}
+function buildEdition(t){
+  const table=t.league?.table;
+  const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), champion:t.champion, runnerUp:t.runnerUp, teams:t.teams.map(x=>x.name), matches:flattenMatches(t), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+}
+function savedEdition(t){
+  if(t.cfg.saveMode==="single" || !t.editionId) return null;
+  return data.competitions.find(c=>c.id===t.cfg.competitionId)?.editions.find(e=>e.id===t.editionId) || null;
 }
