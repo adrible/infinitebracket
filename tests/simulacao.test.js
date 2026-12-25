@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","sanitizeLoadedData"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","seasonBerths","nationalChampionId","sanitizeLoadedData"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -161,7 +161,7 @@ test("formato curto da edição guarda todos os placares",()=>{
     assert.equal(e.matches,undefined);
     assert.deepEqual(plain(x.editionMatches(e)).map(({pens,...m})=>m),plain(x.flattenMatches(t)).map(({pens,...m})=>m));
     assert.ok(JSON.stringify(e).length<12000);
-    assert.equal(x.statsFor(x.data.competitions[i]).matches.length,380);
+    if(i<3) assert.equal(x.statsFor(x.data.competitions[i]).matches.length,380);
   });
 });
 test("acesso e rebaixamento trocam os times certos, por 30 temporadas",()=>{
@@ -170,7 +170,7 @@ test("acesso e rebaixamento trocam os times certos, por 30 temporadas",()=>{
   assert.equal(x.advanceSeason(s),false);
   for(let year=1;year<=30;year++){
     x.simulateSeason(s);
-    const tables=s.tournaments.map(t=>Array.from(t.league.table,r=>r.id)), before=Object.fromEntries(all.map(id=>[id,s.teams[id].power]));
+    const tables=s.tournaments.slice(0,3).map(t=>Array.from(t.league.table,r=>r.id)), before=Object.fromEntries(all.map(id=>[id,s.teams[id].power]));
     const preview=plain(x.seasonOutcome(s));
     assert.ok(x.advanceSeason(s));
     const now=s.divisions.map(d=>new Set(d.ids));
@@ -225,4 +225,59 @@ test("força corrigida à mão vale para os jogos que faltam; temporada estragad
   x.simulateSeason(s); x.advanceSeason(s); assert.equal(s.teams[id].power,40);
   x.save(); const raw=JSON.parse(x.store.get("brocket-0-7")); raw.seasons[0].tournaments[0].teams.length=3;
   const d=x.sanitizeLoadedData(raw); assert.equal(d.seasons[0].tournaments,null); assert.equal(d.seasons[0].history.length,1);
+});
+
+test("copas: as vagas saem da classificação e do campeão da Copa do Brasil, por 40 temporadas",()=>{
+  const {x,s}=newBrasil(); let byCup=0, passed=0;
+  assert.deepEqual(s.cups.map(c=>c.ids.length).join(),"32,32");
+  const sorted=ids=>[...ids].sort().join();
+  for(let year=0;year<40;year++){
+    const cup=s.tournaments[3], lib=s.tournaments[4];
+    assert.equal(cup.knockout[0].matches.length,16); assert.equal(lib.groups.length,8);
+    assert.ok(lib.groups.every(g=>g.teams.length===4));
+    assert.equal(new Set(lib.teams.map(t=>t.id)).size,32);
+    x.simulateSeason(s);
+    const [a,b]=s.tournaments.map(t=>t.league && Array.from(t.league.table,r=>r.id)), champion=x.nationalChampionId(s);
+    const six=a.slice(0,6), expected=six.includes(champion) ? a.slice(0,7) : [...six,champion];
+    six.includes(champion)?passed++:byCup++;
+    assert.equal(sorted(x.seasonOutcome(s).berths),sorted(expected));
+    assert.equal(sorted(x.seasonBerths(s.tournaments[0]).ids),sorted(expected));
+    assert.ok(x.advanceSeason(s));
+    assert.equal(sorted(s.cups[0].ids),sorted([...a,...b.slice(0,12)]));
+    assert.equal(sorted(s.cups[1].ids.filter(id=>s.teams[id])),sorted(expected));
+    assert.equal(s.history.at(-1).cups[0].champion,champion);
+  }
+  assert.ok(byCup && passed);
+  assert.ok(Object.values(s.guests).every(t=>Math.abs(t.power-t.base)<=5));
+  assert.equal(x.data.competitions[4].editions.length,40);
+  x.save(); assert.ok(x.store.get("brocket-0-7").length<2000000,String(x.store.get("brocket-0-7").length));
+});
+test("liga criada antes das copas abre igual e pode ganhar copas no meio do ano",()=>{
+  const {x,s}=newBrasil(brocket(),{national:null,continental:null});
+  x.simulateSeason(s); const a=Array.from(s.tournaments[0].league.table,r=>r.id); x.advanceSeason(s);
+  x.playMatches(s.tournaments[0],x.currentRoundMatches(s.tournaments[0]));
+  x.save(); const raw=JSON.parse(x.store.get("brocket-0-7")); delete raw.seasons[0].cups; delete raw.seasons[0].guests;
+  const y=brocket({"brocket-0-7":JSON.stringify(raw)}), r=y.data.seasons[0];
+  assert.equal(r.tournaments.length,3); assert.equal(y.allTournamentMatches(r.tournaments[0]).filter(m=>m.played).length,10);
+  const P=plain(y.SEASON_PRESET);
+  assert.ok(y.addCups(r,{national:{...P.national,on:false},continental:{...P.continental,on:false}}).error);
+  assert.ok(y.addCups(r,{national:P.national,continental:{...P.continental,source:"selecoesAmerica",spots:20}}).error);
+  assert.equal(r.tournaments.length,3);
+  assert.ok(!y.addCups(r,P).error);
+  assert.equal(r.tournaments.length,5);
+  assert.deepEqual([...r.cups[1].ids.slice(0,7)],a.slice(0,7));
+  y.data.openSeason={id:r.id,division:4}; y.playMatches(r.tournaments[4],y.currentRoundMatches(r.tournaments[4])); y.save();
+  const z=brocket({"brocket-0-7":y.store.get("brocket-0-7")});
+  assert.equal(z.currentTournament().groups.length,8);
+  z.simulateSeason(z.data.seasons[0]); assert.ok(z.advanceSeason(z.data.seasons[0]));
+});
+test("copas em ligas pequenas ajustam o tamanho ou explicam o problema",()=>{
+  const x=brocket(), divisions=[{name:"A",source:"europaElite",count:8,up:0},{name:"B",source:"africa",count:6,up:1}];
+  const make=(national,continental)=>x.createSeasons({name:"L",number:1,divisions,national,continental});
+  const s=make({on:true,name:"Copa"},{on:true,name:"Mundo",source:"globais",spots:3}).season;
+  assert.deepEqual([...s.cups.map(c=>c.ids.length)],[8,16]);
+  x.simulateSeason(s); assert.ok(x.advanceSeason(s));
+  assert.ok(make({on:false,name:""},{on:true,name:"M",source:"europaElite",spots:2}).error);
+  assert.ok(make({on:true,name:" "},{on:false}).error);
+  assert.equal(x.data.seasons.length,1);
 });

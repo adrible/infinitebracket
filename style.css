@@ -91,7 +91,7 @@ small{font-size:13px;color:var(--mute)}
 .standings .pts{font-weight:700}
 .standings .extra{display:none}
 .pos{display:inline-block;width:24px;height:20px;border-radius:3px;background:var(--board);font:700 17px/20px var(--display);text-align:center;vertical-align:middle}
-.is-champion .pos,.is-promoted .pos,.is-qualified .pos{background:var(--amber);color:var(--board)}
+.is-champion .pos,.is-cup .pos,.is-promoted .pos,.is-qualified .pos{background:var(--amber);color:var(--board)}
 .is-relegated .pos{background:var(--red);color:#fff}
 .delta{flex:none;font-size:11px;font-weight:700;white-space:nowrap}
 .delta.up{color:var(--leaf)} .delta.down{color:var(--rust)}
@@ -261,6 +261,7 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 #season .tabs{margin-top:-8px}
 .rank-row .move-to{font-size:16px}
 .group>h3{padding-bottom:8px}
+.crest-row{display:flex;flex-wrap:wrap;gap:10px 14px;padding:4px 0 8px}
 .form-grid .full{grid-column:1/-1}
 
 /* Formulários */

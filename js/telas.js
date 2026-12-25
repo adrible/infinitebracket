@@ -39,7 +39,7 @@ function pool(){
 }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
-  tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonEnd:["Fim da temporada","season","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
+  tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
   teams:["Times","home","home"], settings:["Ajustes","home","settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }

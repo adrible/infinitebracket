@@ -1,4 +1,12 @@
-# Brocket 0.10.1
+# Brocket 0.11.0
+
+## 0.11.0
+
+- Copas nas temporadas: Copa do Brasil (32 times, mata-mata) e Libertadores (32 times, grupos e mata-mata), com vagas pela classificação do ano anterior.
+- Vão à Libertadores os 6 primeiros da Série A e o campeão da Copa do Brasil. Se ele já tiver vaga, entra o 7º.
+- A tabela, a tela da temporada e a virada de ano mostram quem está com vaga.
+- Ligas criadas antes ganham o botão "Adicionar copas". Ligas próprias podem ter copa nacional e continental com outros nomes, adversários e vagas.
+- Pacote sul-americano com 25 clubes: entram Lanús, Rosario Central, Universitario, Libertad, Junior, Bolívar e Sporting Cristal.
 
 ## 0.10.1
 

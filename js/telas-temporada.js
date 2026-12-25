@@ -10,7 +10,8 @@ function crestName(t,size=22){ return teamNameWithCrest(t,{size}); }
 
 function renderSeasons(){
   data.seasons.forEach(s=>{ if(!s.tournaments) startSeason(s); });
-  const cards=data.seasons.map(s=>`<button class="list-card" data-season="${escapeAttr(s.id)}">${teamCrest(s.tournaments[0].league.table[0],34)}<div class="grow"><strong>${escapeHtml(s.name)}</strong><small>Temporada ${s.number}, ${plural(s.divisions.length,"divisão","divisões")}</small></div><span class="pill">Abrir</span></button>`).join("");
+  if(document.body.dataset.screen==="seasonCups") renderSeasonCups();
+  const cards=data.seasons.map(s=>`<button class="list-card" data-season="${escapeAttr(s.id)}">${teamCrest(s.tournaments[0].league.table[0],34)}<div class="grow"><strong>${escapeHtml(s.name)}</strong><small>Temporada ${s.number}, ${plural(s.divisions.length,"divisão","divisões")}${s.cups.length?` e ${plural(s.cups.length,"copa","copas")}`:""}</small></div><span class="pill">Abrir</span></button>`).join("");
   $("#seasonList").innerHTML=cards || `<div class="empty-card"><strong>Nenhuma temporada criada</strong><small>Ligue divisões com acesso e rebaixamento e jogue um ano depois do outro.</small></div>`;
   $("#homeSeasons").innerHTML=cards;
   const screen=document.body.dataset.screen;
@@ -28,11 +29,12 @@ function openSeasonTournament(i){
 function seasonHeadline(s){
   if(!seasonStarted(s)) return `A temporada ${s.number} vai começar`;
   if(seasonFinished(s)) return `${s.tournaments[0].champion} é campeão da ${s.divisions[0].name}`;
-  return headline(s.tournaments[0]);
+  return tournamentStarted(s.tournaments[0]) ? headline(s.tournaments[0]) : headline(s.tournaments.find(tournamentStarted));
 }
 function divisionStatus(t){
   if(t.status==="finished") return `Encerrada, campeão: ${t.champion}`;
-  if(!t.league.rounds[0].matches.some(m=>m.played)) return `${t.teams.length} times, ${t.league.rounds.length} rodadas`;
+  if(!tournamentStarted(t)) return `${t.teams.length} times, ${t.league?`${t.league.rounds.length} rodadas`:t.groups.length?"grupos e mata-mata":"mata-mata"}`;
+  if(!t.league) return t.currentStage==="groups" ? `Grupos, ${statusLine(t).toLowerCase()}` : t.knockout.at(-1).matches.length===1 ? `Final: ${t.knockout.at(-1).matches[0].home.name} e ${t.knockout.at(-1).matches[0].away.name}` : `${statusLine(t)}, ${plural(t.knockout.at(-1).matches.filter(m=>!m.played).length,"jogo","jogos")} a fazer`;
   return `Rodada ${currentLeagueRoundIndex(t)+1} de ${t.league.rounds.length}, líder: ${t.league.table[0].name}`;
 }
 function moveRow(s,m){
@@ -46,6 +48,19 @@ function movesMarkup(s,moves,today=false){
       +block(`${today?"Cairiam":"Caem"} para a ${escapeHtml(s.divisions[i+1].name)}`,moves.filter(m=>m.from===i && m.to===i+1));
   }).join("");
 }
+function cupRules(s){
+  const n=s.cups.find(c=>c.kind==="national"), c=s.cups.find(x=>x.kind==="continental"), text=[];
+  if(n) text.push(`${n.name}: os ${n.size} melhores da temporada anterior.`);
+  if(c) text.push(`${c.name}: ${c.spots===1?"o campeão":`os ${c.spots} primeiros`} da ${s.divisions[0].name}${n?` e o campeão da ${n.name}`:""}.`);
+  return escapeHtml(text.join(" "));
+}
+function berthsMarkup(s,out){
+  const c=s.cups.find(x=>x.kind==="continental"); if(!c) return "";
+  const n=s.cups.find(x=>x.kind==="national"), champion=nationalChampionId(s), byCup=champion && out.berths.at(-1)===champion;
+  const why=!n ? `Os ${c.spots} primeiros da ${s.divisions[0].name}.` : byCup ? `Os ${c.spots} primeiros da ${s.divisions[0].name} e ${s.teams[champion].name}, campeão da ${n.name}.`
+    : champion ? `${s.teams[champion].name} ganhou a ${n.name} e já tinha vaga: entra o ${c.spots+1}º da ${s.divisions[0].name}.` : `Os ${c.spots} primeiros da ${s.divisions[0].name} e o campeão da ${n.name}. Enquanto ela não acaba, conta o ${c.spots+1}º.`;
+  return `<section class="group"><h3>${seasonFinished(s)?"Vão":"Iriam"} à ${escapeHtml(c.name)}</h3><div class="crest-row">${out.berths.map(id=>`<span title="${escapeAttr(s.teams[id].name)}">${teamCrest(s.teams[id],38)}<span class="sr">${escapeHtml(s.teams[id].name)}</span></span>`).join("")}</div><small>${escapeHtml(why)}</small></section>`;
+}
 function renderSeason(){
   const s=currentSeason(), box=$("#season");
   if(!s){ go("competitions"); return; }
@@ -57,13 +72,15 @@ function renderSeason(){
     : `<button class="primary" data-season-action="simulate">Simular o que falta</button><button class="secondary" data-season-action="next">Próxima temporada</button>`}</div>`;
 }
 function seasonYearMarkup(s){
-  const list=`<div class="list">${s.divisions.map((d,i)=>{
-    const t=s.tournaments[i], started=t.league.rounds[0].matches.some(m=>m.played);
-    return `<button class="list-card" data-season-open="${i}">${started?teamCrest(t.league.table[0],34):""}<div class="grow"><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(divisionStatus(t))}</small></div><span class="pill">${t.status==="finished"?"Ver":"Jogar"}</span></button>`;
-  }).join("")}</div>`;
-  if(s.divisions.length<2) return list;
-  if(!seasonStarted(s)) return `${list}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}. A mesma quantidade cai da divisão de cima.</p>`;
-  return `${list}<h2>${seasonFinished(s)?"Como terminou":"Se acabasse hoje"}</h2><div class="groups">${movesMarkup(s,seasonOutcome(s).moves,!seasonFinished(s))}</div>`;
+  const list=`<div class="list">${[...s.divisions,...s.cups].map((d,i)=>{
+    const t=s.tournaments[i], face=t.status==="finished" ? championTeam(t) : t.league && tournamentStarted(t) ? t.league.table[0] : null;
+    return `<button class="list-card" data-season-open="${i}">${face?teamCrest(face,34):""}<div class="grow"><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(divisionStatus(t))}</small></div><span class="pill">${t.status==="finished"?"Ver":"Jogar"}</span></button>`;
+  }).join("")}</div>${s.cups.length?"":`<button class="secondary wide" data-season-cups>Adicionar copas</button>`}`;
+  if(s.divisions.length<2 && !s.cups.length) return list;
+  if(!seasonStarted(s)) return `${list}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${cupRules(s)}</p>`;
+  if(!leagueTournaments(s).some(tournamentStarted)) return list;
+  const out=seasonOutcome(s);
+  return `${list}<h2>${seasonFinished(s)?"Como terminou":"Se acabasse hoje"}</h2>${berthsMarkup(s,out)}<div class="groups">${movesMarkup(s,out.moves,!seasonFinished(s))}</div>`;
 }
 function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
@@ -84,7 +101,8 @@ function renderSeasonEnd(){
   const row=x=>`<div class="rank-row">${crestName(x.t)}<small>${x.t.power} para <b class="delta ${x.now>x.t.power?"up":"down"} move-to">${x.now}</b></small></div>`;
   const some=(title,list)=>list.length?`<section class="group"><h3>${title}</h3>${list.slice(0,5).map(row).join("")}</section>`:"";
   $("#seasonEnd").innerHTML=`<h2 class="headline">${escapeHtml(title)}</h2>
-  <div class="list">${s.divisions.map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small></div></div>`).join("")}</div>
+  <div class="list">${[...s.divisions,...s.cups].map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small></div></div>`).join("")}</div>
+  ${berthsMarkup(s,out)}
   <div class="groups">${movesMarkup(s,out.moves)}${s.fixedPower?"":some("Mais ganharam força",changes.filter(x=>x.now>x.t.power))+some("Mais perderam força",changes.filter(x=>x.now<x.t.power).reverse())}</div>
   <p class="lead">Ainda dá para voltar e corrigir um resultado. Depois de começar a próxima, a temporada ${s.number} fica fechada.</p>
   <div class="dock"><button class="primary" data-season-action="start">Começar temporada ${s.number+1}</button></div>`;
@@ -92,12 +110,30 @@ function renderSeasonEnd(){
 
 // ---------- Criar ----------
 function newSeasonDraft(preset){
-  return {name:preset?SEASON_PRESET.name:"Minha liga",number:"",fixedPower:false,divisions:preset?structuredClone(SEASON_PRESET.divisions):[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}]};
+  return {name:preset?SEASON_PRESET.name:"Minha liga",number:"",fixedPower:false,divisions:preset?structuredClone(SEASON_PRESET.divisions):[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}],
+    national:preset?{...SEASON_PRESET.national}:{on:false,name:"Copa da liga"},continental:preset?{...SEASON_PRESET.continental}:{on:false,name:"Copa continental",source:"globais",spots:4}};
+}
+const options=(list,value)=>list.map(([v,text])=>`<option value="${escapeAttr(v)}" ${String(v)===String(value)?"selected":""}>${escapeHtml(text)}</option>`).join("");
+function cupsPanel(d,first){
+  const {national:n,continental:c}=d, packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
+  const text=(kind,field,value)=>`<input data-cup="${kind}" data-field="${field}" value="${escapeAttr(value)}" />`;
+  return `<div class="panel"><div class="group-head"><h3>Copas</h3></div>
+    <div class="switches"><label><input type="checkbox" data-cup="national" data-field="on" ${n.on?"checked":""} /> Copa nacional, em mata-mata</label></div>
+    <div class="form-grid" ${n.on?"":"hidden"}><label class="full">Nome${text("national","name",n.name)}</label></div>
+    <div class="switches"><label><input type="checkbox" data-cup="continental" data-field="on" ${c.on?"checked":""} /> Copa continental, com times de fora</label></div>
+    <div class="form-grid" ${c.on?"":"hidden"}><label>Nome${text("continental","name",c.name)}</label><label>Vagas pela ${escapeHtml(first)}<select data-cup="continental" data-field="spots">${options([1,2,3,4,5,6,7,8].map(x=>[x,x]),c.spots)}</select></label>
+    <label class="full">Adversários<select data-cup="continental" data-field="source">${options(packsList,c.source)}</select></label></div>
+    <small class="muted">O campeão da copa nacional também ganha vaga na continental.</small></div>`;
+}
+function renderSeasonCups(){
+  const s=currentSeason(); if(!s || s.cups.length){ go(s?"season":"competitions"); return; }
+  seasonDraft ||= (d=>({...d,national:{...d.national,on:true},continental:{...d.continental,on:true}}))(newSeasonDraft(!!s.teams.flamengo));
+  setHeader(s.name,"Adicionar copas");
+  $("#seasonCups").innerHTML=`${cupsPanel(seasonDraft,s.divisions[0].name)}<p class="lead">As copas começam já na temporada ${s.number}. ${s.history.length?"Os classificados saem da última temporada.":"Como ainda não há temporada anterior, entram os times mais fortes."}</p><button class="big-action" data-season-action="addCups">Adicionar</button>`;
 }
 function renderSeasonCreate(){
   seasonDraft ||= newSeasonDraft(true);
   const d=seasonDraft, preset=d.divisions[0]?.source==="brasileiros";
-  const options=(list,value)=>list.map(([v,text])=>`<option value="${escapeAttr(v)}" ${String(v)===String(value)?"selected":""}>${escapeHtml(text)}</option>`).join("");
   const comps=leagueCompetitions(), packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
   const source=v=>`<optgroup label="Lista de times">${options(packsList,v)}</optgroup>${comps.length?`<optgroup label="Continuar um campeonato seu">${options(comps.map(c=>[`comp:${c.id}`,`${c.name} (${plural(c.editions.length,"edição","edições")})`]),v)}</optgroup>`:""}`;
   $("#seasonCreate").innerHTML=`<div class="chips"><button class="chip ${preset?"active":""}" data-season-preset="1">Brasil pronto</button><button class="chip ${preset?"":"active"}" data-season-preset="">Montar a minha</button></div>
@@ -107,12 +143,13 @@ function renderSeasonCreate(){
     <div class="form-grid"><label>Nome<input data-draft-row="${i}" data-field="name" value="${escapeAttr(x.name)}" /></label><label>Quantidade de times<select data-draft-row="${i}" data-field="count">${options(Array.from({length:21},(_,k)=>[k+4,k+4]),x.count)}</select></label>
     <label class="full">Times<select data-draft-row="${i}" data-field="source">${source(x.source)}</select></label>${i?`<label class="full">Sobem para a ${escapeHtml(d.divisions[i-1].name)}, e o mesmo número cai de lá<select data-draft-row="${i}" data-field="up">${options([1,2,3,4,5,6].map(n=>[n,n]),x.up)}</select></label>`:""}</div></div>`).join("")}
   ${d.divisions.length<4?`<button class="secondary wide" data-season-add>Adicionar divisão</button>`:""}
+  ${cupsPanel(d,d.divisions[0].name)}
   <p class="lead">Cada divisão joga em turno e returno e guarda as edições em Campeonatos. Para usar times seus, crie um pacote em Times.</p>
   <button class="big-action" data-season-action="create">Criar temporadas</button>`;
 }
 
 const SEASON_ACTIONS={
-  simulate(s){ simulateSeason(s); save(); go("season"); toast("Todas as divisões foram jogadas até o fim."); },
+  simulate(s){ simulateSeason(s); save(); go("season"); toast("Tudo foi jogado até o fim."); },
   next(s){
     if(!confirm("Ainda há jogos para fazer nesta temporada. Simular tudo o que falta e ver o resultado?")) return;
     simulateSeason(s); save(); go("seasonEnd");
@@ -129,6 +166,11 @@ const SEASON_ACTIONS={
     if(data.openSeason?.id===s.id){ data.openSeason=null; resetTournamentView(); }
     currentSeasonId=null; save(); go("competitions");
   },
+  addCups(s){
+    const out=addCups(s,seasonDraft);
+    if(out.error){ alert(out.error); return; }
+    seasonDraft=null; save(); go("season");
+  },
   create(){
     const d=seasonDraft, first=d.divisions[0].source, linked=first.startsWith("comp:") && data.competitions.find(c=>`comp:${c.id}`===first);
     const out=createSeasons({...d,number:d.number || (linked?linked.editions.length+1:1)});
@@ -142,6 +184,7 @@ document.addEventListener("click",e=>{
   const preset=hit("[data-season-preset]"); if(preset){ seasonDraft=newSeasonDraft(!!preset.dataset.seasonPreset); renderSeasonCreate(); return; }
   if(hit("[data-season-add]")){ const n=seasonDraft.divisions.length; seasonDraft.divisions.push({...seasonDraft.divisions[n-1],name:`${n+1}ª divisão`,up:seasonDraft.divisions[n-1].up||2}); renderSeasonCreate(); return; }
   if(hit("[data-season-remove]")){ seasonDraft.divisions.pop(); renderSeasonCreate(); return; }
+  if(hit("[data-season-cups]")){ seasonDraft=null; go("seasonCups"); return; }
   const card=hit("[data-season]"); if(card){ openSeason(card.dataset.season); return; }
   const open=hit("[data-season-open]"); if(open){ openSeasonTournament(Number(open.dataset.seasonOpen)); return; }
   const tab=hit("[data-season-tab]"); if(tab){ seasonTab=tab.dataset.seasonTab; renderSeason(); return; }
@@ -154,6 +197,12 @@ document.addEventListener("change",e=>{
   if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); el.value=s.teams[id].power; save(); return; }
   if(el.id==="seasonAutoPower"){ currentSeason().fixedPower=!el.checked; save(); return; }
   if(el.dataset.draft){ seasonDraft[el.dataset.draft]=el.type==="checkbox" ? !el.checked : el.value; return; }
+  if(el.dataset.cup){
+    const field=el.dataset.field;
+    seasonDraft[el.dataset.cup][field]=field==="on" ? el.checked : field==="spots" ? Number(el.value) : el.value;
+    if(field==="on") (document.body.dataset.screen==="seasonCups" ? renderSeasonCups : renderSeasonCreate)();
+    return;
+  }
   // Não redesenha: o toque que tira o foco do campo pode ser no botão de criar, e ele sumiria antes do clique.
   if(el.dataset.draftRow) seasonDraft.divisions[el.dataset.draftRow][el.dataset.field]=["count","up"].includes(el.dataset.field)?Number(el.value):el.value;
 });

@@ -10,7 +10,7 @@ Goiás:gw-|Coritiba:wgh|Avaí:bwv|Chapecoense:gw-|Guarani:gw-|Ponte Preta:kcd|Vi
 Londrina:swv|Athletic-MG:kwh|Santa Cruz:rkh|Figueirense:kwv|Ituano:rkv|Volta Redonda:ykt|São Bernardo:ykt|Brusque:rgv|CSA:bwh|ABC:kwd|Botafogo-PB:kwv|Caxias:mbt|Ypiranga-RS:gyv|Portuguesa:rgv|Confiança:bwt|América-RN:rw-|Tombense:rwt|Joinville:rkv|Itabaiana:brt|Anápolis:rwv
 Real Madrid:wp-|Manchester City:sw-|Bayern München:rw-|PSG:nrv|Liverpool:rw-|Barcelona:bmv|Arsenal:rwt|Inter de Milão:bkv|Bayer Leverkusen:krt|Atlético de Madrid:rwv|Borussia Dortmund:yk-|Milan:rkv|Juventus:wkv|Napoli:sw-|Chelsea:bw-|RB Leipzig:wr-|Benfica:rw-|Sporting:gwh|Porto:bwv|Tottenham:wn-|Manchester United:rkt|Roma:myt|Ajax:wrv|Sevilla:wr-
 Aston Villa:mst|Newcastle:kcv|Brighton:bwv|Lille:rnt|Lyon:wbt|Marseille:ws-|Atalanta:bkv|Fiorentina:pw-|Lazio:sw-|Real Sociedad:bwv|Villarreal:yb-|Athletic Bilbao:rwv|Braga:rwt|PSV:rwv|Feyenoord:rwm|Celtic:gwh|Rangers:bw-|Galatasaray:rym|Fenerbahçe:nyv|Shakhtar Donetsk:okh
-River Plate:wrd|Boca Juniors:nyh|Independiente del Valle:nk-|Racing:swv|Estudiantes:rwv|LDU:wr-|Peñarol:kyv|Nacional-URU:wbt|Atlético Nacional:gwv|Olimpia:wkh|Colo-Colo:wk-|San Lorenzo:nrv|Cerro Porteño:rbv|Barcelona SC:yk-|Millonarios:bw-|Universidad de Chile:bw-|Deportivo Cali:gw-|Independiente:rw-
+River Plate:wrd|Boca Juniors:nyh|Independiente del Valle:nk-|Racing:swv|Estudiantes:rwv|LDU:wr-|Peñarol:kyv|Nacional-URU:wbt|Atlético Nacional:gwv|Olimpia:wkh|Colo-Colo:wk-|San Lorenzo:nrv|Cerro Porteño:rbv|Barcelona SC:yk-|Millonarios:bw-|Universidad de Chile:bw-|Deportivo Cali:gw-|Independiente:rw-|Lanús:mw-|Rosario Central:byv|Universitario:wmt|Libertad:kwv|Junior:rwv|Bolívar:sbd|Sporting Cristal:swt
 Al Hilal:bw-|Al Nassr:ybt|Al Ahly:rw-|Al Ittihad:ykv|Monterrey:nwv|América-MEX:ybt|Tigres:ybt|Mamelodi Sundowns:ybt|Wydad Casablanca:rw-|Inter Miami:kc-|LAFC:ky-|Seattle Sounders:gbt|Zamalek:wrh|Urawa Red Diamonds:rkt|Kawasaki Frontale:skt|Yokohama F. Marinos:brt|Ulsan HD:byt|Jeonbuk Hyundai:gyt|Al Ahli:gw-
 França:nrt|Argentina:swv|Brasil:ygt|Inglaterra:wr-|Espanha:ryt|Portugal:rgm|Alemanha:kyt|Holanda:ow-|Itália:bw-|Bélgica:rkt|Uruguai:sk-|Croácia:rwv|Colômbia:ybt|Marrocos:rgt|Suíça:rw-|Senegal:gyt|Dinamarca:rw-|Japão:nr-|México:grt|Estados Unidos:nrt|Coreia do Sul:rnt|Egito:rkt|Chile:rbt|Austrália:ygt|Equador:ybt|Nigéria:gw-|Irã:wgt|Costa do Marfim:ogt|Argélia:wgm|Turquia:rw-|Sérvia:rbt|Noruega:rnt|Polônia:wrt|Ucrânia:ybt|Áustria:rw-|Canadá:rw-|Arábia Saudita:gw-|Qatar:mw-|Gana:wkt|Camarões:grt|Tunísia:rw-|África do Sul:ygt|Paraguai:rwv|Peru:wrd|Panamá:rnt|Jamaica:ykt|Nova Zelândia:kw-|Uzbequistão:bw-|Escócia:nw-|Venezuela:myt|Bolívia:gyt|Costa Rica:rnt|China:ryt|Suécia:ybt|Inter:bkv
 `.trim().split(/[|\n]/).map(x=>{ const i=x.lastIndexOf(":"); return [x.slice(0,i),x.slice(i+1)]; }));
@@ -47,7 +47,7 @@ Goiás:3395|Coritiba:3456|Avaí:9966|Chapecoense:9318|Guarani:3448|Ponte Preta:3
 Londrina:17333|Athletic-MG:20851|Santa Cruz:4929|Figueirense:3461|Ituano:4774|Volta Redonda:4806|São Bernardo:11268|Brusque:18428|CSA:7531|ABC:9965|Botafogo-PB:17317|Caxias:17131|Ypiranga-RS:4935|Portuguesa:4773|Confiança:4875|América-RN:7634|Tombense:17339|Joinville:13143|Itabaiana:6214|Anápolis:18424
 Real Madrid:86|Manchester City:382|Bayern München:132|PSG:160|Liverpool:364*|Barcelona:83|Arsenal:359|Inter de Milão:110|Inter:110|Bayer Leverkusen:131|Atlético de Madrid:1068|Borussia Dortmund:124|Milan:103|Juventus:111*|Napoli:114|Chelsea:363|RB Leipzig:11420|Benfica:1929|Sporting:2250|Porto:437|Tottenham:367*|Manchester United:360|Roma:104|Ajax:139|Sevilla:243
 Aston Villa:362|Newcastle:361|Brighton:331|Lille:166|Lyon:167|Marseille:176|Atalanta:105|Fiorentina:109|Lazio:112|Real Sociedad:89|Villarreal:102|Athletic Bilbao:93|Braga:2994|PSV:148|Feyenoord:142|Celtic:256|Rangers:257|Galatasaray:432|Fenerbahçe:436|Shakhtar Donetsk:493
-River Plate:16|Boca Juniors:5|Independiente del Valle:17086*|Racing:15|Estudiantes:8|LDU:4816|Peñarol:2683|Nacional-URU:2684|Atlético Nacional:5264|Olimpia:2675|Colo-Colo:2688|San Lorenzo:18|Cerro Porteño:2671|Barcelona SC:2686|Millonarios:5484|Universidad de Chile:4139|Deportivo Cali:2672|Independiente:11
+River Plate:16|Boca Juniors:5|Independiente del Valle:17086*|Racing:15|Estudiantes:8|LDU:4816|Peñarol:2683|Nacional-URU:2684|Atlético Nacional:5264|Olimpia:2675|Colo-Colo:2688|San Lorenzo:18|Cerro Porteño:2671|Barcelona SC:2686|Millonarios:5484|Universidad de Chile:4139|Deportivo Cali:2672|Independiente:11|Lanús:12|Rosario Central:17|Universitario:2685|Libertad:2670|Junior:4815|Bolívar:2681|Sporting Cristal:2673
 Al Hilal:929|Al Nassr:817|Al Ahly:10207|Al Ittihad:2276|Al Ahli:8346|Mamelodi Sundowns:7084|Wydad Casablanca:8625|Orlando Pirates:7085|Esperance:8377|Urawa Red Diamonds:3385|Kawasaki Frontale:7112|Yokohama F. Marinos:7116|Vissel Kobe:7477|Ulsan HD:7120|Pohang Steelers:9693|Shanghai Port:15515|Al Sadd:7135*
 América-MEX:227|Monterrey:220|Tigres:232|Cruz Azul:218|Chivas:219|Pachuca:234|Inter Miami:20232|LAFC:18966|Seattle Sounders:9726|Columbus Crew:183*|NYCFC:17606|Philadelphia Union:10739|Toronto FC:7318|Saprissa:858|Alajuelense:2057
 França:fra|Argentina:arg|Brasil:bra|Inglaterra:eng|Espanha:esp|Portugal:por|Alemanha:ger|Holanda:ned|Itália:ita|Bélgica:bel|Uruguai:uru|Croácia:cro|Colômbia:col|Marrocos:mar|Suíça:sui|Senegal:sen|Dinamarca:den|Japão:jpn|México:mex|Estados Unidos:usa|Coreia do Sul:kors|Egito:egy|Chile:chi|Austrália:aus|Equador:ecu|Nigéria:nga|Irã:irn|Costa do Marfim:civ|Argélia:alg|Turquia:tur|Sérvia:sba|Noruega:nor|Polônia:pol|Ucrânia:ukr|Áustria:aut|Canadá:can|Arábia Saudita:ksa|Qatar:qat|Gana:gha|Camarões:crm|Tunísia:tun|África do Sul:rsa|Paraguai:par|Peru:per|Panamá:pan|Jamaica:jam|Nova Zelândia:nzl|Uzbequistão:uzb|Escócia:sco|Venezuela:ven|Bolívia:bol|Mali:mli|Congo DR:rdc|Iraque:irq|Emirados Árabes:uae|China:chn|Costa Rica:crc|Honduras:hon|El Salvador:slv|Haiti:hai|Trinidad e Tobago:tri|Suécia:swe
@@ -209,15 +209,20 @@ function standings(rows,tagOf,{delta=true}={}){
     return `<tr class="${tag?`is-${tag}`:""}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
-const TAG_NAMES={champion:"Campeão",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
-function legend(tags){
+const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
+function legend(tags,names={}){
   const used=[...new Set(tags)].filter(Boolean);
-  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${TAG_NAMES[x]}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small></div>`;
+  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small></div>`;
 }
 function leagueRows(t){ return t.league.table?.length ? t.league.table : t.league.teams; }
+// Nas temporadas, a tabela também marca quem está ficando com vaga na copa continental.
+function leagueTags(t){
+  const berths=t.cfg.season && seasonBerths(t);
+  return {names:berths?{cup:berths.name}:{},tag:(x,i)=>leagueRowTag(t,x,i) || (berths?.ids.has(x.id)?"cup":"")};
+}
 function leagueMarkup(t){
-  const rows=leagueRows(t), tag=(x,i)=>leagueRowTag(t,x,i);
-  return `<div class="with-side"><div>${standings(rows,tag)}${legend(rows.map(tag))}</div><aside>${gamesMarkup(t)}</aside></div>`;
+  const rows=leagueRows(t), {tag,names}=leagueTags(t);
+  return `<div class="with-side"><div>${standings(rows,tag)}${legend(rows.map(tag),names)}</div><aside>${gamesMarkup(t)}</aside></div>`;
 }
 function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
 function groupRules(t,info){
@@ -410,7 +415,7 @@ function numbersMarkup(t){
 // ---------- Imagens ----------
 const EXPORTS={
   table:{width:t=>t.league?640:1000,name:"tabela",body:t=>{
-    if(t.league){ const tag=(x,i)=>leagueRowTag(t,x,i), rows=leagueRows(t); return standings(rows,tag,{delta:false})+legend(rows.map(tag)); }
+    if(t.league){ const {tag,names}=leagueTags(t), rows=leagueRows(t); return standings(rows,tag,{delta:false})+legend(rows.map(tag),names); }
     const tag=groupTag(groupClassificationInfo(t));
     return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div>${standings(g.table,tag,{delta:false})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
   }},
