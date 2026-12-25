@@ -1,4 +1,10 @@
-# Brocket 0.14.1
+# Brocket 0.14.2
+
+## 0.14.2
+
+- Ícone próprio na Tela de Início do iPhone e na aba do navegador.
+- Aberto pela Tela de Início, o Brocket ocupa a tela inteira, com o topo na cor do placar.
+- Dados: nada muda no que está salvo. O app da Tela de Início guarda os dados separado do Safari; para levar os torneios, exporte o backup em Ajustes e importe no app.
 
 ## 0.14.1
 
