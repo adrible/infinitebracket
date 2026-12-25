@@ -20,7 +20,7 @@ function isAutoCrest(url){ return url.startsWith("data:image/svg+xml;charset=UTF
 function drawnCrest(name,short){
   const key=`${name}|${short}`;
   if(crestCache.has(key)) return crestCache.get(key);
-  const known=TEAM_COLORS[name] || TEAM_COLORS[`${name}`.replace(/ (19|20)\d\d$/,"")];
+  const known=TEAM_COLORS[name] || TEAM_COLORS[withoutYear(name)];
   const h=crestHash(name), plain="rgbnsompk";
   const code=known || plain[h%plain.length]+"wkyc"[(h>>4)%4]+"-hvtmd"[(h>>7)%6];
   const a=CREST_HEX[code[0]], b=CREST_HEX[code[1]], light="wy".includes(code[0]);
@@ -38,11 +38,60 @@ function drawnCrest(name,short){
   crestCache.set(key,url);
   return url;
 }
-function teamCrest(t,size=22){
-  const name=`${(typeof t==="string"?t:t?.name)||""}`;
-  const saved=teamCrestUrl(t), auto=!saved || isAutoCrest(saved);
-  return `<img class="crest" src="${escapeAttr(auto?drawnCrest(name,teamShort(typeof t==="string"?{name}:t)):saved)}" alt="" style="width:${size}px;height:${Math.round(size*1.1)}px" />`;
+// Escudos reais: número do clube ou sigla do país no serviço público de imagens da ESPN.
+// Quem não está aqui (ou não carrega) fica com o escudo desenhado. O "*" marca escudos escuros, que têm uma versão clara.
+const REAL_CRESTS=Object.fromEntries(`
+Flamengo:819|Palmeiras:2029|Botafogo:6086|Atlético-MG:7632|São Paulo:2026|Fluminense:3445|Corinthians:874|Grêmio:6273|Internacional:1936|Athletico-PR:3458|Bahia:9967|Fortaleza:6272|Cruzeiro:2022|Vasco:3454|Santos:2674|Ceará:9969|Sport:7635|Vitória:3457|Bragantino:6079|Cuiabá:17313
+Goiás:3395|Coritiba:3456|Avaí:9966|Chapecoense:9318|Guarani:3448|Ponte Preta:3459|Vila Nova:9973|Novorizontino:18127|CRB:9970|Operário-PR:18187|Paysandu:15424|Remo:4936|Amazonas:21888|Botafogo-SP:10281|Criciúma:9971|Juventude:6270
+Real Madrid:86|Manchester City:382|Bayern München:132|PSG:160|Liverpool:364*|Barcelona:83|Arsenal:359|Inter de Milão:110|Inter:110|Bayer Leverkusen:131|Atlético de Madrid:1068|Borussia Dortmund:124|Milan:103|Juventus:111*|Napoli:114|Chelsea:363|RB Leipzig:11420|Benfica:1929|Sporting:2250|Porto:437|Tottenham:367*|Manchester United:360|Roma:104|Ajax:139|Sevilla:243
+Aston Villa:362|Newcastle:361|Brighton:331|Lille:166|Lyon:167|Marseille:176|Atalanta:105|Fiorentina:109|Lazio:112|Real Sociedad:89|Villarreal:102|Athletic Bilbao:93|Braga:2994|PSV:148|Feyenoord:142|Celtic:256|Rangers:257|Galatasaray:432|Fenerbahçe:436|Shakhtar Donetsk:493
+River Plate:16|Boca Juniors:5|Independiente del Valle:17086*|Racing:15|Estudiantes:8|LDU:4816|Peñarol:2683|Nacional-URU:2684|Atlético Nacional:5264|Olimpia:2675|Colo-Colo:2688|San Lorenzo:18|Cerro Porteño:2671|Barcelona SC:2686|Millonarios:5484|Universidad de Chile:4139|Deportivo Cali:2672|Independiente:11
+Al Hilal:929|Al Nassr:817|Al Ahly:10207|Al Ittihad:2276|Al Ahli:8346|Mamelodi Sundowns:7084|Wydad Casablanca:8625|Orlando Pirates:7085|Esperance:8377|Urawa Red Diamonds:3385|Kawasaki Frontale:7112|Yokohama F. Marinos:7116|Vissel Kobe:7477|Ulsan HD:7120|Pohang Steelers:9693|Shanghai Port:15515|Al Sadd:7135*
+América-MEX:227|Monterrey:220|Tigres:232|Cruz Azul:218|Chivas:219|Pachuca:234|Inter Miami:20232|LAFC:18966|Seattle Sounders:9726|Columbus Crew:183*|NYCFC:17606|Philadelphia Union:10739|Toronto FC:7318|Saprissa:858|Alajuelense:2057
+França:fra|Argentina:arg|Brasil:bra|Inglaterra:eng|Espanha:esp|Portugal:por|Alemanha:ger|Holanda:ned|Itália:ita|Bélgica:bel|Uruguai:uru|Croácia:cro|Colômbia:col|Marrocos:mar|Suíça:sui|Senegal:sen|Dinamarca:den|Japão:jpn|México:mex|Estados Unidos:usa|Coreia do Sul:kors|Egito:egy|Chile:chi|Austrália:aus|Equador:ecu|Nigéria:nga|Irã:irn|Costa do Marfim:civ|Argélia:alg|Turquia:tur|Sérvia:sba|Noruega:nor|Polônia:pol|Ucrânia:ukr|Áustria:aut|Canadá:can|Arábia Saudita:ksa|Qatar:qat|Gana:gha|Camarões:crm|Tunísia:tun|África do Sul:rsa|Paraguai:par|Peru:per|Panamá:pan|Jamaica:jam|Nova Zelândia:nzl|Uzbequistão:uzb|Escócia:sco|Venezuela:ven|Bolívia:bol|Mali:mli|Congo DR:rdc|Iraque:irq|Emirados Árabes:uae|China:chn|Costa Rica:crc|Honduras:hon|El Salvador:slv|Haiti:hai|Trinidad e Tobago:tri|Suécia:swe
+`.trim().split(/[|\n]/).map(x=>{ const i=x.lastIndexOf(":"); return [x.slice(0,i),x.slice(i+1)]; }));
+const withoutYear=name=>name.replace(/ (19|20)\d\d$/,""); // "Santos 1962" usa o escudo do Santos
+function realCrest(name,onLight){
+  const code=REAL_CRESTS[name] || REAL_CRESTS[withoutYear(name)];
+  if(!code) return "";
+  return `https://a.espncdn.com/combiner/i?img=/i/teamlogos/${/^\d/.test(code)?"soccer":"countries"}/500${code.endsWith("*")&&!onLight?"-dark":""}/${code.replace("*","")}.png&w=200&h=200`;
 }
+// O escudo desenhado aparece na hora; o real entra no lugar quando termina de carregar.
+// Assim nenhum time fica sem escudo, nem sem internet nem com endereço quebrado.
+const crestState=new Map(); // endereço: "loading", "failed", "shown" ou "copyable" (pode ir para a imagem baixada)
+function teamCrest(t,size=22,onLight=false){
+  const who=typeof t==="string"?{name:t}:t||{}, name=`${who.name||""}`.trim();
+  const saved=`${teamCrestUrl(who)}`.trim(), url=saved && !isAutoCrest(saved) ? saved : realCrest(name,onLight);
+  const ready=["shown","copyable"].includes(crestState.get(url));
+  if(url && !crestState.has(url)) loadCrest(url);
+  const attrs=!url ? "" : ready ? crestState.get(url)==="copyable" ? ` crossorigin="anonymous"` : ` data-drawn="${escapeAttr(drawnCrest(name,teamShort(who)))}"` : ` data-crest="${escapeAttr(url)}"`;
+  return `<img class="crest" src="${escapeAttr(ready?url:drawnCrest(name,teamShort(who)))}"${attrs} alt="" style="width:${size}px;height:${Math.round(size*1.1)}px" />`;
+}
+function loadCrest(url){
+  crestState.set(url,"loading");
+  const attempt=(copyable)=>{
+    const img=new Image();
+    if(copyable) img.crossOrigin="anonymous";
+    img.onload=()=>{
+      crestState.set(url,copyable?"copyable":"shown");
+      document.querySelectorAll("img[data-crest]").forEach(x=>{
+        if(x.dataset.crest!==url) return;
+        if(copyable) x.crossOrigin="anonymous"; else x.dataset.drawn=x.src;
+        delete x.dataset.crest;
+        x.src=url;
+      });
+    };
+    // Alguns sites deixam mostrar o escudo, mas não copiar: tenta de novo só para mostrar.
+    img.onerror=()=>copyable ? attempt(false) : crestState.set(url,"failed");
+    img.src=url;
+  };
+  attempt(true);
+}
+// A conexão pode ter sido o motivo da falha: tenta de novo quando ela volta.
+window.addEventListener("online",()=>{
+  crestState.forEach((state,url)=>{ if(state==="failed") crestState.delete(url); });
+  renderAll();
+});
 
 // ---------- Estado da tela ----------
 let tournamentTab=null;      // null: a aba combina com a fase atual
@@ -155,7 +204,7 @@ function deltaBadge(v){ return v ? `<span class="delta ${v>0?"up":"down"}" aria-
 function standings(rows,tagOf,{delta=true}={}){
   return `<table class="standings"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">P</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col" class="extra">GP</th><th scope="col">SG</th></tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team">${teamCrest(x,16)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
@@ -256,7 +305,7 @@ function treeHalf(levels,interactive,mirror){
 }
 function treeFinal(node,interactive){
   const {m,sides}=node;
-  const side=(s,i)=>`<span class="final-side ${m?sideState(m,i?"away":"home"):""}">${s.team?`${teamCrest(s.team,22)}<strong>${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span>`:`<span>a definir</span>`}</span>`;
+  const side=(s,i)=>`<span class="final-side ${m?sideState(m,i?"away":"home"):""}">${s.team?`${teamCrest(s.team,22,true)}<strong>${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span>`:`<span>a definir</span>`}</span>`;
   const tag=shortTag(m);
   const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m?.played?`<span class="final-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
   return m&&interactive ? `<button class="tree-final" data-open-match="${m.id}">${inner}</button>` : `<div class="tree-final">${inner}</div>`;
@@ -378,6 +427,7 @@ async function exportImage(kind){
   try{
     await document.fonts.ready;
     if(kind==="champion") fitChampionName(sheet);
+    sheet.querySelectorAll("img[data-drawn]").forEach(x=>{ x.src=x.dataset.drawn; });
     await Promise.all([...sheet.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));
     const canvas=await html2canvas(sheet,{backgroundColor:"#0D4A33",scale:width<500?3:2,useCORS:true,logging:false,windowWidth:Math.max(width,window.innerWidth)});
     const a=document.createElement("a");

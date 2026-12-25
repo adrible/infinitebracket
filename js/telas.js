@@ -1,5 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
+// Escudo de um time do histórico, onde só o nome ficou salvo.
+function namedTeam(name){ return data.customTeams.find(t=>t.name===name) || {name}; }
 function teamNameWithCrest(t,opts={}){ return `<span class="team">${teamCrest(t,opts.size||22)}<span class="team-name">${escapeHtml(t.name)}</span></span>`; }
 let currentCompetitionId = data.competitions[0]?.id || null;
 let selectedPacks = new Set(["brasileiros","europeus"]);
@@ -277,7 +279,7 @@ function renderCompetitionTemplateSuggestion(){
   box.hidden=false;
   const title=$("#templateSuggestionTitle"), text=$("#templateSuggestionText");
   if(title) title.textContent=`Template: ${template.title}`;
-  if(text) text.textContent=`${template.hint} Código football-data.org: ${template.footballDataCode || "sem código oficial"}. Escudos oficiais exigem token salvo e busca pela API.`;
+  if(text) text.textContent=`${template.hint} Código football-data.org: ${template.footballDataCode || "sem código oficial"}.`;
   const code=$("#footballDataCompetitionCode");
   if(code && template.footballDataCode && !code.value.trim()) code.value=template.footballDataCode;
 }
@@ -347,7 +349,7 @@ function renderFootballDataSettings(){
   const status=$("#footballDataStatus");
   const code=$("#footballDataCompetitionCode");
   if(token && document.activeElement!==token) token.value=data.footballDataToken||"";
-  if(status) status.textContent=data.footballDataToken ? "Token configurado. Use Buscar times/escudos para trocar os escudos automáticos por oficiais." : "Token não configurado. O Brocket usará escudos automáticos até você salvar um token.";
+  if(status) status.textContent=data.footballDataToken ? "Token configurado. Use Buscar times/escudos para trazer os times de uma competição." : "Token não configurado. Os times dos pacotes já têm escudo sem ele.";
   const template=resolveCompetitionTemplate(templateSourceName());
   if(code && template?.footballDataCode && !code.value.trim()) code.value=template.footballDataCode;
   renderCompetitionTemplateSuggestion();
@@ -462,10 +464,10 @@ function renderDrawPreview(){
   const ordered=getPreviewOrder(c);
   if(c.format==="groups" || c.format==="clubWorldCup"){
     const groups=completeManualGroups(ordered,c,manualGroups);
-    box.innerHTML=`<div class="preview-grid">${groups.map((g,i)=>`<div class="preview-card"><strong>Grupo ${String.fromCharCode(65+i)}</strong>${g.map(t=>`<small>${escapeHtml(t.name)}</small>`).join("")}</div>`).join("")}${previewAdjustmentText(c,ordered)}</div>`;
+    box.innerHTML=`<div class="preview-grid">${groups.map((g,i)=>`<div class="preview-card"><strong>Grupo ${String.fromCharCode(65+i)}</strong>${g.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${previewAdjustmentText(c,ordered)}</div>`;
   }else if(c.format==="playoffs"){
     const adj=!isPowerOfTwo(ordered.length)?`<div class="preview-card auto-adjust"><strong>Rodada preliminar</strong><small>${ordered.length} times não fecham chave perfeita.</small><small>O Brocket criará uma preliminar automática.</small></div>`:"";
-    box.innerHTML=`<div class="preview-grid">${sequentialPairs(ordered).map((p,i)=>`<div class="preview-card"><strong>Jogo ${i+1}</strong><small>${escapeHtml(p[0]?.name||"—")} x ${escapeHtml(p[1]?.name||"—")}</small></div>`).join("")}${adj}</div>`;
+    box.innerHTML=`<div class="preview-grid">${sequentialPairs(ordered).map((p,i)=>`<div class="preview-card"><strong>Jogo ${i+1}</strong>${p.filter(Boolean).map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${adj}</div>`;
   }else{
     const rounds=(ordered.length%2?ordered.length:ordered.length-1)*(c.leagueTurns==="double"?2:1);
     box.innerHTML=`<div class="preview-grid"><div class="preview-card"><strong>Liga</strong><small>${ordered.length} times em tabela de pontos corridos</small><small>${c.leagueTurns==="double"?"Turno e returno":"Turno único"}: ${rounds} rodadas</small></div></div>`;
@@ -508,7 +510,7 @@ function renderManualGroups(){
   const free=teams.filter(t=>!assigned.has(t.id));
   const full=manualGroups.flat().length===teams.length;
   const hint=full ? `<div class="auto-adjust-note ok-note"><strong>Grupos completos.</strong> Você já pode gerar o torneio.</div>` : `<div class="auto-adjust-note"><strong>Montagem manual parcial</strong><br>Você pode travar alguns times nos grupos e gerar mesmo assim. O Brocket completa as vagas restantes automaticamente.</div>`;
-  area.innerHTML=`${hint}<div class="manual-groups-grid">${manualGroups.map((g,i)=>`<div class="group-card manual-group-card ${g.length===Number(c.groupSize)?"complete":"incomplete"}"><h3>Grupo ${String.fromCharCode(65+i)} <small>${g.length}/${c.groupSize}</small></h3>${g.map(t=>`<div class="team-row"><strong>${escapeHtml(t.name)}</strong><button class="mini-danger" data-remove-from-group="${escapeAttr(t.id)}">Remover</button></div>`).join("") || `<small>Sem times.</small>`}${g.length<Number(c.groupSize) && free.length?`<select data-add-to-group="${i}"><option value="">Adicionar time...</option>${free.map(t=>`<option value="${escapeAttr(t.id)}">${escapeHtml(t.name)}</option>`).join("")}</select>`:""}</div>`).join("")}</div>`;
+  area.innerHTML=`${hint}<div class="manual-groups-grid">${manualGroups.map((g,i)=>`<div class="group-card manual-group-card ${g.length===Number(c.groupSize)?"complete":"incomplete"}"><h3>Grupo ${String.fromCharCode(65+i)} <small>${g.length}/${c.groupSize}</small></h3>${g.map(t=>`<div class="team-row">${teamNameWithCrest(t)}<button class="mini-danger" data-remove-from-group="${escapeAttr(t.id)}">Remover</button></div>`).join("") || `<small>Sem times.</small>`}${g.length<Number(c.groupSize) && free.length?`<select data-add-to-group="${i}"><option value="">Adicionar time...</option>${free.map(t=>`<option value="${escapeAttr(t.id)}">${escapeHtml(t.name)}</option>`).join("")}</select>`:""}</div>`).join("")}</div>`;
 }
 function autoFillManualGroups(){ const c=cfg(); manualGroups=splitIntoGroups(getPreviewOrder(c).slice(0,c.teamCount),c.groupCount||1); renderManualGroups(); }
 function clearManualGroups(){ manualGroups=null; renderManualGroups(); }
@@ -568,19 +570,20 @@ function saveManualResult(){
   closeManualResult();
   commitTournament(draft);
 }
-function rankCard(title,obj,one,many,asc=false){ const rows=rankEntries(obj,asc).slice(0,6).map(([n,v],i)=>`<div class="rank-row"><span>${i+1}. ${escapeHtml(n)}</span><strong>${plural(v,one,many)}</strong></div>`).join("") || `<small class="muted">Sem dados ainda.</small>`; return `<div class="stat-card"><h3>${title}</h3>${rows}</div>`; }
+function rankCard(title,obj,one,many,asc=false){ const rows=rankEntries(obj,asc).slice(0,6).map(([n,v],i)=>`<div class="rank-row"><span class="rank-team"><i>${i+1}</i>${teamNameWithCrest(namedTeam(n),{size:20})}</span><strong>${plural(v,one,many)}</strong></div>`).join("") || `<small class="muted">Sem dados ainda.</small>`; return `<div class="stat-card"><h3>${title}</h3>${rows}</div>`; }
 function feature(title,value,sub=""){ return `<div class="stat-card featured"><small>${title}</small><strong>${escapeHtml(value||"—")}</strong><span>${sub}</span></div>`; }
+function featureTeam(title,name){ return name==="—" ? feature(title,name) : `<div class="stat-card featured"><small>${title}</small><strong>${teamNameWithCrest(namedTeam(name),{size:26})}</strong></div>`; }
 function matchText(m){ return m?`${m.home} ${m.homeGoals} x ${m.awayGoals} ${m.away}`:"—"; }
 function renderCompetitionDetail(c){
   const s=statsFor(c);
   const hasFinals=s.matches.some(m=>isFinalStage(m.stage));
   const hasLeague=(c.editions||[]).some(e=>e.format==="Pontos corridos" || e.leagueTable);
   $("#competitionHero").innerHTML = [`<div class="stat"><small>Edições</small><strong>${s.editions.length}</strong></div>`,`<div class="stat"><small>Jogos salvos</small><strong>${s.matches.length}</strong></div>`,`<div class="stat"><small>Times</small><strong>${s.teams.length}</strong></div>`,`<div class="stat"><small>Maior campeão</small><strong>${escapeHtml(s.topChampion)}</strong></div>`].join("");
-  $("#overviewStats").innerHTML = [feature("Maior campeão",s.topChampion),feature("Vice-campeão",rankEntries(s.vices)[0]?.[0]||"—"),feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",rankCard("Maiores campeões",s.titles,"título","títulos"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):""].join("");
+  $("#overviewStats").innerHTML = [featureTeam("Maior campeão",s.topChampion),featureTeam("Vice-campeão",rankEntries(s.vices)[0]?.[0]||"—"),feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",rankCard("Maiores campeões",s.titles,"título","títulos"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):""].join("");
   $("#rankingStats").innerHTML = [rankCard("Maiores campeões",s.titles,"título","títulos"),rankCard("Maiores vices",s.vices,"vice","vices"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):"",rankCard("Mais participações",s.parts,"participação","participações"),hasFinals?rankCard("Títulos nos pênaltis",s.pensTitles,"título","títulos"):"",hasLeague?rankCard("Mais pontos em ligas",s.leaguePoints,"ponto","pontos"):"",hasLeague?rankCard("Mais vitórias em ligas",s.leagueWins,"vitória","vitórias"):""].join("");
-  $("#teamStatsList").innerHTML = Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf).map(t=>`<div class="list-card"><div><strong>${escapeHtml(t.team)}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<div class="panel">Sem estatísticas de times.</div>`;
+  $("#teamStatsList").innerHTML = Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf).map(t=>`<div class="list-card"><div><strong>${teamNameWithCrest(namedTeam(t.team))}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<div class="panel">Sem estatísticas de times.</div>`;
   $("#recordStats").innerHTML = [feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",feature("Campeões invictos",[...new Set(s.undefeated)].slice(0,5).join(", ")||"—"),hasLeague?rankCard("Melhor ataque em ligas",s.leagueGF,"gol","gols"):"",hasLeague?rankCard("Menos gols sofridos em ligas",s.leagueDefense,"gol sofrido","gols sofridos",true):""].join("");
-  $("#editionList").innerHTML = (c.editions||[]).map(e=>`<div class="list-card"><div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.format)}, campeão: ${escapeHtml(e.champion)}</small><small>${(e.teams||[]).length} times, ${plural((e.matches||[]).length,"jogo","jogos")}</small></div><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}">Apagar</button></div>`).join("") || `<div class="panel">Sem edições ainda.</div>`;
+  $("#editionList").innerHTML = (c.editions||[]).map(e=>`<div class="list-card edition">${teamCrest(namedTeam(e.champion),34)}<div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.format)}, campeão: ${escapeHtml(e.champion)}</small><small>${(e.teams||[]).length} times, ${plural((e.matches||[]).length,"jogo","jogos")}</small></div><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}">Apagar</button></div>`).join("") || `<div class="panel">Sem edições ainda.</div>`;
 }
 
 function deleteEdition(id){ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; if(confirm("Apagar esta edição?")){ c.editions=c.editions.filter(e=>e.id!==id); save(); renderCompetitionDetail(c); renderCompetitions(); } }

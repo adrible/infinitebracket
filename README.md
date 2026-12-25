@@ -7,7 +7,8 @@
 - Mata-mata em chave inteira na tela do celular. Fases com mais de 16 times ficam em uma lista separada.
 - Tela do campeão nova, com troféu, caminho até o título e imagem para baixar.
 - Baixar imagens, criar outro torneio e apagar ficam no menu "..." do torneio.
-- Escudos automáticos ganham as cores de cada time só na exibição. Escudos importados e dados salvos não mudam.
+- Escudos reais dos clubes e bandeiras das seleções, carregados do serviço público de imagens da ESPN. Enquanto carregam, sem internet ou para times sem escudo conhecido, aparece um escudo desenhado com as cores do time.
+- Escudos importados pela pessoa têm prioridade, e os dados salvos não mudam.
 - `style.css` refeito do zero, sem `!important`.
 
 As notas abaixo descrevem versões anteriores, inclusive o visual antigo.

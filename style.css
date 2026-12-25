@@ -291,6 +291,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .preview-grid,.manual-groups-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .preview-card{min-width:0;padding-top:8px;border-top:2px solid var(--line)}
 .preview-card strong{font:700 20px/1.1 var(--display)}
+.preview-card .team{margin-top:6px}
 .preview-card small{display:block;color:var(--chalk);font-size:14px}
 .auto-adjust{grid-column:1/-1}
 .auto-adjust-note{margin-bottom:14px;padding:12px;background:var(--field-dark);border-radius:4px;font-size:15px}
@@ -303,6 +304,11 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .stat:last-child{grid-column:1/-1}
 .stat-grid{display:grid;gap:20px}
 .stat-card h3{padding-bottom:8px}
+.rank-team{display:flex;align-items:center;gap:10px;min-width:0}
+.rank-team i{flex:none;min-width:14px;font-style:normal;color:var(--mute)}
+.stat-card.featured .team-name{font-size:28px;font-weight:700}
+.list-card strong .team-name{font-size:22px}
+.edition>div{flex:1}
 .stat-card.featured{display:grid;gap:3px}
 .stat-card.featured strong{font:700 28px/1 var(--display)}
 .danger-zone{display:grid;gap:8px;padding:14px;border:2px solid var(--red);border-radius:6px}
