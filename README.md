@@ -1,4 +1,14 @@
-# Brocket 0.12.0
+# Brocket 0.13.0
+
+## 0.13.0
+
+- Motor de partidas novo, ajustado com os jogos do Brasileirão de 2017 a 2026. As opções de zebra e de realismo continuam, com efeito mais claro.
+- Ataque e defesa: cada time tem um estilo próprio, e a média dos dois é a força. Dá para corrigir onde já se corrigia a força.
+- Fase: os últimos 5 jogos do campeonato somam ou tiram até 3 pontos de força. A tabela marca quem está em fase boa ou má.
+- Ano do time: nas ligas e temporadas, cada time rende um pouco acima ou abaixo da força o ano todo. A tabela fica mais espalhada, como no Brasileirão real: campeão perto de 78 pontos e último perto de 26, em média.
+- Goleadas deixam de ser cortadas. O limite continua em 9 gols por time.
+- Final em jogo único em campo neutro. Prorrogação em ida e volta conta o mando da volta.
+- Dados: nada muda nos resultados já jogados. Só o estilo corrigido à mão é gravado, no campo `style` do time.
 
 ## 0.12.0
 

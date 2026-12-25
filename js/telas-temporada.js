@@ -87,8 +87,17 @@ function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
   const chips=s.divisions.length>1?`<div class="chips">${s.divisions.map((d,k)=>`<button class="chip ${k===i?"active":""}" data-season-division="${k}" aria-pressed="${k===i}">${escapeHtml(d.name)}</button>`).join("")}</div>`:"";
   return `${chips}<div class="switches"><label><input type="checkbox" id="seasonAutoPower" ${s.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div>
-  <div class="team-list">${teams.map(t=>`<div class="team-row">${crestName(t)}<label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${t.power}" data-season-power="${escapeAttr(t.id)}" /></label></div>`).join("")}</div>
+  <p class="lead">A força é a média do ataque e da defesa: subir um baixa o outro.</p>
+  <div class="team-list">${teams.map(t=>`<div class="team-row style-row">${crestName(t)}<div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${t.power}" data-season-power="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-season-style")}</div></div>`).join("")}</div>
   <div class="danger-zone"><strong>Apagar esta liga</strong><small>Apaga a temporada atual, as divisões e a força dos times. As edições encerradas continuam em Campeonatos.</small><button class="danger" data-season-action="delete">Apagar liga</button></div>`;
+}
+
+// Atualiza só os campos do time mexido, para o teclado do celular não fechar.
+function showSeasonTeam(el,t){
+  const row=el.closest(".team-row");
+  row.querySelector("[data-season-power]").value=t.power;
+  row.querySelector("[data-side=attack]").value=teamAttack(t);
+  row.querySelector("[data-side=defense]").value=teamDefense(t);
 }
 
 // ---------- Virada de ano ----------
@@ -195,7 +204,8 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
-  if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); el.value=s.teams[id].power; save(); return; }
+  if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
+  if(el.matches("[data-season-style]")){ const s=currentSeason(), id=el.dataset.seasonStyle; setSeasonStyle(s,id,el.dataset.side,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.id==="seasonAutoPower"){ currentSeason().fixedPower=!el.checked; save(); return; }
   if(el.dataset.draft){ seasonDraft[el.dataset.draft]=el.type==="checkbox" ? !el.checked : el.value; return; }
   if(el.dataset.cup){

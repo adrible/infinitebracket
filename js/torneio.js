@@ -203,16 +203,22 @@ function renderHomeCurrent(t){
 // ---------- Tabela ----------
 const TABLE_NOTE="P pontos, J jogos, V vitórias, E empates, D derrotas, SG saldo de gols";
 function deltaBadge(v){ return v ? `<span class="delta ${v>0?"up":"down"}" aria-label="${v>0?"subiu":"caiu"} ${Math.abs(v)}">${v>0?"↑":"↓"}${Math.abs(v)}</span>` : ""; }
-function standings(rows,tagOf,{delta=true}={}){
+// Fase boa ou má, só enquanto o campeonato está em andamento.
+function formBadge(value){
+  const mark=formMark(value||0);
+  return mark ? `<span class="phase ${mark}">${mark==="good"?"boa":"má"}<span class="sr"> fase</span></span>` : "";
+}
+function openForms(t){ return t.status==="finished" ? null : teamForms(t); }
+function standings(rows,tagOf,{delta=true,forms=null}={}){
   return `<table class="standings"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">P</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col" class="extra">GP</th><th scope="col">SG</th></tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
-function legend(tags,names={}){
+function legend(tags,names={},forms=null){
   const used=[...new Set(tags)].filter(Boolean);
-  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small></div>`;
+  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms&&[...forms.values()].some(formMark)?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}</div>`;
 }
 function leagueRows(t){ return t.league.table?.length ? t.league.table : t.league.teams; }
 // Nas temporadas, a tabela também marca quem está ficando com vaga na copa continental.
@@ -221,8 +227,8 @@ function leagueTags(t){
   return {names:berths?{cup:berths.name}:{},tag:(x,i)=>leagueRowTag(t,x,i) || (berths?.ids.has(x.id)?"cup":"")};
 }
 function leagueMarkup(t){
-  const rows=leagueRows(t), {tag,names}=leagueTags(t);
-  return `<div class="with-side"><div>${standings(rows,tag)}${legend(rows.map(tag),names)}</div><aside>${gamesMarkup(t)}</aside></div>`;
+  const rows=leagueRows(t), {tag,names}=leagueTags(t), forms=openForms(t);
+  return `<div class="with-side"><div>${standings(rows,tag,{forms})}${legend(rows.map(tag),names,forms)}</div><aside>${gamesMarkup(t)}</aside></div>`;
 }
 function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
 function groupRules(t,info){
@@ -232,11 +238,11 @@ function groupRules(t,info){
 }
 function groupsMarkup(t){
   t.groups.forEach(g=>sortGroup(g,t.cfg));
-  const info=groupClassificationInfo(t), tag=groupTag(info);
+  const info=groupClassificationInfo(t), tag=groupTag(info), forms=t.currentStage==="groups" ? openForms(t) : null;
   return `<p class="lead">${groupRules(t,info)}</p><div class="groups">${t.groups.map(g=>{
     const open=g.matches.some(m=>!m.played);
-    return `<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3>${open&&t.currentStage==="groups"?`<button class="link" data-sim-group="${g.name}">Simular grupo</button>`:`<small>Encerrado</small>`}</div>${standings(g.table,tag)}</section>`;
-  }).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
+    return `<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3>${open&&t.currentStage==="groups"?`<button class="link" data-sim-group="${g.name}">Simular grupo</button>`:`<small>Encerrado</small>`}</div>${standings(g.table,tag,{forms})}</section>`;
+  }).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)),{},forms)}`;
 }
 
 // ---------- Jogos ----------

@@ -145,6 +145,11 @@ function renderAvailableTeams(){
     </button>`;
   }).join("") || `<div class="team-row"><small>Nenhum time encontrado.</small></div>`;
 }
+// Ataque e defesa lado a lado. O atributo diz qual tela cuida da mudança.
+function styleInputs(t,attribute){
+  const field=(side,name,value)=>`<label class="power-edit">${name} <input type="number" min="1" max="100" inputmode="numeric" value="${value}" ${attribute}="${escapeAttr(t.id)}" data-side="${side}" /></label>`;
+  return field("attack","Ataque",teamAttack(t))+field("defense","Defesa",teamDefense(t));
+}
 function renderSelected(){
   const need = desiredTeamCount();
   const countText = `${selectedTeams.length}/${need}`;
@@ -153,12 +158,10 @@ function renderSelected(){
   const summary = selectedTeams.slice(0,6).map(t=>`<div class="team-row selected-row">
     <div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>${escapeHtml(t.source || "personalizado")}, força ${Number(t.power)||70}</small></div>
   </div>`).join("") + (selectedTeams.length>6 ? `<div class="team-row"><small>+ ${selectedTeams.length-6} times selecionados</small></div>` : "");
-  const full = selectedTeams.map(t=>`<div class="team-row selected-row">
+  const full = selectedTeams.map(t=>`<div class="team-row selected-row style-row">
     <div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>${escapeHtml(t.source || "personalizado")}</small></div>
-    <div class="selected-actions">
-      <label class="power-edit">Força <input type="number" min="1" max="100" value="${Number(t.power)||70}" data-power-team="${escapeAttr(t.id)}" /></label>
-      <button class="mini-danger" data-remove-team="${escapeAttr(t.id)}">Remover</button>
-    </div>
+    <button class="mini-danger" data-remove-team="${escapeAttr(t.id)}">Remover</button>
+    <div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${Number(t.power)||70}" data-power-team="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-style-team")}</div>
   </div>`).join("") || `<div class="team-row"><small>Nenhum time selecionado.</small></div>`;
   const st=$("#selectedTeams"); if(st) st.innerHTML = summary || `<div class="team-row"><small>Nenhum time selecionado.</small></div>`;
   const mst=$("#manualSelectedTeams"); if(mst) mst.innerHTML = full;
@@ -625,6 +628,7 @@ document.addEventListener("change",e=>{
   const p=e.target.closest("[data-pack]"); if(p){ p.checked?selectedPacks.add(p.dataset.pack):selectedPacks.delete(p.dataset.pack); selectedTeams=[]; manualGroups=null; previewOrder=null; renderAll(); return; }
   const addGroup=e.target.closest("[data-add-to-group]"); if(addGroup && addGroup.value){ const t=getPreviewOrder(cfg()).find(x=>x.id===addGroup.value); if(t){ manualGroups.forEach(g=>{ const idx=g.findIndex(x=>x.id===t.id); if(idx>=0) g.splice(idx,1); }); manualGroups[Number(addGroup.dataset.addToGroup)].push(t); renderManualGroups(); } return; }
   const pow=e.target.closest("[data-power-team]"); if(pow){ const t=selectedTeams.find(x=>x.id===pow.dataset.powerTeam); if(t){ t.power=clamp(Number(pow.value)||70,1,100); previewOrder=null; renderSelected(); } return; }
+  const style=e.target.closest("[data-style-team]"); if(style){ const t=selectedTeams.find(x=>x.id===style.dataset.styleTeam); if(t){ t.style=styleFor(t,style.dataset.side,style.value); const drawn=previewOrder?.find(x=>x.id===t.id); if(drawn) drawn.style=t.style; renderSelected(); } return; }
   if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName"].includes(e.target.id)){ clearManualGroupsIfAny(); previewOrder=null; renderSelected(); renderDrawPreview(); }
   if(e.target.id==="championshipName"){ renderCompetitionTemplateSuggestion(); }
 });
