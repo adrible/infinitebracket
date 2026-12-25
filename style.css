@@ -269,6 +269,7 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .standings.campaigns thead th:last-child{width:14%}
 .standings.campaigns th,.standings.campaigns td{height:34px}
 .standings.campaigns .pos{width:auto;min-width:32px;padding:0 6px}
+.rank-row:has(>.grow){padding-block:6px}
 .rank-row .grow small{display:block}
 .year+.year{margin-top:18px}
 .year .list-card{min-height:50px}
