@@ -1,0 +1,408 @@
+// Tela do torneio: manchete, abas, tabela, jogos, mata-mata, campeão e imagens exportadas.
+
+// ---------- Escudos ----------
+// Cores de cada time: fundo, segunda cor e desenho.
+// Cores: r vermelho, k preto, w branco, g verde, b azul, n azul-marinho, y amarelo, s azul-claro, o laranja, m vinho, p roxo, c cinza.
+// Desenhos: - liso, h faixas, v listras, t topo, m metade, d diagonal.
+const TEAM_COLORS=Object.fromEntries(`
+Flamengo:rkh|Palmeiras:gw-|Botafogo:kw-|Atlético-MG:kcv|São Paulo:wrt|Fluminense:mgm|Corinthians:wk-|Grêmio:skv|Internacional:rw-|Athletico-PR:rkd|Bahia:brt|Fortaleza:brm|Cruzeiro:bw-|Vasco:kcd|Santos:wk-|Ceará:kcv|Sport:rkh|Vitória:rkm|Bragantino:wr-|Cuiabá:gyt
+Goiás:gw-|Coritiba:wgh|Avaí:bwv|Chapecoense:gw-|Guarani:gw-|Ponte Preta:kcd|Vila Nova:rw-|Novorizontino:ykv|CRB:rw-|Operário-PR:kcv|Paysandu:sbv|Remo:nw-|Amazonas:kyt|Botafogo-SP:rkt|Criciúma:ykh|Juventude:gw-
+Real Madrid:wp-|Manchester City:sw-|Bayern München:rw-|PSG:nrv|Liverpool:rw-|Barcelona:bmv|Arsenal:rwt|Inter de Milão:bkv|Bayer Leverkusen:krt|Atlético de Madrid:rwv|Borussia Dortmund:yk-|Milan:rkv|Juventus:wkv|Napoli:sw-|Chelsea:bw-|RB Leipzig:wr-|Benfica:rw-|Sporting:gwh|Porto:bwv|Tottenham:wn-|Manchester United:rkt|Roma:myt|Ajax:wrv|Sevilla:wr-
+Aston Villa:mst|Newcastle:kcv|Brighton:bwv|Lille:rnt|Lyon:wbt|Marseille:ws-|Atalanta:bkv|Fiorentina:pw-|Lazio:sw-|Real Sociedad:bwv|Villarreal:yb-|Athletic Bilbao:rwv|Braga:rwt|PSV:rwv|Feyenoord:rwm|Celtic:gwh|Rangers:bw-|Galatasaray:rym|Fenerbahçe:nyv|Shakhtar Donetsk:okh
+River Plate:wrd|Boca Juniors:nyh|Independiente del Valle:nk-|Racing:swv|Estudiantes:rwv|LDU:wr-|Peñarol:kyv|Nacional-URU:wbt|Atlético Nacional:gwv|Olimpia:wkh|Colo-Colo:wk-|San Lorenzo:nrv|Cerro Porteño:rbv|Barcelona SC:yk-|Millonarios:bw-|Universidad de Chile:bw-|Deportivo Cali:gw-|Independiente:rw-
+Al Hilal:bw-|Al Nassr:ybt|Al Ahly:rw-|Al Ittihad:ykv|Monterrey:nwv|América-MEX:ybt|Tigres:ybt|Mamelodi Sundowns:ybt|Wydad Casablanca:rw-|Inter Miami:kc-|LAFC:ky-|Seattle Sounders:gbt|Zamalek:wrh|Urawa Red Diamonds:rkt|Kawasaki Frontale:skt|Yokohama F. Marinos:brt|Ulsan HD:byt|Jeonbuk Hyundai:gyt|Al Ahli:gw-
+França:nrt|Argentina:swv|Brasil:ygt|Inglaterra:wr-|Espanha:ryt|Portugal:rgm|Alemanha:kyt|Holanda:ow-|Itália:bw-|Bélgica:rkt|Uruguai:sk-|Croácia:rwv|Colômbia:ybt|Marrocos:rgt|Suíça:rw-|Senegal:gyt|Dinamarca:rw-|Japão:nr-|México:grt|Estados Unidos:nrt|Coreia do Sul:rnt|Egito:rkt|Chile:rbt|Austrália:ygt|Equador:ybt|Nigéria:gw-|Irã:wgt|Costa do Marfim:ogt|Argélia:wgm|Turquia:rw-|Sérvia:rbt|Noruega:rnt|Polônia:wrt|Ucrânia:ybt|Áustria:rw-|Canadá:rw-|Arábia Saudita:gw-|Qatar:mw-|Gana:wkt|Camarões:grt|Tunísia:rw-|África do Sul:ygt|Paraguai:rwv|Peru:wrd|Panamá:rnt|Jamaica:ykt|Nova Zelândia:kw-|Uzbequistão:bw-|Escócia:nw-|Venezuela:myt|Bolívia:gyt|Costa Rica:rnt|China:ryt|Suécia:ybt|Inter:bkv
+`.trim().split(/[|\n]/).map(x=>{ const i=x.lastIndexOf(":"); return [x.slice(0,i),x.slice(i+1)]; }));
+const CREST_HEX={r:"#C4161C",k:"#161616",w:"#FFFFFF",g:"#0B7A3E",b:"#123FA6",n:"#14234F",y:"#FFD12E",s:"#2E8FD0",o:"#E8640C",m:"#7A1532",p:"#5B3A9B",c:"#7D8580"};
+const crestCache=new Map();
+// Escudo que o próprio Brocket desenhou em versões antigas: não é escolha da pessoa, então pode ganhar o desenho novo.
+function isAutoCrest(url){ return url.startsWith("data:image/svg+xml;charset=UTF-8,%3Csvg") && url.includes("id%3D%22g%22"); }
+function drawnCrest(name,short){
+  const key=`${name}|${short}`;
+  if(crestCache.has(key)) return crestCache.get(key);
+  const known=TEAM_COLORS[name] || TEAM_COLORS[`${name}`.replace(/ (19|20)\d\d$/,"")];
+  const h=crestHash(name), plain="rgbnsompk";
+  const code=known || plain[h%plain.length]+"wkyc"[(h>>4)%4]+"-hvtmd"[(h>>7)%6];
+  const a=CREST_HEX[code[0]], b=CREST_HEX[code[1]], light="wy".includes(code[0]);
+  const art={"-":"",
+    h:`<path d="M0 10h40v6H0zM0 30h40v6H0z" fill="${b}"/>`,
+    v:`<path d="M7 0h6v44H7zM27 0h6v44h-6z" fill="${b}"/>`,
+    t:`<path d="M0 0h40v12H0z" fill="${b}"/>`,
+    m:`<path d="M20 0h20v44H20z" fill="${b}"/>`,
+    d:`<path d="M-2 6 6-2l36 36-8 8z" fill="${b}"/>`}[code[2]];
+  const shape="M4 5Q20 1 36 5V22Q36 36 20 43 4 36 4 22Z";
+  const text=light?"#161616":"#FFFFFF", halo=light?"#FFFFFF":a;
+  const size=short.length>4?9:short.length>3?10.5:12.5;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44" width="80" height="88"><clipPath id="c"><path d="${shape}"/></clipPath><g clip-path="url(#c)"><path d="M0 0h40v44H0z" fill="${a}"/>${art}</g><path d="${shape}" fill="none" stroke="${code[0]==="w"?b:"#FFFFFF"}" stroke-width="2.4"/><text x="20" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="${size}" fill="${text}" stroke="${light&&code[0]==="y"?a:halo}" stroke-width="2.5" paint-order="stroke">${escapeHtml(short)}</text></svg>`;
+  const url=`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  crestCache.set(key,url);
+  return url;
+}
+function teamCrest(t,size=22){
+  const name=`${(typeof t==="string"?t:t?.name)||""}`;
+  const saved=teamCrestUrl(t), auto=!saved || isAutoCrest(saved);
+  return `<img class="crest" src="${escapeAttr(auto?drawnCrest(name,teamShort(typeof t==="string"?{name}:t)):saved)}" alt="" style="width:${size}px;height:${Math.round(size*1.1)}px" />`;
+}
+
+// ---------- Estado da tela ----------
+let tournamentTab=null;      // null: a aba combina com a fase atual
+let selectedRound=null;      // rodada mostrada em Jogos
+let selectedPhase=null;      // fase mostrada no mata-mata quando ele não cabe na chave
+let openMatchId=null;
+
+function resetTournamentView(){ tournamentTab=null; selectedRound=null; selectedPhase=null; }
+function plural(n,one,many){ return `${n} ${n===1?one:many}`; }
+function signed(n){ return n>0?`+${n}`:n<0?`−${-n}`:"0"; }
+const PHASES={"Rodada preliminar":["preliminar","na preliminar","A preliminar vai começar"],Oitavas:["oitavas","nas oitavas","As oitavas vão começar"],Quartas:["quartas","nas quartas","As quartas vão começar"],Semifinal:["semifinais","na semifinal","As semifinais vão começar"],Final:["final","na final","Chegou a hora da final"]};
+function phaseLabel(name){ return name==="Rodada preliminar" ? "Preliminar" : `${name}`.replace(/^Fase (\d+)$/,"Fase de $1"); }
+function phaseText(name,i){ const low=phaseLabel(name).toLowerCase(); return PHASES[name]?.[i] ?? [low,`na ${low}`,`A ${low} vai começar`][i]; }
+
+function roundTotal(t){ return t.league ? t.league.rounds.length : Math.max(1,...t.groups.flatMap(g=>g.matches.map(m=>roundNumber(m.stage)))); }
+function currentRoundIndex(t){
+  if(t.league) return currentLeagueRoundIndex(t);
+  const open=t.groups.flatMap(g=>g.matches.filter(m=>!m.played)).map(m=>roundNumber(m.stage));
+  return open.length ? Math.min(...open)-1 : roundTotal(t)-1;
+}
+function statusLine(t){
+  if(t.status==="finished") return [t.cfg.divisionName,t.cfg.seasonName].filter(Boolean).join(", ") || "Encerrado";
+  if(t.currentStage==="knockout") return phaseLabel(t.knockout.at(-1).name);
+  return `Rodada ${currentRoundIndex(t)+1} de ${roundTotal(t)}`;
+}
+function headline(t){
+  if(t.status==="finished") return `${t.champion} é campeão`;
+  if(t.league){
+    const [a,b]=t.league.table;
+    if(!t.league.rounds.some(r=>r.matches.some(m=>m.played))) return "Tudo pronto para a rodada 1";
+    const gap=a.pts-b.pts;
+    return gap ? `${a.name} abre ${plural(gap,"ponto","pontos")} na liderança` : `${a.name} lidera no desempate`;
+  }
+  if(t.currentStage==="groups"){
+    if(!t.groups.some(g=>g.matches.some(m=>m.played))) return "Os grupos estão formados";
+    const best=t.groups.map(g=>g.table[0]).sort((a,b)=>compareRows(a,b,t.cfg))[0];
+    return `${best.name} faz a melhor campanha dos grupos`;
+  }
+  const round=t.knockout.at(-1), last=round.matches.filter(m=>m.played).at(-1);
+  if(!last) return phaseText(round.name,2);
+  return `${last.winner.name} elimina ${last.loser.name}${round.name==="Semifinal"?" e vai à final":""}`;
+}
+
+// ---------- Tela ----------
+function tournamentTabs(t){
+  return [t.status==="finished"&&["champion","Campeão"],t.league&&["table","Tabela"],t.groups.length&&["table","Grupos"],(t.league||t.groups.length)&&["games","Jogos"],t.knockout.length&&["bracket","Mata-mata"],["numbers","Números"]].filter(Boolean);
+}
+function currentTab(t){
+  const tabs=tournamentTabs(t).map(x=>x[0]);
+  if(tabs.includes(tournamentTab)) return tournamentTab;
+  return t.status==="finished" ? "champion" : t.currentStage==="knockout" ? "bracket" : "table";
+}
+function renderTournament(){
+  const t=data.activeTournament, active=$("#tournament").classList.contains("active");
+  renderHomeCurrent(t);
+  $("#menuButton").hidden=!active || !t;
+  if(!t){
+    $("#tournamentHeadline").textContent="Nenhum torneio em andamento";
+    $("#tournamentTabs").innerHTML="";
+    $("#tournamentBody").innerHTML=`<p class="lead">Crie um torneio para simular partida por partida, rodada por rodada ou tudo de uma vez.</p>`;
+    $("#tournamentDock").innerHTML=`<button class="primary" data-go="create">Criar torneio</button>`;
+    if(active) setHeader("Torneio","");
+    return;
+  }
+  if(active) setHeader(t.cfg.championshipName||t.cfg.name,statusLine(t));
+  const tab=currentTab(t), tabs=tournamentTabs(t);
+  $("#tournamentHeadline").textContent=headline(t);
+  $("#tournamentHeadline").hidden=tab==="champion";
+  $("#tournamentTabs").innerHTML=tabs.map(([id,name])=>`<button class="tab ${id===tab?"active":""}" data-tournament-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("");
+  $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,numbers:numbersMarkup}[tab](t);
+  $("#tournamentDock").innerHTML=dockMarkup(t,tab);
+  $("#tournamentMenu").innerHTML=menuMarkup(t);
+  if(tab==="champion") fitChampionName($("#tournamentBody"));
+  if(openMatchId) renderMatchSheet();
+}
+function simulateLabel(t){ return t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
+function dockMarkup(t,tab){
+  if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button>${t.currentStage==="knockout"?`<button class="secondary" data-action="simulate-all">Simular tudo</button>`:`<button class="secondary" data-action="simulate-next">Só um jogo</button>`}`;
+  const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
+  return `<button class="primary" data-go="create">Jogar outra edição</button><button class="secondary" data-export="${image}">Baixar imagem</button>`;
+}
+function menuMarkup(t){
+  const running=t.status!=="finished";
+  return [
+    running&&`<button data-action="simulate-next">Simular um jogo</button>`,
+    running&&`<button data-action="simulate-all">Simular tudo</button>`,
+    (t.league||t.groups.length)&&`<button data-export="table">Baixar imagem da tabela</button>`,
+    t.knockout.length&&`<button data-export="bracket">Baixar imagem do mata-mata</button>`,
+    !running&&`<button data-export="champion">Baixar imagem do campeão</button>`,
+    `<button data-go="create">Criar outro torneio</button>`,
+    `<button class="menu-danger" data-action="delete-tournament">Apagar este torneio</button>`
+  ].filter(Boolean).join("");
+}
+function toggleMenu(open){
+  $("#tournamentMenu").hidden=!open;
+  $("#menuButton").setAttribute("aria-expanded",String(open));
+}
+function renderHomeCurrent(t){
+  const box=$("#homeCurrent"); if(!box) return;
+  if(!t){ box.innerHTML=`<h2 class="headline">Monte seu campeonato e veja quem leva a taça</h2>`; return; }
+  const m=nextPlayable(t);
+  box.innerHTML=`<h2 class="headline">${escapeHtml(headline(t))}</h2><button class="next-match" data-go="tournament"><small>${escapeHtml(t.cfg.championshipName||t.cfg.name)}, ${escapeHtml(statusLine(t).toLowerCase())}</small>${m
+    ? `<span class="next-side">${teamCrest(m.home,44)}<strong>${escapeHtml(m.home.name)}</strong></span><span class="next-score"><b class="tile big"></b>x<b class="tile big"></b></span><span class="next-side">${teamCrest(m.away,44)}<strong>${escapeHtml(m.away.name)}</strong></span>`
+    : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>`;
+}
+
+// ---------- Tabela ----------
+const TABLE_NOTE="P pontos, J jogos, V vitórias, E empates, D derrotas, SG saldo de gols";
+function deltaBadge(v){ return v ? `<span class="delta ${v>0?"up":"down"}" aria-label="${v>0?"subiu":"caiu"} ${Math.abs(v)}">${v>0?"↑":"↓"}${Math.abs(v)}</span>` : ""; }
+function standings(rows,tagOf,{delta=true}={}){
+  return `<table class="standings"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">P</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col" class="extra">GP</th><th scope="col">SG</th></tr></thead><tbody>${rows.map((x,i)=>{
+    const tag=tagOf(x,i);
+    return `<tr class="${tag?`is-${tag}`:""}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team">${teamCrest(x,16)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
+  }).join("")}</tbody></table>`;
+}
+const TAG_NAMES={champion:"Campeão",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
+function legend(tags){
+  const used=[...new Set(tags)].filter(Boolean);
+  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${TAG_NAMES[x]}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small></div>`;
+}
+function leagueRows(t){ return t.league.table?.length ? t.league.table : t.league.teams; }
+function leagueMarkup(t){
+  const rows=leagueRows(t), tag=(x,i)=>leagueRowTag(t,x,i);
+  return `<div class="with-side"><div>${standings(rows,tag)}${legend(rows.map(tag))}</div><aside>${gamesMarkup(t)}</aside></div>`;
+}
+function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
+function groupRules(t,info){
+  const extra=info.extra ? ` e ${plural(info.extra,"melhor campanha adicional","melhores campanhas adicionais")}` : "";
+  const adj=t.autoAdjustment?.target ? ` ${t.autoAdjustment.classified} classificados não fecham a chave: ${t.autoAdjustment.byes} entram direto e ${t.autoAdjustment.prelimTeams} jogam a preliminar.` : "";
+  return `Classificam ${info.per} por grupo${extra}.${info.relegated?` Rebaixamento: ${info.relegated} por grupo.`:""}${adj}`;
+}
+function groupsMarkup(t){
+  t.groups.forEach(g=>sortGroup(g,t.cfg));
+  const info=groupClassificationInfo(t), tag=groupTag(info);
+  return `<p class="lead">${groupRules(t,info)}</p><div class="groups">${t.groups.map(g=>{
+    const open=g.matches.some(m=>!m.played);
+    return `<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3>${open&&t.currentStage==="groups"?`<button class="link" data-sim-group="${g.name}">Simular grupo</button>`:`<small>Encerrado</small>`}</div>${standings(g.table,tag)}</section>`;
+  }).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
+}
+
+// ---------- Jogos ----------
+function matchTag(m){
+  if(!m.played) return "";
+  const extra=(m.meta||"").includes("A.P.");
+  return [extra&&"prorrogação",m.pens&&`pênaltis ${m.pens.a} a ${m.pens.b}`,(m.meta||"").includes("gol fora")&&"gol fora"].filter(Boolean).join(", ");
+}
+function sideState(m,side){ return !m.played ? "" : m.winner ? (m.winner.id===m[side].id?"won":"lost") : "drew"; }
+function gameRow(m){
+  const side=(s)=>`<span class="game-team ${s} ${sideState(m,s)}">${teamCrest(m[s],22)}<span>${escapeHtml(m[s].name)}</span></span>`;
+  const tag=matchTag(m);
+  return `<div class="game">${side("home")}${m.played
+    ? `<span class="game-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>`
+    : `<button class="game-play" data-sim="${m.id}">Simular</button>`}${side("away")}<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>${tag?`<small class="game-tag">${tag}</small>`:""}</div>`;
+}
+function gamesMarkup(t){
+  const total=roundTotal(t);
+  if(selectedRound===null || selectedRound>=total) selectedRound=currentRoundIndex(t);
+  const idx=clamp(Number(selectedRound)||0,0,total-1);
+  const arrow=(to,label,d)=>`<button class="icon-btn" data-round="${to}" aria-label="${label}" ${to<0||to>=total?"disabled":""}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
+  const nav=`<div class="round-nav">${arrow(idx-1,"Rodada anterior","M15 5l-7 7 7 7")}<select data-round-select aria-label="Rodada">${Array.from({length:total},(_,i)=>`<option value="${i}" ${i===idx?"selected":""}>Rodada ${i+1}</option>`).join("")}</select>${arrow(idx+1,"Próxima rodada","M9 5l7 7-7 7")}</div>`;
+  if(t.league) return `${nav}<div class="games">${t.league.rounds[idx].matches.map(gameRow).join("")}</div>`;
+  return `${nav}<div class="groups">${t.groups.map(g=>{
+    const here=x=>roundNumber(x.stage)===idx+1, rest=(g.byes||[]).filter(here);
+    return `<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div><div class="games">${g.matches.filter(here).map(gameRow).join("")}${rest.map(b=>`<p class="game-rest">${escapeHtml(b.team.name)} descansa</p>`).join("")}</div></section>`;
+  }).join("")}</div>`;
+}
+
+// ---------- Mata-mata ----------
+const TREE_SIZE=8; // confrontos da primeira fase que ainda cabem na chave
+// Monta a chave da primeira fase que cabe até a final. Fases que ainda não existem viram vagas.
+function knockoutTree(t){
+  const start=t.knockout.findIndex(r=>r.name!=="Rodada preliminar" && r.matches.length<=TREE_SIZE);
+  if(start<0) return null;
+  const rounds=t.knockout.slice(start), levels=rounds.map(r=>[...r.matches]);
+  // Quem alimenta cada confronto fica logo atrás dele, seguindo o vencedor de verdade.
+  for(let i=levels.length-2;i>=0;i--){
+    const left=[...levels[i]];
+    const take=id=>{ const k=left.findIndex(m=>m.winner?.id===id); return left.splice(k<0?0:k,1)[0]; };
+    levels[i]=levels[i+1].flatMap(m=>[take(m.home.id),take(m.away.id)]).filter(Boolean);
+  }
+  const tree=levels.map(l=>l.map(m=>({m,sides:[{team:m.home},{team:m.away}]})));
+  while(tree.at(-1).length>1){
+    const prev=tree.at(-1), next=[];
+    const slot=n=>!n.m ? {} : n.m.winner ? {team:n.m.winner} : {either:[n.m.home,n.m.away]};
+    for(let i=0;i<prev.length;i+=2) next.push({m:null,sides:[slot(prev[i]),slot(prev[i+1])]});
+    tree.push(next);
+  }
+  return tree;
+}
+function treeSide(node,i){
+  const {m,sides}=node, s=sides[i], key=i?"away":"home";
+  const names=x=>`<span class="long">${escapeHtml(x.name)}</span><span class="short">${escapeHtml(teamShort(x))}</span>`;
+  if(!s.team) return `<span class="tree-side open"><i class="slot"></i><span class="tree-name">${s.either?`<span class="long">${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span><span class="short">a definir</span>`:"a definir"}</span></span>`;
+  return `<span class="tree-side ${m?sideState(m,key):""}">${teamCrest(s.team,18)}<span class="tree-name">${names(s.team)}</span>${m?`<b class="tile">${m.played?m[key+"Goals"]:""}</b>`:""}</span>`;
+}
+function shortTag(m){ return m?.played ? [m.pens?`pên. ${m.pens.a} a ${m.pens.b}`:(m.meta||"").includes("A.P.")?"prorrogação":(m.meta||"").includes("gol fora")?"gol fora":""].join("") : ""; }
+function treeBox(node,cls,interactive){
+  const {m}=node, tag=shortTag(m), inner=`${treeSide(node,0)}${treeSide(node,1)}${tag?`<small>${tag}</small>`:""}`;
+  return m&&interactive ? `<button class="${cls} ${m.played?"":"ready"}" data-open-match="${m.id}">${inner}</button>` : `<div class="${cls} ${m&&!m.played?"ready":""}">${inner}</div>`;
+}
+function treeHalf(levels,interactive,mirror){
+  const parts=[];
+  levels.forEach((nodes,i)=>{
+    const semi=i===levels.length-1;
+    parts.push(semi
+      ? `<div class="tree-semi">${treeBox(nodes[0],"tree-box wide",interactive)}${interactive&&nodes[0].m&&!nodes[0].m.played?`<button class="tree-play" data-sim="${nodes[0].m.id}">Simular</button>`:""}</div>`
+      : `<div class="tree-row" style="--n:${nodes.length}">${nodes.map(n=>treeBox(n,"tree-box",interactive)).join("")}</div>`);
+    if(!semi) parts.push(`<div class="tree-link" style="--n:${nodes.length/2}" aria-hidden="true">${"<span><i></i><i></i><b></b></span>".repeat(nodes.length/2)}</div>`);
+  });
+  return `<div class="tree-half ${mirror?"mirror":""}">${(mirror?parts.reverse():parts).join("")}</div>`;
+}
+function treeFinal(node,interactive){
+  const {m,sides}=node;
+  const side=(s,i)=>`<span class="final-side ${m?sideState(m,i?"away":"home"):""}">${s.team?`${teamCrest(s.team,22)}<strong>${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span>`:`<span>a definir</span>`}</span>`;
+  const tag=shortTag(m);
+  const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m?.played?`<span class="final-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
+  return m&&interactive ? `<button class="tree-final" data-open-match="${m.id}">${inner}</button>` : `<div class="tree-final">${inner}</div>`;
+}
+function treeMarkup(t,interactive=true){
+  const tree=knockoutTree(t); if(!tree) return "";
+  const final=tree.at(-1)[0], levels=tree.slice(0,-1);
+  const half=i=>levels.map(l=>l.slice(i*l.length/2,(i+1)*l.length/2));
+  return `<div class="tree-wrap"><div class="tree">${levels.length?treeHalf(half(0),interactive,false):""}${treeFinal(final,interactive)}${levels.length?treeHalf(half(1),interactive,true):""}</div></div>`;
+}
+function phaseList(round,interactive=true){
+  const byes=round.byes?.length ? `<p class="lead">Entram direto na fase seguinte: ${round.byes.map(x=>escapeHtml(x.name)).join(", ")}.</p>` : "";
+  return `${byes}<div class="games columns">${round.matches.map(gameRow).join("")}</div>`;
+}
+function earlyRounds(t){ return t.knockout.filter(r=>r.name==="Rodada preliminar" || r.matches.length>TREE_SIZE); }
+function bracketMarkup(t){
+  const early=earlyRounds(t), tree=treeMarkup(t);
+  const ids=[...early.map(r=>r.name),tree&&"tree"].filter(Boolean);
+  const active=ids.includes(selectedPhase)?selectedPhase:ids.at(-1);
+  const chips=ids.length>1 ? `<div class="chips">${ids.map(id=>`<button class="chip ${id===active?"active":""}" data-phase="${escapeAttr(id)}" aria-pressed="${id===active}">${id==="tree"?"Chave":phaseLabel(id)}</button>`).join("")}</div>` : "";
+  return chips+(active==="tree" ? tree : phaseList(early.find(r=>r.name===active)));
+}
+
+// ---------- Ficha da partida ----------
+function openMatch(id){ openMatchId=id; renderMatchSheet(); $("#matchSheet").hidden=false; $("#matchSheetBody button")?.focus({preventScroll:true}); }
+function closeMatch(){ openMatchId=null; $("#matchSheet").hidden=true; }
+function renderMatchSheet(){
+  const t=data.activeTournament, m=t && allTournamentMatches(t).find(x=>x.id===openMatchId);
+  if(!m){ closeMatch(); return; }
+  const row=s=>`<div class="sheet-team ${sideState(m,s)}">${teamCrest(m[s],36)}<strong>${escapeHtml(m[s].name)}</strong><b class="tile big">${m.played?m[s+"Goals"]:""}</b></div>`;
+  const leg=(name,l)=>`<p><span>${name}</span>${escapeHtml(l.home.name)} ${l.homeGoals} a ${l.awayGoals} ${escapeHtml(l.away.name)}</p>`;
+  const tag=matchTag(m);
+  const info=[m.legs?.length===2&&leg("Ida",m.legs[0])+leg("Volta",m.legs[1]),tag&&`<p><span>Decisão</span>${tag}</p>`].filter(Boolean).join("");
+  $("#matchSheetBody").innerHTML=`<div class="section-title"><h3>${phaseLabel(m.stage)}${m.legs?.length===2?", placar somado":""}</h3><button class="link" data-close-match>Fechar</button></div>${row("home")}${row("away")}${info?`<div class="sheet-info">${info}</div>`:""}<div class="action-row">${m.played?"":`<button class="primary" data-sim="${m.id}">Simular</button>`}<button class="secondary" data-edit-match="${m.id}">${m.played?"Editar placar":"Digitar placar"}</button></div>`;
+}
+
+// ---------- Campeão ----------
+function championTeam(t){ return t.teams.find(x=>x.name===t.champion) || {name:t.champion}; }
+// Os troféus são pontos de luz, como em um placar de estádio.
+let trophyDots="";
+function trophyMarkup(){
+  if(!trophyDots) for(let r=0;r<37;r++) for(let c=0;c<40;c++){
+    const x=c*4+(r%2?2:0), y=r*4+2, dx=Math.abs(x-80), w=46-(Math.max(0,y-40)/38)**2*34;
+    const handle=y>=16&&y<=58&&dx>w&&Math.abs(Math.hypot(dx-46,y-34)-20)*2.6<=14;
+    const on=y>=10&&y<=78 ? dx<=w||handle : y<=78 ? false : y<=108 ? dx<=8 : y<=120 ? dx<=24 : y<=142 && dx<=36;
+    if(on) trophyDots+=`<circle cx="${x}" cy="${y}" r="${(1+1.55*(.5-.5*Math.sin((x-52)/19)*(y<78?1:.5))).toFixed(1)}"/>`;
+  }
+  return `<svg class="trophy" viewBox="0 0 160 146" width="196" height="179" role="img" aria-label="Troféu" fill="#FFCB2E">${trophyDots}</svg>`;
+}
+function teamRecord(t,id){
+  const r={played:0,lost:0};
+  allTournamentMatches(t).filter(m=>m.played).flatMap(m=>m.legs?.length===2?m.legs:[m]).forEach(m=>{
+    const home=m.home.id===id; if(!home && m.away.id!==id) return;
+    r.played++; if(home?m.homeGoals<m.awayGoals:m.awayGoals<m.homeGoals) r.lost++;
+  });
+  return r;
+}
+function championMarkup(t){
+  const champ=championTeam(t), rec=teamRecord(t,champ.id);
+  let path, text;
+  if(t.knockout.length){
+    const own=t.knockout.flatMap(r=>r.matches.filter(m=>m.played&&(m.home.id===champ.id||m.away.id===champ.id)));
+    const seen=m=>{ const home=m.home.id===champ.id; return {rival:home?m.away:m.home,score:home?`${m.homeGoals} a ${m.awayGoals}`:`${m.awayGoals} a ${m.homeGoals}`,pens:m.pens?(home?`${m.pens.a} a ${m.pens.b}`:`${m.pens.b} a ${m.pens.a}`):""}; };
+    path=own.slice(-4).map(m=>{ const x=seen(m); return [phaseLabel(m.stage),x.score,x.rival.name+(x.pens?` (pên. ${x.pens})`:"")]; });
+    const f=own.length?seen(own.at(-1)):null;
+    text=f?(f.pens?`Bateu ${f.rival.name} nos pênaltis, por ${f.pens}, depois do ${f.score} na final.`:`Bateu ${f.rival.name} por ${f.score} na final.`):"";
+  }else{
+    const rows=t.league?leagueRows(t):t.groups[0].table, [a,b]=rows;
+    const gap=a.pts-(b?.pts||0);
+    path=[["Pontos",a.pts,`em ${plural(rec.played,"jogo","jogos")}`],["Vitórias",a.w,plural(a.d,"empate","empates")],["Gols",a.gf,`${a.ga} sofridos`],["Saldo",signed(a.gf-a.ga),"de gols"]];
+    text=b?(gap?`Terminou ${plural(gap,"ponto","pontos")} à frente de ${b.name}.`:`Empatou em pontos com ${b.name} e levou no desempate.`):"";
+  }
+  if(rec.played) text+=rec.lost?` ${plural(rec.lost,"derrota","derrotas")} em ${plural(rec.played,"jogo","jogos")}.`:` Nenhuma derrota em ${plural(rec.played,"jogo","jogos")}.`;
+  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div></div><div class="champion-body"><div class="champion-cup">${trophyMarkup()}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div><div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div></div>`;
+}
+// O nome ocupa a largura da tela, seja curto ou comprido.
+function fitChampionName(root){
+  const el=root.querySelector(".champion-name"); if(!el) return;
+  el.style.fontSize="100px"; el.style.width="min-content"; el.style.maxWidth="none";
+  const natural=el.offsetWidth, room=el.parentElement.clientWidth;
+  el.style.width=el.style.maxWidth="";
+  if(natural) el.style.fontSize=`${Math.floor(clamp(room/natural*98,30,150))}px`;
+}
+
+// ---------- Números ----------
+function numbersMarkup(t){
+  const played=allTournamentMatches(t).filter(m=>m.played);
+  if(!played.length) return `<p class="lead">Os números aparecem depois da primeira partida.</p>`;
+  const teams=new Map(), goals=m=>m.homeGoals+m.awayGoals;
+  const add=(x,gf,ga)=>{ const s=teams.get(x.id)||{team:x,gf:0,ga:0,n:0}; s.gf+=gf; s.ga+=ga; s.n++; teams.set(x.id,s); };
+  played.forEach(m=>{ add(m.home,m.homeGoals,m.awayGoals); add(m.away,m.awayGoals,m.homeGoals); });
+  const total=played.reduce((n,m)=>n+goals(m),0), list=[...teams.values()];
+  const games=played.reduce((n,m)=>n+(m.legs?.length===2?2:1),0);
+  const by=f=>[...played].sort((a,b)=>f(b)-f(a)||goals(b)-goals(a))[0];
+  const rank=(title,rows,value)=>`<section class="group"><h3>${title}</h3><ol class="rank">${rows.slice(0,5).map(s=>`<li><span class="team">${teamCrest(s.team,18)}<span class="team-name">${escapeHtml(s.team.name)}</span></span><b>${value(s)}</b></li>`).join("")}</ol></section>`;
+  const single=(title,m)=>`<section class="group"><h3>${title}</h3><div class="games">${gameRow(m)}</div></section>`;
+  return `<div class="figures"><div><strong>${games}</strong><span>${games===1?"jogo":"jogos"}</span></div><div><strong>${total}</strong><span>${total===1?"gol":"gols"}</span></div><div><strong>${(total/games).toFixed(1).replace(".",",")}</strong><span>gols por jogo</span></div></div><div class="groups">${rank("Mais gols marcados",[...list].sort((a,b)=>b.gf-a.gf||a.n-b.n),s=>s.gf)}${rank("Menos gols sofridos por jogo",[...list].sort((a,b)=>a.ga/a.n-b.ga/b.n||b.n-a.n),s=>(s.ga/s.n).toFixed(1).replace(".",","))}${single("Maior goleada",by(m=>Math.abs(m.homeGoals-m.awayGoals)))}${single("Mais gols em uma partida",by(goals))}</div>`;
+}
+
+// ---------- Imagens ----------
+const EXPORTS={
+  table:{width:t=>t.league?640:1000,name:"tabela",body:t=>{
+    if(t.league){ const tag=(x,i)=>leagueRowTag(t,x,i), rows=leagueRows(t); return standings(rows,tag,{delta:false})+legend(rows.map(tag)); }
+    const tag=groupTag(groupClassificationInfo(t));
+    return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div>${standings(g.table,tag,{delta:false})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
+  }},
+  bracket:{width:()=>1100,name:"mata-mata",body:t=>earlyRounds(t).map(r=>`<h3>${phaseLabel(r.name)}</h3>${phaseList(r)}`).join("")+treeMarkup(t,false)},
+  champion:{width:()=>390,name:"campeao",body:championMarkup}
+};
+async function exportImage(kind){
+  const t=data.activeTournament; if(!t) return;
+  if(typeof html2canvas!=="function"){ toast("Para baixar imagens é preciso estar com internet."); return; }
+  const spec=EXPORTS[kind], width=spec.width(t);
+  const sheet=document.createElement("div");
+  sheet.className=`export-sheet export-${kind}`;
+  sheet.style.width=`${width}px`;
+  sheet.innerHTML=`<header><strong>${escapeHtml(t.cfg.championshipName||t.cfg.name)}</strong><span>${escapeHtml([t.cfg.divisionName,t.cfg.seasonName].filter(Boolean).join(", "))}</span></header>${spec.body(t)}<footer>Brocket</footer>`;
+  document.body.appendChild(sheet);
+  try{
+    await document.fonts.ready;
+    if(kind==="champion") fitChampionName(sheet);
+    await Promise.all([...sheet.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));
+    const canvas=await html2canvas(sheet,{backgroundColor:"#0D4A33",scale:width<500?3:2,useCORS:true,logging:false,windowWidth:Math.max(width,window.innerWidth)});
+    const a=document.createElement("a");
+    a.href=canvas.toDataURL("image/png");
+    a.download=`${slug([t.cfg.championshipName||t.cfg.name,t.cfg.divisionName,spec.name].filter(Boolean).join("-"))}.png`;
+    a.click();
+  }catch{ toast("Não consegui gerar a imagem."); }
+  finally{ sheet.remove(); }
+}
+
+document.addEventListener("click",e=>{
+  const hit=s=>e.target.closest(s);
+  const menuButton=hit("#menuButton");
+  if(menuButton){ toggleMenu($("#tournamentMenu").hidden); return; }
+  if(!$("#tournamentMenu").hidden) toggleMenu(false);
+  const tab=hit("[data-tournament-tab]"); if(tab){ tournamentTab=tab.dataset.tournamentTab; renderTournament(); return; }
+  const phase=hit("[data-phase]"); if(phase){ selectedPhase=phase.dataset.phase; renderTournament(); return; }
+  const round=hit("[data-round]"); if(round){ selectedRound=Number(round.dataset.round); renderTournament(); return; }
+  const open=hit("[data-open-match]"); if(open){ openMatch(open.dataset.openMatch); return; }
+  if(hit("[data-close-match]") || e.target.id==="matchSheet"){ closeMatch(); return; }
+  const image=hit("[data-export]"); if(image){ exportImage(image.dataset.export); return; }
+  const action=hit("[data-action]")?.dataset.action;
+  if(action) ({"simulate-round":simulateRound,"simulate-next":simulateNext,"simulate-all":simulateAll,"delete-tournament":deleteActiveTournament})[action]();
+});
+document.addEventListener("change",e=>{ if(e.target.matches("[data-round-select]")){ selectedRound=Number(e.target.value); renderTournament(); } });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; toggleMenu(false); if(!$("#manualResultModal").hidden) closeManualResult(); else closeMatch(); });
+window.addEventListener("resize",()=>fitChampionName($("#tournamentBody")));
+document.fonts?.ready.then(()=>fitChampionName($("#tournamentBody")));

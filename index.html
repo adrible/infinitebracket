@@ -2,57 +2,48 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brocket 0.8.4</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Brocket</title>
+  <meta name="theme-color" content="#062117" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;700;800&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="topbar__row">
-        <div class="brand" data-go="home">
-          <span class="brand__logo">B</span>
-          <div>
-            <strong>Brocket</strong>
-            <small>torneios, edições e histórias</small>
-          </div>
-        </div>
-        <nav class="desktop-nav" aria-label="Navegação principal">
-          <button class="nav-btn desktop-nav__btn active" data-go="home"><span>Início</span></button>
-          <button class="nav-btn desktop-nav__btn" data-go="create"><span>Criar</span></button>
-          <button class="nav-btn desktop-nav__btn" data-go="tournament"><span>Torneio</span></button>
-          <button class="nav-btn desktop-nav__btn" data-go="competitions"><span>Camp.</span></button>
-          <button class="nav-btn desktop-nav__btn" data-go="settings"><span>Config</span></button>
-        </nav>
-      </div>
-      <div class="hero">
-        <small id="pageSubtitle">0.8.4</small>
-        <h1 id="pageTitle">Início</h1>
-      </div>
+      <button class="icon-btn" id="backButton" type="button" aria-label="Voltar" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="pageTitle">Brocket</h1>
+      <span id="pageSubtitle"></span>
+      <nav class="desktop-nav" aria-label="Navegação principal">
+        <button class="nav-btn" data-go="home">Início</button>
+        <button class="nav-btn" data-go="create">Criar</button>
+        <button class="nav-btn" data-go="tournament">Torneio</button>
+        <button class="nav-btn" data-go="competitions">Campeonatos</button>
+        <button class="nav-btn" data-go="settings">Ajustes</button>
+      </nav>
+      <button class="icon-btn" id="menuButton" type="button" aria-label="Mais opções" aria-expanded="false" aria-controls="tournamentMenu" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button>
+      <div id="tournamentMenu" class="menu" hidden></div>
     </header>
 
     <main class="content">
       <section id="home" class="screen active">
+        <div id="homeCurrent"></div>
         <div class="quick-grid">
-          <button class="quick-card" data-go="create"><span>🏆</span><strong>Criar torneio</strong><small>mata-mata, grupos ou liga</small></button>
-          <button class="quick-card" data-go="competitions"><span>📁</span><strong>Campeonatos</strong><small>edições, estatísticas e configs</small></button>
-          <button class="quick-card" data-go="teams"><span>👥</span><strong>Times</strong><small>pacotes e personalizados</small></button>
-          <button class="quick-card" data-go="tournament"><span>🎮</span><strong>Torneio atual</strong><small>simular partida por partida</small></button>
+          <button class="quick-card" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Criar torneio</strong><small>Mata-mata, grupos ou liga</small></button>
+          <button class="quick-card" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><strong>Campeonatos</strong><small>Edições e estatísticas</small></button>
+          <button class="quick-card" data-go="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4c4-1.5 10-1.5 14 0v8c0 5-3 7-7 9-4-2-7-4-7-9z"/></svg><strong>Times</strong><small>Pacotes e times criados</small></button>
         </div>
-        <div class="panel green-panel">
-          <strong>Brocket 0.8.4</strong>
-          <p>Campeonatos, temporadas, divisões, grupos avançados e tabelas exportáveis.</p>
-        </div>
-        <div class="section-title"><h2>Campeonatos</h2><button class="link" data-go="competitions">ver todos</button></div>
+        <div class="section-title"><h2>Seus campeonatos</h2><button class="link" data-go="competitions">Ver todos</button></div>
         <div id="homeCompetitions" class="list"></div>
       </section>
 
       <section id="create" class="screen">
-        <div class="section-title"><h2>Nova edição</h2><button class="link" data-go="home">voltar</button></div>
         <button class="big-action quick-generate-top" id="quickGenerateTop">Gerar torneio</button>
 
         <div class="panel create-step">
-          <div class="step-label">1. Modelo</div>
+          <h3>Modelo</h3>
           <div class="save-mode save-mode-first">
             <label><input type="radio" name="saveMode" value="single" checked /> <span><strong>Torneio único</strong><small>Simula só este torneio, sem entrar no histórico.</small></span></label>
             <label><input type="radio" name="saveMode" value="history" /> <span><strong>Edição de campeonato</strong><small>Salva como edição e soma nas estatísticas.</small></span></label>
@@ -60,7 +51,7 @@
 
           <div id="competitionChoice" class="competition-choice" hidden>
             <label>Campeonato<select id="competitionSelect"></select></label>
-            <small class="muted">Crie um campeonato na aba Campeonatos se a lista estiver vazia.</small>
+            <small class="muted">Se a lista estiver vazia, crie um campeonato em Campeonatos.</small>
           </div>
 
           <div class="form-grid">
@@ -89,13 +80,13 @@
               <label>Promovidos<select id="promotedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
               <label>Rebaixados<select id="relegatedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
             </div>
-            <small class="muted">Na divisão máxima não aparece “Class.” por padrão; nas divisões inferiores aparecem promovidos e rebaixados.</small>
+            <small class="muted">A divisão máxima não tem promovidos. A última não tem rebaixados.</small>
           </div>
 
         </div>
 
         <div class="panel create-step">
-          <div class="section-title tight"><div><div class="step-label">2. Times</div><h3>Escolha dos times</h3></div><small id="poolCount">0 disponíveis</small></div>
+          <div class="section-title tight"><div><h3>Escolha dos times</h3></div><small id="poolCount">0 disponíveis</small></div>
           <div id="packList" class="pack-grid"></div>
 
           <div class="section-title tight"><h3>Montagem rápida</h3><small id="selectedCount">0/16</small></div>
@@ -111,7 +102,7 @@
         </div>
 
         <div class="panel rules-panel create-step">
-          <div class="section-title tight"><div><div class="step-label">3. Regras</div><h3>Regras do modelo</h3></div><small id="ruleHint">ajustadas pelo modelo</small></div>
+          <div class="section-title tight"><div><h3>Regras do modelo</h3></div><small id="ruleHint">ajustadas pelo modelo</small></div>
 
           <div class="rule-group" data-rule-for="all">
             <h4>Realismo</h4>
@@ -168,7 +159,7 @@
         </div>
 
         <div class="panel create-step">
-          <div class="section-title tight"><div><div class="step-label">4. Prévia</div><h3>Sorteio</h3></div><button class="link" id="reshufflePreview">sortear de novo</button></div>
+          <div class="section-title tight"><div><h3>Sorteio</h3></div><button class="link" id="reshufflePreview">Sortear de novo</button></div>
           <div id="drawPreview" class="draw-preview"></div>
         </div>
 
@@ -176,11 +167,7 @@
       </section>
 
       <section id="teamPicker" class="screen">
-        <div class="picker-top">
-          <button class="link" data-go="create">← voltar</button>
-          <div><small id="manualSelectedCount">0/16</small><h2>Selecionar times</h2></div>
-          <button class="link" data-go="create">confirmar</button>
-        </div>
+        <div class="picker-top"><strong id="manualSelectedCount">0/16</strong><button class="primary" data-go="create">Confirmar</button></div>
 
         <div class="panel sticky-tools">
           <div class="selector-tools">
@@ -203,11 +190,7 @@
       </section>
 
       <section id="groupBuilder" class="screen">
-        <div class="picker-top">
-          <button class="link" data-go="create">← voltar</button>
-          <div><small id="groupBuilderCount">0 times</small><h2>Montar grupos</h2></div>
-          <button class="link" data-go="create">confirmar</button>
-        </div>
+        <div class="picker-top"><strong id="groupBuilderCount">0 times</strong><button class="primary" data-go="create">Confirmar</button></div>
         <div class="panel">
           <p class="muted">Opcional. Se você não montar manualmente, o Brocket sorteia os grupos automaticamente.</p>
           <div class="action-row">
@@ -218,21 +201,15 @@
         <div id="manualGroupsArea" class="manual-groups"></div>
       </section>
 
-      <section id="tournament" class="screen tournament-screen">
-        <div class="tournament-head">
-          <div><small id="tournamentFormat">Torneio atual</small><h2 id="tournamentName">Nenhum torneio</h2></div>
-          <button class="light-btn" data-go="create">novo</button>
-        </div>
-        <div id="tournamentActions" class="tournament-actions"></div>
-        <div id="summaryBar" class="summary-bar"></div>
-        <div id="leagueArea"></div>
-        <div id="groupsArea"></div>
-        <div id="knockoutTitle" class="section-title on-field"><h2>Mata-mata</h2></div>
-        <div class="bracket-scroll"><div id="bracketArea" class="visual-bracket"></div></div>
+      <section id="tournament" class="screen">
+        <h2 id="tournamentHeadline" class="headline"></h2>
+        <div id="tournamentTabs" class="tabs"></div>
+        <div id="tournamentBody"></div>
+        <div id="tournamentDock" class="dock"></div>
       </section>
 
       <section id="competitions" class="screen">
-        <div class="section-title"><h2>Campeonatos</h2><button class="link" id="toggleCompetitionForm">+ novo</button></div>
+        <button class="secondary wide" id="toggleCompetitionForm">Novo campeonato</button>
         <div class="panel mini" id="competitionForm" hidden>
           <label>Campeonato<input id="newCompetitionName" placeholder="Ex: Brasileirão, Liga Mundial" /></label>
           <button class="primary" id="saveCompetition">Criar</button>
@@ -241,7 +218,6 @@
       </section>
 
       <section id="competitionDetail" class="screen">
-        <div class="section-title"><h2 id="competitionTitle">Campeonato</h2><button class="link" data-go="competitions">voltar</button></div>
         <div id="competitionHero" class="stats hero-stats"></div>
         <div class="tabs">
           <button class="tab active" data-tab="overview">Resumo</button>
@@ -249,7 +225,7 @@
           <button class="tab" data-tab="teamsStats">Times</button>
           <button class="tab" data-tab="records">Recordes</button>
           <button class="tab" data-tab="editions">Edições</button>
-          <button class="tab" data-tab="settings">Config</button>
+          <button class="tab" data-tab="settings">Ajustes</button>
         </div>
         <div id="overviewTab" class="tab-page active"><div id="overviewStats" class="stat-grid"></div></div>
         <div id="rankingsTab" class="tab-page"><div id="rankingStats" class="stat-grid"></div></div>
@@ -271,14 +247,13 @@
       </section>
 
       <section id="teams" class="screen">
-        <div class="section-title"><h2>Times</h2><button class="link" data-go="create">usar</button></div>
         <div class="panel">
           <h3>Criar time personalizado</h3>
           <div class="form-grid">
             <label>Nome<input id="customTeamName" placeholder="Ex: Atlético dos Amigos" /></label>
             <label>Força<input id="customTeamPower" type="number" min="1" max="100" value="70" /></label>
-            <label>Short name <input id="customTeamShort" maxlength="5" placeholder="Ex: RMA" /></label>
-            <label>Escudo URL <input id="customTeamCrest" placeholder="https://..." /></label>
+            <label>Sigla<input id="customTeamShort" maxlength="5" placeholder="Ex: RMA" /></label>
+            <label>Endereço do escudo<input id="customTeamCrest" placeholder="https://..." /></label>
           </div>
           <button class="primary" id="addCustomTeam">Adicionar aos meus times</button>
         </div>
@@ -289,7 +264,7 @@
           <h3>Criar pacote personalizado</h3>
           <div class="form-grid">
             <label>Nome do pacote<input id="customPackName" placeholder="Ex: Amigos do bairro" /></label>
-            <label>Times do pacote<textarea id="customPackTeams" rows="6" placeholder="Um por linha. Ex:\nTime do João, 72\nTime do Pedro, 68"></textarea></label>
+            <label>Times do pacote<textarea id="customPackTeams" rows="6" placeholder="Um por linha. Ex:&#10;Time do João, 72&#10;Time do Pedro, 68"></textarea></label>
           </div>
           <button class="primary" id="addCustomPack">Criar pacote</button>
         </div>
@@ -298,16 +273,15 @@
       </section>
 
       <section id="settings" class="screen">
-        <div class="section-title"><h2>Configurações</h2><button class="link" data-go="home">voltar</button></div>
         <div class="panel">
-          <h3>Dados do app</h3>
+          <h3>Backup</h3>
           <p class="muted">Faça backup dos campeonatos, times, pacotes e torneio atual.</p>
           <div class="action-row">
             <button class="secondary" id="exportBackup">Exportar backup</button>
             <button class="secondary" id="importBackup">Importar backup</button>
             <button class="secondary" id="showRecovery" hidden>Ver dados recuperados</button>
           </div>
-          <textarea id="backupBox" class="backup-box" placeholder="O backup aparece aqui. Para importar, cole o JSON aqui."></textarea>
+          <textarea id="backupBox" class="backup-box" placeholder="O backup aparece aqui. Para importar, cole o texto aqui."></textarea>
         </div>
         <div class="panel football-data-panel">
           <h3>Football-data.org</h3>
@@ -342,25 +316,29 @@
       </section>
     </main>
 
-    <nav class="bottom-nav hotbar-v075">
-      <button class="nav-btn active" data-go="home"><span class="nav-icon">⌂</span><span>Início</span></button>
-      <button class="nav-btn" data-go="create"><span class="nav-icon">＋</span><span>Criar</span></button>
-      <button class="nav-btn" data-go="tournament"><span class="nav-icon">▶</span><span>Torneio</span></button>
-      <button class="nav-btn" data-go="competitions"><span class="nav-icon">🏆</span><span>Camp.</span></button>
-      <button class="nav-btn" data-go="settings"><span class="nav-icon">⚙</span><span>Config</span></button>
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button class="nav-btn" data-go="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Início</span></button>
+      <button class="nav-btn" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar</span></button>
+      <button class="nav-btn" data-go="tournament"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></svg><span>Torneio</span></button>
+      <button class="nav-btn" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><span>Campeonatos</span></button>
+      <button class="nav-btn" data-go="settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg><span>Ajustes</span></button>
     </nav>
   </div>
 
+    <div id="matchSheet" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Partida" id="matchSheetBody"></div>
+    </div>
+
     <div id="manualResultModal" class="modal" hidden>
-      <div class="modal-card">
-        <div class="section-title tight"><h3>Resultado manual</h3><button class="link" id="closeManualResult">fechar</button></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Digitar placar">
+        <div class="section-title tight"><h3>Digitar placar</h3><button class="link" id="closeManualResult">Fechar</button></div>
         <div id="manualMatchTitle" class="manual-title">Partida</div>
         <div class="form-grid">
           <label><span id="manualHomeGoalsLabel">Gols mandante</span><input id="manualHomeGoals" type="number" min="0" value="0" /></label>
           <label><span id="manualAwayGoalsLabel">Gols visitante</span><input id="manualAwayGoals" type="number" min="0" value="0" /></label>
           <label><span id="manualLeg2HomeLabel">Volta: mandante</span><input id="manualLeg2Home" type="number" min="0" value="0" /></label>
           <label><span id="manualLeg2AwayLabel">Volta: visitante</span><input id="manualLeg2Away" type="number" min="0" value="0" /></label>
-          <label>Decisão<select id="manualDecision"><option value="normal">Tempo normal</option><option value="ap">Após prorrogação</option><option value="pens">Pênaltis</option><option value="ap_pens">A.P. + Pênaltis</option></select></label>
+          <label>Decisão<select id="manualDecision"><option value="normal">Tempo normal</option><option value="ap">Prorrogação</option><option value="pens">Pênaltis</option><option value="ap_pens">Prorrogação e pênaltis</option></select></label>
           <label>Vencedor<select id="manualWinner"></select></label>
           <label>Pênaltis mandante<input id="manualHomePens" type="number" min="0" value="0" /></label>
           <label>Pênaltis visitante<input id="manualAwayPens" type="number" min="0" value="0" /></label>
@@ -372,6 +350,7 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/dados.js"></script>
   <script src="js/simulacao.js"></script>
+  <script src="js/torneio.js"></script>
   <script src="js/telas.js"></script>
 </body>
 </html>
