@@ -5,7 +5,7 @@
   --chalk:#FBF7E6; --mute:#B5D3C2; --amber:#FFCB2E; --red:#C93A1E; --rust:#FFB39E; --leaf:#9BE8B8;
   --display:"Saira Extra Condensed","Arial Narrow",Impact,sans-serif;
   --text:"Saira Semi Condensed","Segoe UI",system-ui,sans-serif;
-  --nav:58px; --dock:62px; --safe:env(safe-area-inset-bottom,0px);
+  --nav:58px; --dock:68px; --safe:env(safe-area-inset-bottom,0px);
   color-scheme:dark;
 }
 
@@ -63,10 +63,10 @@ small{font-size:13px;color:var(--mute)}
 .content{max-width:1120px;margin:0 auto;padding:0 14px calc(var(--nav) + var(--safe) + 20px)}
 .screen{display:none}
 .screen.active{display:flex;flex-direction:column;gap:14px;padding-top:12px}
-#tournament.active{gap:0;padding:10px 0 calc(var(--dock) + 8px)}
+#tournament.active{gap:0;padding:10px 0 calc(var(--dock) + 16px)}
 .headline{font-size:35px;line-height:.98;padding-bottom:7px}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
-.dock{position:fixed;inset:auto 0 calc(var(--nav) + var(--safe));z-index:10;display:flex;gap:8px;padding:8px 14px;background:var(--field)}
+.dock{position:fixed;inset:auto 0 calc(var(--nav) + var(--safe));z-index:10;display:flex;gap:8px;padding:10px 14px;background:var(--field-dark);border-top:2px solid var(--line)}
 .dock .primary{flex:1}
 
 /* Abas */

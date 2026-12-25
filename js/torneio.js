@@ -171,15 +171,14 @@ function renderTournament(){
 }
 function simulateLabel(t){ return t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
 function dockMarkup(t,tab){
-  if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button>${t.currentStage==="knockout"?`<button class="secondary" data-action="simulate-all">Simular tudo</button>`:`<button class="secondary" data-action="simulate-next">Só um jogo</button>`}`;
+  if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="simulate-next">Só um jogo</button>`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
   return `${t.cfg.season?`<button class="primary" data-go="season">Voltar à temporada</button>`:`<button class="primary" data-go="create">Jogar outra edição</button>`}<button class="secondary" data-export="${image}">Baixar imagem</button>`;
 }
 function menuMarkup(t){
   const running=t.status!=="finished";
   return [
-    running&&`<button data-action="simulate-next">Simular um jogo</button>`,
-    running&&`<button data-action="simulate-all">Simular tudo</button>`,
+    running&&`<button data-action="simulate-all">Simular tudo até o fim</button>`,
     (t.league||t.groups.length)&&`<button data-export="table">Baixar imagem da tabela</button>`,
     t.knockout.length&&`<button data-export="bracket">Baixar imagem do mata-mata</button>`,
     !running&&`<button data-export="champion">Baixar imagem do campeão</button>`,
@@ -441,6 +440,15 @@ async function exportImage(kind){
   finally{ sheet.remove(); }
 }
 
+// Os botões do rodapé trocam de função no mesmo lugar (ex.: a última quarta de final vira a semifinal).
+// Um toque logo depois de outro, em um botão que acabou de aparecer ali, era para o anterior: não vale.
+let lastTap={key:"",at:0};
+document.addEventListener("click",e=>{
+  const button=e.target.closest("button"), dock=button?.closest(".dock"), now=performance.now();
+  const key=dock ? button.textContent.replace(/\d+/g,"") : button;
+  if(dock && key!==lastTap.key && now-lastTap.at<500){ e.stopImmediatePropagation(); e.preventDefault(); return; }
+  lastTap={key,at:now};
+},true);
 document.addEventListener("click",e=>{
   const hit=s=>e.target.closest(s);
   const menuButton=hit("#menuButton");
