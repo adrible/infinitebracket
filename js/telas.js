@@ -477,6 +477,8 @@ function simulateNext(){ const t=currentTournament(); const m=t && nextPlayable(
 function simulateRound(){ const t=currentTournament(); simulateMatches(t,currentRoundMatches(t)); }
 function simulateAll(){
   const t=currentTournament(); if(!t || t.status==="finished") return;
+  const left=allTournamentMatches(t).filter(m=>!m.played).length;
+  if(!confirm(t.currentStage==="knockout"||t.groups.length ? "Simular todos os jogos até o campeão?" : `Simular ${left===1?"o jogo que falta":`os ${left} jogos que faltam`} até o campeão?`)) return;
   playAll(t);
   resetTournamentView();
   commitTournament(t);

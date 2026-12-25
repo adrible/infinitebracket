@@ -1,4 +1,11 @@
-# Brocket 0.10.0
+# Brocket 0.10.1
+
+## 0.10.1
+
+- O botão do rodapé que simulava um jogo não vira mais "Simular tudo" quando o mata-mata começa.
+- "Simular tudo até o fim" fica no menu "..." e pede confirmação.
+- Toque duplo não aciona mais o botão que acabou de aparecer no mesmo lugar.
+- Rodapé com fundo e linha próprios, para não se confundir com os confrontos.
 
 ## 0.10.0
 
