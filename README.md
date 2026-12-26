@@ -1,4 +1,15 @@
-# Brocket 0.14.2
+# Brocket 0.14.3
+
+## 0.14.3
+
+- Tela do campeão: as abas voltam a responder ao toque. O nome do time ficava por cima delas.
+- Mando de campo equilibrado: os times alternam jogos em casa e fora. Antes, o primeiro do sorteio jogava todos em casa no turno único. Vale para torneios e temporadas novos.
+- Criar torneio: pede confirmação antes de substituir um que não terminou; marcar outro pacote não apaga os times escolhidos; a montagem dos grupos e o sorteio da prévia não se perdem ao mudar de tela; a prévia conta certo os classificados.
+- Campeonatos: apagar um que está em uso avisa antes e não perde a edição em andamento; renomear muda também as edições salvas.
+- Digitar placar: até 30 gols por time em cada jogo.
+- Importar campeonatos: um texto errado avisa e não muda nada.
+- "Buscar escudos oficiais" mantém os times escolhidos e a força deles.
+- Dados: torneios, temporadas e edições já criados continuam como estão.
 
 ## 0.14.2
 

@@ -70,7 +70,8 @@ small{font-size:13px;color:var(--mute)}
 .dock .primary{flex:1}
 
 /* Abas */
-.tabs{display:flex;border-bottom:2px solid var(--chalk);overflow-x:auto;scrollbar-width:none}
+/* Por cima do conteúdo: a área de toque do nome do campeão passa do tamanho da letra. */
+.tabs{position:relative;z-index:1;display:flex;border-bottom:2px solid var(--chalk);overflow-x:auto;scrollbar-width:none}
 .tab{flex:1 0 auto;min-height:44px;padding:0 10px;font-weight:600;font-size:16px;border-radius:4px 4px 0 0}
 .tab.active{background:var(--chalk);color:var(--board)}
 .tab-page{display:none}

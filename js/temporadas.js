@@ -31,7 +31,7 @@ function seasonSourceTeams(source){
   if(source.startsWith("comp:")){
     const known=new Map([...list.reverse(),...data.customTeams].map(t=>[t.id,t]));
     const last=data.competitions.find(c=>`comp:${c.id}`===source)?.editions.filter(e=>e.leagueTable?.length).at(-1);
-    return (last?.leagueTable||[]).map(r=>({...(known.get(slug(r.team)) || team(r.team,70)),name:r.team,id:slug(r.team)}));
+    return (last?.leagueTable||[]).map(r=>({...(known.get(teamId(r.team)) || team(r.team,70)),name:r.team,id:teamId(r.team)}));
   }
   const pack=allPacks()[source];
   return (pack?.teams||[]).map(([name,power,short,crest])=>team(name,power,pack.name,short,crest)).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));

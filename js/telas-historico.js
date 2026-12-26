@@ -37,7 +37,7 @@ function campaignTable(rows,withPower){
   return `<table class="standings campaigns"><thead><tr><th scope="col">Ano</th><th scope="col">Competição</th><th scope="col">Resultado</th>${withPower?`<th scope="col">Força</th>`:""}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.champion?"is-champion":""}"><td>${escapeHtml(r.year)}</td><th scope="row"><span class="team-name">${escapeHtml(r.competition)}</span></th><td><span class="pos">${escapeHtml(r.result)}</span></td>${withPower?`<td>${r.power??""}</td>`:""}</tr>`).join("")}</tbody></table>`;
 }
 function renderTeamPage(){
-  const name=teamPageName, h=teamHistory(name), id=slug(name);
+  const name=teamPageName, h=teamHistory(name), id=teamId(name);
   // Se o time está em mais de uma liga, vale a que está aberta.
   const leagues=data.seasons.filter(s=>s.teams[id]?.name===name || s.guests[id]?.name===name).sort((a,b)=>(b.id===currentSeasonId)-(a.id===currentSeasonId));
   const member=leagues[0] && (leagues[0].teams[id] || leagues[0].guests[id]);
