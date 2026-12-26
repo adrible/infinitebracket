@@ -98,45 +98,14 @@ function crestHash(str){
   for(let i=0;i<`${str||""}`.length;i++){ h^=`${str||""}`.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
   return h>>>0;
 }
-const CREST_PALETTE=[
-  ["#e11d48","#7f1d1d"],["#f59e0b","#78350f"],["#10b981","#064e3b"],["#3b82f6","#1e3a8a"],
-  ["#8b5cf6","#4c1d95"],["#ec4899","#831843"],["#14b8a6","#134e4a"],["#f97316","#7c2d12"],
-  ["#0ea5e9","#0c4a6e"],["#a3a3a3","#3f3f46"],["#eab308","#713f12"],["#22c55e","#14532d"]
-];
-function crestInitials(name){
-  const clean=`${name||""}`.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\s-]/gu,"").trim();
-  const parts=clean.split(/\s+/).filter(Boolean);
-  if(!parts.length) return "?";
-  if(parts.length===1) return (parts[0][0]+(parts[0][1]||"")).toUpperCase();
-  return (parts[0][0]+parts.at(-1)[0]).toUpperCase();
-}
-function builtinPackCrest(name,source=""){
-  const h=crestHash(`${source}:${name}`);
-  const [a,b]=CREST_PALETTE[h%CREST_PALETTE.length];
-  const initials=crestInitials(name).replace(/[^A-Z0-9]/g,"").slice(0,3) || "?";
-  const shape=["shield","round","diamond"][h%3];
-  const band=(h>>3)%4;
-  const stripe = band===0
-    ? `<path d="M0 36h96v24H0z" fill="rgba(255,255,255,.22)"/>`
-    : band===1
-      ? `<path d="M22 0h18v96H22zM56 0h18v96H56z" fill="rgba(255,255,255,.18)"/>`
-      : band===2
-        ? `<path d="M-8 75L74-7l16 16L8 91z" fill="rgba(255,255,255,.18)"/>`
-        : `<circle cx="48" cy="48" r="22" fill="rgba(255,255,255,.13)"/>`;
-  const mask = shape==="round"
-    ? `<circle cx="48" cy="48" r="44"/>`
-    : shape==="diamond"
-      ? `<path d="M48 4 92 48 48 92 4 48z"/>`
-      : `<path d="M48 4 86 14 82 58 48 92 14 58 10 14z"/>`;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><clipPath id="c">${mask}</clipPath></defs><g clip-path="url(#c)"><rect width="96" height="96" fill="url(#g)"/>${stripe}<path d="M8 8h80v80H8z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4"/></g><text x="48" y="57" text-anchor="middle" font-family="Arial, sans-serif" font-size="${initials.length>2?24:30}" font-weight="900" fill="white" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:3">${initials}</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-function ensureTeamCrest(name,source=""){
-  const n=`${name||""}`.trim();
-  if(!n) return "";
-  data.crests ||= {};
-  if(!data.crests[n]) data.crests[n]=builtinPackCrest(n,source);
-  return data.crests[n];
+// Escudo que o próprio Brocket desenhou e gravou em versões antigas. Hoje o desenho é feito na hora, então não precisa ser guardado.
+function isAutoCrest(url){ return typeof url==="string" && url.startsWith("data:image/svg+xml;charset=UTF-8,%3Csvg") && url.includes("id%3D%22g%22"); }
+// Tira só esses desenhos antigos. Escudos que a pessoa colou ou importou ficam.
+function dropAutoCrests(node){
+  if(!node || typeof node!=="object") return node;
+  if(isAutoCrest(node.crest)) delete node.crest;
+  Object.values(node).forEach(dropAutoCrests);
+  return node;
 }
 
 function teamCrestUrl(t){
@@ -165,7 +134,7 @@ function sanitizeLoadedData(d){
   d.customTeams.forEach(t=>{ t.id ||= teamId(t.name); });
   d.customPacks=objects(d.customPacks);
   d.customPacks.forEach(p=>{ p.id ||= `pack_${uid()}`; p.teams=objects(p.teams); });
-  d.crests=isObject(d.crests) ? d.crests : {};
+  d.crests=isObject(d.crests) ? Object.fromEntries(Object.entries(d.crests).filter(([,url])=>!isAutoCrest(url))) : {};
   d.footballDataToken=`${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
   // Temporadas: os torneios do ano são guardados em formato curto e abertos aqui.
   d.seasons=objects(d.seasons).filter(s=>isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name)));
@@ -191,15 +160,12 @@ function sanitizeLoadedData(d){
       t.editionId=editions.filter(e=>e.name===t.cfg.name && e.champion===t.champion).at(-1)?.id;
     }
   }
+  ["customTeams","customPacks","seasons","activeTournament"].forEach(k=>dropAutoCrests(d[k]));
   return d;
 }
 data=sanitizeLoadedData(data);
 if(data.competitions?.length===1 && data.competitions[0]?.name==="Copa da Galera" && data.competitions[0]?.editions?.some(e=>e.name==="2024") && data.competitions[0]?.editions?.some(e=>e.name==="2025")){
   data.competitions=[];
-  save();
-}
-if(!data.crests || !Object.keys(data.crests).length){
-  Object.values(packs).forEach(p=>p.teams.forEach(([name])=>{ data.crests[name]=builtinPackCrest(name,p.name); }));
   save();
 }
 
@@ -440,19 +406,6 @@ function exampleChampionshipImport(){
   },null,2);
 }
 
-function refreshBuiltinPackCrests(){
-  data.crests ||= {};
-  let count=0;
-  Object.values(packs).forEach(p=>p.teams.forEach(([name])=>{
-    if(name && !data.crests[name]){ data.crests[name]=builtinPackCrest(name,p.name); count++; }
-  }));
-  (data.customPacks||[]).forEach(p=>(p.teams||[]).forEach(t=>{
-    if(t?.name && !t.crest && !data.crests[t.name]){ const u=builtinPackCrest(t.name,p.name); data.crests[t.name]=u; t.crest=u; count++; }
-  }));
-  save(); renderAll();
-  return count;
-}
-
 function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true,...(m.legs?.length===2?{legs:m.legs.map(l=>[l.homeGoals,l.awayGoals])}:{})})); }
 // O campeonato foi apagado com o torneio em andamento: volta, para a edição não se perder.
 function restoreCompetition(t){
@@ -600,12 +553,26 @@ function compactCrests(node,crests){
 // O backup não leva a chave de acesso do football-data.org.
 function backupText(){
   const {footballDataToken,...rest}=storedData();
-  return JSON.stringify(rest,null,2);
+  return JSON.stringify(rest);
+}
+// Quando foi o último backup e de quais dados. Fica fora do backup, porque vale só para este navegador.
+const BACKUP_INFO="brocket-backup", REMIND_AFTER=7*24*60*60*1000;
+function backupInfo(){
+  try{ const x=JSON.parse(localStorage.getItem(BACKUP_INFO)); return x && typeof x==="object" ? x : {}; }catch{ return {}; }
+}
+function setBackupInfo(info){ try{ localStorage.setItem(BACKUP_INFO,JSON.stringify(info)); }catch{} }
+function markBackup(text,now=Date.now()){ setBackupInfo({at:now,hash:crestHash(text)}); }
+function snoozeBackup(now=Date.now()){ setBackupInfo({...backupInfo(),snoozed:now}); }
+// Lembra uma vez por semana, só quando há o que perder e algo mudou desde o último backup.
+function backupDue(now=Date.now()){
+  if(!data.seasons.length && !data.competitions.some(c=>c.editions.length)) return false;
+  const {at=0,snoozed=0,hash}=backupInfo();
+  return now-Math.max(at,snoozed)>=REMIND_AFTER && hash!==crestHash(backupText());
 }
 // Confere um backup antes de trocar os dados. Devolve { data } ou { error }.
 function readBackup(text){
   let input;
-  try{ input=JSON.parse(text); }catch{ return {error:"Backup inválido: o texto não está completo."}; }
+  try{ input=JSON.parse(`${text}`.replace(/^\uFEFF/,"")); }catch{ return {error:"Backup inválido: o texto não está completo."}; }
   const lists=["competitions","customTeams","customPacks","seasons"];
   if(!input || typeof input!=="object" || !lists.some(k=>Array.isArray(input[k]))) return {error:"Este texto não parece um backup do Brocket. Nada foi alterado."};
   return {data:sanitizeLoadedData({...input,footballDataToken:data.footballDataToken || input.footballDataToken})};

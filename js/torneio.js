@@ -21,8 +21,6 @@ França:nrt|Argentina:swv|Brasil:ygt|Inglaterra:wr-|Espanha:ryt|Portugal:rgm|Ale
 `.trim().split(/[|\n]/).map(x=>{ const i=x.lastIndexOf(":"); return [x.slice(0,i),x.slice(i+1)]; }));
 const CREST_HEX={r:"#C4161C",k:"#161616",w:"#FFFFFF",g:"#0B7A3E",b:"#123FA6",n:"#14234F",y:"#FFD12E",s:"#2E8FD0",o:"#E8640C",m:"#7A1532",p:"#5B3A9B",c:"#7D8580"};
 const crestCache=new Map();
-// Escudo que o próprio Brocket desenhou em versões antigas: não é escolha da pessoa, então pode ganhar o desenho novo.
-function isAutoCrest(url){ return url.startsWith("data:image/svg+xml;charset=UTF-8,%3Csvg") && url.includes("id%3D%22g%22"); }
 function drawnCrest(name,short){
   const key=`${name}|${short}`;
   if(crestCache.has(key)) return crestCache.get(key);
@@ -73,7 +71,7 @@ function realCrest(name,onLight){
 const crestState=new Map(); // endereço: "loading", "failed", "shown" ou "copyable" (pode ir para a imagem baixada)
 function teamCrest(t,size=22,onLight=false){
   const who=typeof t==="string"?{name:t}:t||{}, name=`${who.name||""}`.trim();
-  const saved=`${teamCrestUrl(who)}`.trim(), url=saved && !isAutoCrest(saved) ? saved : realCrest(name,onLight);
+  const saved=`${teamCrestUrl(who)}`.trim(), url=saved || realCrest(name,onLight);
   const ready=["shown","copyable"].includes(crestState.get(url));
   if(url && !crestState.has(url)) loadCrest(url);
   const attrs=!url ? "" : ready ? crestState.get(url)==="copyable" ? ` crossorigin="anonymous"` : ` data-drawn="${escapeAttr(drawnCrest(name,teamShort(who)))}"` : ` data-crest="${escapeAttr(url)}"`;
