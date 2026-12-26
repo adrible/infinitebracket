@@ -453,7 +453,7 @@ function refreshBuiltinPackCrests(){
   return count;
 }
 
-function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true})); }
+function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true,...(m.legs?.length===2?{legs:m.legs.map(l=>[l.homeGoals,l.awayGoals])}:{})})); }
 // O campeonato foi apagado com o torneio em andamento: volta, para a edição não se perder.
 function restoreCompetition(t){
   const s=t.cfg.season && data.seasons.find(x=>x.id===t.cfg.season.id);
@@ -543,14 +543,14 @@ function trimEnd(a){ while(a.length && (a.at(-1)===null || a.at(-1)===undefined 
 function packEditionMatches(names,matches){
   const at=new Map(names.map((n,i)=>[n,i])), stages=[...new Set(matches.map(m=>m.stage))];
   return {stages,games:matches.map(m=>trimEnd([stages.indexOf(m.stage),at.get(m.home),at.get(m.away),m.homeGoals,m.awayGoals,
-    m.homeGoals===m.awayGoals && m.winner ? (m.winner===m.home?0:1) : null, m.meta||null, m.pens?[m.pens.a,m.pens.b]:null]))};
+    m.homeGoals===m.awayGoals && m.winner ? (m.winner===m.home?0:1) : null, m.meta||null, m.pens?[m.pens.a,m.pens.b]:null, m.legs||null]))};
 }
 function editionMatches(e){
   if(!Array.isArray(e.games)) return e.matches||[];
-  return e.games.map(([stage,h,a,homeGoals,awayGoals,tied,meta,pens])=>{
+  return e.games.map(([stage,h,a,homeGoals,awayGoals,tied,meta,pens,legs])=>{
     const home=e.teams[h], away=e.teams[a], homeWon=homeGoals===awayGoals ? tied===0 : homeGoals>awayGoals;
     const draw=homeGoals===awayGoals && (tied===null || tied===undefined);
-    return {home,away,homeGoals,awayGoals,winner:draw?null:homeWon?home:away,loser:draw?null:homeWon?away:home,stage:e.stages[stage],meta:meta||"",pens:pens?{a:pens[0],b:pens[1]}:null,played:true};
+    return {home,away,homeGoals,awayGoals,winner:draw?null:homeWon?home:away,loser:draw?null:homeWon?away:home,stage:e.stages[stage],meta:meta||"",pens:pens?{a:pens[0],b:pens[1]}:null,played:true,...(legs?{legs}:{})};
   });
 }
 // Torneio em andamento de uma temporada. Os times aparecem uma vez só; as partidas apontam para eles.
@@ -614,7 +614,7 @@ function buildEdition(t){
   const table=t.league?.table;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
   const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;

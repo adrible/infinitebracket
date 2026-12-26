@@ -72,6 +72,7 @@ small{font-size:13px;color:var(--mute)}
 /* Abas */
 /* Por cima do conteúdo: a área de toque do nome do campeão passa do tamanho da letra. */
 .tabs{position:relative;z-index:1;display:flex;border-bottom:2px solid var(--chalk);overflow-x:auto;scrollbar-width:none}
+.tabs:empty{display:none}
 .tab{flex:1 0 auto;min-height:44px;padding:0 10px;font-weight:600;font-size:16px;border-radius:4px 4px 0 0}
 .tab.active{background:var(--chalk);color:var(--board)}
 .tab-page{display:none}
@@ -117,6 +118,7 @@ small{font-size:13px;color:var(--mute)}
 .game-team{display:flex;align-items:center;gap:7px;min-width:0;font:600 19px/1 var(--display)}
 .game-team.home{flex-direction:row-reverse;text-align:right}
 .game-team>span{min-width:0;overflow-wrap:anywhere}
+.game.closed{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .lost{color:var(--mute)}
 .game-score{display:flex;gap:3px}
 .won+.game-score .tile:first-child,.game-score:has(+.won) .tile:last-child,.won>.tile{color:var(--amber)}
@@ -264,7 +266,14 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 /* Temporadas */
 .list-card>.grow{flex:1}
 #season.active,#seasonEnd.active{padding-bottom:calc(var(--dock) + 8px)}
+#season.active{gap:0}
+#seasonBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 #season .tabs{margin-top:-8px}
+.context{padding-bottom:8px}
+.context .round-nav{padding:0}
+.context .chips{margin-right:-14px;padding:10px 14px 4px 0}
+.part>small{display:block;padding-bottom:6px}
+.part .games+.standings{margin-top:10px}
 .rank-row .move-to{font-size:16px}
 .group>h3{padding-bottom:8px}
 [data-team]{cursor:pointer}
