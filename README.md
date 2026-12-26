@@ -1,4 +1,13 @@
-# Brocket 0.15.0
+# Brocket 0.16.0
+
+## 0.16.0
+
+- Temporadas: tabela, jogos, mata-mata e números de todas as competições ficam dentro da temporada. Uma faixa no alto troca de competição, e as setas trocam de temporada.
+- Temporadas encerradas voltam a abrir por inteiro, para consulta, inclusive as que já estavam salvas.
+- "Jogar rodada" anda uma rodada em todas as divisões e mostra os resultados. As copas se espalham pelo ano, com as finais na última rodada. "Simular a temporada inteira" fica no menu "..." e pede confirmação.
+- Campeonatos: cada edição tem o botão "Abrir", com tabela, jogos, mata-mata, números e campeão.
+- Ida e volta: os placares dos dois jogos passam a ficar guardados na edição. Nas edições antigas só existe a soma.
+- Dados: nada do que está salvo muda.
 
 ## 0.15.0
 

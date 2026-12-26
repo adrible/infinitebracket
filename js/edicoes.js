@@ -1,0 +1,68 @@
+// Reabre edições encerradas: transforma o que ficou salvo no histórico em um torneio só para consulta. Sem tela aqui.
+
+// Os dados do time vêm da liga da edição ou dos times criados; o histórico guarda só o nome.
+function editionTeams(e,s){
+  const known=new Map([...data.customTeams,...Object.values(s?.guests||{}),...Object.values(s?.teams||{})].map(t=>[t.name,t]));
+  const names=[...(e.teams||[]),...(e.leagueTable||[]).map(r=>r.team),...editionMatches(e).flatMap(m=>[m.home,m.away]),e.champion,e.runnerUp];
+  return [...new Set(names.filter(Boolean))].map(name=>({short:known.get(name)?.short||"",crest:known.get(name)?.crest||"",id:teamId(name),name}));
+}
+// O resultado tem a mesma forma de um torneio encerrado, com archived: true. Não é salvo em lugar nenhum.
+function editionTournament(c,e){
+  const s=e.season && data.seasons.find(x=>x.id===e.season.id), teams=editionTeams(e,s), byName=new Map(teams.map(t=>[t.name,t]));
+  const label=e.season ? `Temporada ${e.season.number}` : `${e.name||""}`.split(" — ").at(-1), up=(e.promoted||[]).length, down=(e.relegated||[]).length;
+  const cfg={name:e.name||c.name,championshipName:c.name,divisionName:e.divisionName||"",seasonName:label,saveMode:"history",competitionId:c.id,season:e.season,legs:e.legs||"single",
+    divisionTier:up?(down?"middle":"bottom"):"top",promotedCount:up,relegatedCount:down,tiePreset:e.tiePreset||"brasileirao"};
+  const t={archived:true,cfg,teams,status:"finished",champion:e.champion||"",runnerUp:e.runnerUp||"",groups:[],knockout:[],league:null,currentStage:""};
+  const matches=editionMatches(e).filter(m=>byName.has(m.home) && byName.has(m.away)).map(m=>{
+    const home=byName.get(m.home), away=byName.get(m.away), stage=`${m.stage||"Jogos"}`;
+    const out={id:uid(),archived:true,home,away,stage,allowDraw:/Rodada \d/.test(stage),played:true,homeGoals:Number(m.homeGoals)||0,awayGoals:Number(m.awayGoals)||0,winner:byName.get(m.winner)||null,loser:byName.get(m.loser)||null,meta:m.meta||"",pens:m.pens||null};
+    if(m.legs) out.legs=m.legs.map(([hg,ag],k)=>({home:k?away:home,away:k?home:away,homeGoals:hg,awayGoals:ag}));
+    return out;
+  });
+  const stages=list=>[...list.reduce((map,m)=>map.set(m.stage,[...(map.get(m.stage)||[]),m]),new Map())].map(([name,games])=>({name,matches:games}));
+  const inGroup=m=>/^Grupo .+ - Rodada \d+$/.test(m.stage), inLeague=m=>/^Rodada \d+$/.test(m.stage);
+  t.knockout=stages(matches.filter(m=>!inGroup(m) && !inLeague(m)));
+  t.knockout.forEach((r,i)=>{
+    const next=t.knockout[i+1]; if(r.name!=="Rodada preliminar" || !next) return;
+    const played=new Set(r.matches.flatMap(m=>[m.home.id,m.away.id]));
+    r.byes=next.matches.flatMap(m=>[m.home,m.away]).filter(x=>!played.has(x.id));
+  });
+  editionGroups(t,e,matches.filter(inGroup));
+  const rounds=stages(matches.filter(inLeague));
+  if(e.leagueTable?.length || rounds.length) t.league=editionLeague(t,e,rounds);
+  return t;
+}
+const ROW_NUMBERS=["pts","w","d","l","gf","ga","gd"];
+function editionLeague(t,e,rounds){
+  const league={teams:t.teams.map(blankStats),table:[],rounds};
+  if(e.leagueTable?.length) league.table=e.leagueTable.map(r=>({...t.teams.find(x=>x.name===r.team),...Object.fromEntries(ROW_NUMBERS.map(k=>[k,Number(r[k])||0]))}));
+  else{ rounds.flatMap(r=>r.matches).forEach(m=>applyStats(league.teams,m)); league.table=sortedRows(league.teams,t.cfg); }
+  return league;
+}
+function sortedRows(rows,cfg){ rows.forEach(x=>{ x.gd=x.gf-x.ga; x.sortSeed=0; }); return [...rows].sort((a,b)=>compareRows(a,b,cfg)); }
+// As edições até a 0.15.0 não guardavam a ordem dos grupos: ela é refeita pelos jogos.
+// Quem avançou fica na frente de quem empatou em pontos com ele e não avançou.
+function editionGroups(t,e,matches){
+  const advanced=new Set(t.knockout.slice(0,1).flatMap(r=>[...r.matches.flatMap(m=>[m.home.id,m.away.id]),...(r.byes||[]).map(x=>x.id)]));
+  const names=[...new Set(matches.map(m=>m.stage.replace(/^Grupo (.+) - Rodada \d+$/,"$1")))];
+  t.groups=names.map((name,i)=>{
+    const own=matches.filter(m=>m.stage.startsWith(`Grupo ${name} - `)), teams=[...new Map(own.flatMap(m=>[m.home,m.away]).map(x=>[x.id,blankStats(x)])).values()];
+    own.forEach(m=>applyStats(teams,m));
+    const order=e.groupOrder?.[i], place=x=>order.indexOf(x.name), table=sortedRows(teams,t.cfg);
+    if(order && teams.every(x=>place(x)>=0)) table.sort((a,b)=>place(a)-place(b));
+    else table.sort((a,b)=>b.pts-a.pts || advanced.has(b.id)-advanced.has(a.id));
+    return {name,teams,table,matches:own,byes:[]};
+  });
+  t.advanced=advanced;
+}
+
+// Edição de uma parte da temporada (divisão ou copa, pela posição): { c, e } ou null se foi apagada.
+function seasonEdition(s,number,part){
+  for(const c of data.competitions) for(const e of c.editions) if(e.season?.id===s.id && e.season.number===number && e.season.division===part) return {c,e};
+  return null;
+}
+// As partes de uma temporada, da primeira divisão até a última copa: [nomes]. Um ano antigo pode ter tido menos copas.
+function seasonParts(s,number){
+  const h=number===s.number ? null : s.history.find(x=>x.number===number);
+  return h ? [...h.divisions,...(h.cups||[])].map(x=>x.name) : [...s.divisions,...s.cups].map(x=>x.name);
+}

@@ -121,8 +121,15 @@ function nationalChampionId(s){
 // Quem está ficando com vaga na copa continental da próxima temporada, para marcar a tabela.
 function seasonBerths(t){
   const s=data.seasons.find(x=>x.id===t.cfg.season.id), c=s?.cups.find(x=>x.kind==="continental");
+  if(t.archived) return c ? pastBerths(s,c,t) : null;
   if(!c || !s.tournaments.includes(t)) return null;
   return {name:c.name,ids:new Set(continentalBerths(s,s.tournaments[0].league.table.map(x=>x.id),nationalChampionId(s)))};
+}
+// As vagas que saíram de uma temporada encerrada, pela tabela e pelo campeão da copa nacional daquele ano.
+function pastBerths(s,c,t){
+  const h=s.history.find(x=>x.number===t.cfg.season.number), cup=s.cups.find(x=>x.kind==="national"), was=name=>h.cups?.find(x=>x.name===name);
+  if(!h || !was(c.name) || t.cfg.season.division) return null;
+  return {name:c.name,ids:new Set(continentalBerths(s,h.divisions[0].rows.map(r=>r[0]),cup && was(cup.name)?.champion))};
 }
 function addCups(s,spec){
   const out=buildCups(s,spec);
@@ -177,6 +184,30 @@ function seasonFinished(s){ return s.tournaments.every(t=>t.status==="finished")
 function seasonStarted(s){ return s.tournaments.some(tournamentStarted); }
 function simulateSeason(s){
   s.tournaments.forEach(t=>{ if(t.status!=="finished"){ playAll(t); saveEdition(t); } });
+}
+
+// ---------- Calendário ----------
+// A temporada anda uma rodada por vez em todas as divisões. As copas se espalham pelo ano e a final cai na última rodada.
+function cupSteps(t){
+  const groupRounds=t.groups.length ? Math.max(...t.groups.flatMap(g=>g.matches.map(m=>roundNumber(m.stage)))) : 0;
+  const entrants=t.groups.length ? qualifiedCount(t.groups.map(g=>g.teams.length),t.cfg) : t.teams.length;
+  const openRound=Math.min(...t.groups.flatMap(g=>g.matches.filter(m=>!m.played)).map(m=>roundNumber(m.stage)));
+  const done=(t.currentStage==="groups" ? openRound-1 : groupRounds)+t.knockout.filter(r=>r.matches.every(m=>m.played)).length;
+  return {done,total:groupRounds+Math.ceil(Math.log2(entrants))};
+}
+function seasonRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length)); }
+// A próxima rodada da temporada, começando em 1. null: as divisões acabaram e só restam copas, ou nada.
+function seasonRound(s){
+  const open=leagueTournaments(s).filter(t=>t.status!=="finished");
+  return open.length ? Math.min(...open.map(currentLeagueRoundIndex))+1 : null;
+}
+// Em que rodada da temporada uma copa joga a próxima fase.
+function cupNextRound(s,t){ const {done,total}=cupSteps(t); return Math.min(seasonRounds(s),Math.ceil((done+1)*seasonRounds(s)/total)); }
+function playSeasonRound(s){
+  const round=seasonRound(s);
+  const due=s.tournaments.filter(t=>t.status!=="finished" && (t.league ? currentLeagueRoundIndex(t)+1===round : round===null || cupNextRound(s,t)<=round));
+  due.forEach(t=>{ playMatches(t,currentRoundMatches(t)); saveEdition(t); });
+  return due;
 }
 
 // Quem terminou acima do esperado para a sua força sobe, quem terminou abaixo cai.

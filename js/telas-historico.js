@@ -18,7 +18,7 @@ function championsMarkup(s){
   const titles={};
   years.forEach(y=>y.titles.forEach(t=>{ const x=who(t.champion); if(x) titles[x.name]=(titles[x.name]||0)+1; }));
   const names=list=>list.map(m=>escapeHtml(who(m.id)?.name||"")).filter(Boolean).join(", ");
-  return `${years.length>1?rankCard("Mais títulos, somando tudo",titles,"título","títulos"):""}<div class="groups">${years.map(y=>`<section class="group year"><h3>Temporada ${y.number}</h3>${y.titles.map(t=>{
+  return `${years.length>1?rankCard("Mais títulos, somando tudo",titles,"título","títulos"):""}<div class="groups">${years.map(y=>`<section class="group year"><div class="group-head"><h3>Temporada ${y.number}</h3><button class="link" data-season-year="${y.number}">Ver tudo</button></div>${y.titles.map(t=>{
     const x=who(t.champion), vice=who(t.runnerUp);
     return x?`<div class="list-card"><div class="grow">${teamLink(x,30)}<small>${escapeHtml(t.name)}${vice?`, vice: ${escapeHtml(vice.name)}`:""}</small></div></div>`:"";
   }).join("")}${s.divisions.slice(0,-1).map((d,i)=>{
