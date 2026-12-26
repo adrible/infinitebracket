@@ -13,14 +13,12 @@ function crestName(t,size=22){ return teamLink(t,size); }
 function renderSeasons(){
   data.seasons.forEach(s=>{ if(!s.tournaments) startSeason(s); });
   if(document.body.dataset.screen==="seasonCups") renderSeasonCups();
-  const cards=data.seasons.map(s=>`<button class="list-card" data-season="${escapeAttr(s.id)}">${teamCrest(s.tournaments[0].league.table[0],34)}<div class="grow"><strong>${escapeHtml(s.name)}</strong><small>Temporada ${s.number}, ${plural(s.divisions.length,"divisão","divisões")}${s.cups.length?` e ${plural(s.cups.length,"copa","copas")}`:""}</small></div><span class="pill">Abrir</span></button>`).join("");
-  $("#seasonList").innerHTML=cards || `<div class="empty-card"><strong>Nenhuma temporada criada</strong><small>Ligue divisões com acesso e rebaixamento e jogue um ano depois do outro.</small></div>`;
-  $("#homeSeasons").innerHTML=cards;
   const screen=document.body.dataset.screen;
   if(screen==="teamPage") renderTeamPage();
   if(screen==="season") renderSeason();
   if(screen==="seasonEnd") renderSeasonEnd();
   if(screen==="seasonCreate") renderSeasonCreate();
+  if(screen==="seasonLink") renderSeasonLink();
 }
 function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; go("season"); }
 // part: posição da divisão ou copa; -1 é a tela Geral. A aba escolhida (tabela, jogos) vale para a próxima parte.
@@ -45,9 +43,26 @@ function openEdition(c,e){
   if(s && (e.season.number===s.number || s.history.some(h=>h.number===e.season.number))){
     currentSeasonId=s.id; openSeasonYear(e.season.number,e.season.division); return;
   }
-  seasonYear=null; viewedEdition={competitionId:c.id,editionId:e.id};
+  const league=leagueOf(c);
+  if(league) currentSeasonId=league.id;
+  seasonYear=null; viewedEdition={competitionId:c.id,editionId:e.id,...(league?{before:league.id}:{})};
   go("tournament");
 }
+// Abre um campeonato no que é mais atual: a temporada, a edição em andamento ou a última encerrada.
+function openCompetition(id){
+  const c=data.competitions.find(x=>x.id===id); if(!c) return;
+  const league=leagueOf(c);
+  currentCompetitionId=id;
+  if(league){ openSeason(league.id); return; }
+  if(liveEdition(c)){ openLiveEdition(); return; }
+  if(c.editions.length){ openEdition(c,c.editions.at(-1)); return; }
+  resetTournamentView(); insideSeason=true; seasonYear=null; viewedEdition={competitionId:c.id};
+  go("tournament");
+}
+// O torneio em andamento, se ele for uma edição deste campeonato.
+function liveEdition(c){ const t=data.activeTournament; return t && t.status!=="finished" && t.cfg.saveMode!=="single" && t.cfg.competitionId===c.id ? t : null; }
+function openLiveEdition(){ data.openSeason=null; resetTournamentView(); insideSeason=true; seasonYear=null; save(); go("tournament"); }
+function viewedCompetition(){ return data.competitions.find(c=>c.id===viewedEdition?.competitionId) || null; }
 
 // ---------- Faixa do alto: qual temporada ou edição, e qual competição ----------
 const ARROWS={prev:"M15 5l-7 7 7 7",next:"M9 5l7 7-7 7"};
@@ -57,22 +72,38 @@ function yearNav(attribute,list,value,label){
   const arrow=(k,to,text)=>`<button class="icon-btn" ${list[to]?`${attribute}="${escapeAttr(list[to][0])}"`:"disabled"} aria-label="${text}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROWS[k]}"/></svg></button>`;
   return `<div class="round-nav">${arrow("prev",i-1,`${label} anterior`)}<select ${attribute}-select aria-label="${label}">${options([...list].reverse(),value)}</select>${arrow("next",i+1,`Próxima ${label.toLowerCase()}`)}</div>`;
 }
+// As edições de antes das temporadas vêm primeiro. O valor delas começa com "e:".
+function seasonYears(s,c=data.competitions.find(x=>x.id===s.divisions[0].competitionId)){
+  const labels=new Map(c?editionLabels(c):[]), state=seasonFinished(s)?"terminada":seasonStarted(s)?"em andamento":"por começar";
+  const before=(c?.editions||[]).filter(e=>e.season?.id!==s.id).map(e=>[`e:${e.id}`,`${labels.get(e.id)}, encerrada`]);
+  return [...before,...s.history.map(h=>[h.number,`Temporada ${h.number}, encerrada`]),[s.number,`Temporada ${s.number}, ${state}`]];
+}
 function seasonContext(s,part){
-  const number=seasonYear ?? s.number, state=seasonFinished(s)?"terminada":seasonStarted(s)?"em andamento":"por começar";
-  const years=[...s.history.map(h=>[h.number,`Temporada ${h.number}, encerrada`]),[s.number,`Temporada ${s.number}, ${state}`]];
-  return `${yearNav("data-season-year",years,number,"Temporada")}<div class="chips">${["Geral",...seasonParts(s,number)].map((name,i)=>`<button class="chip ${i-1===part?"active":""}" data-season-part="${i-1}" aria-pressed="${i-1===part}">${escapeHtml(name)}</button>`).join("")}</div>`;
+  const number=seasonYear ?? s.number;
+  return `${yearNav("data-season-year",seasonYears(s),number,"Temporada")}<div class="chips">${["Geral",...seasonParts(s,number)].map((name,i)=>`<button class="chip ${i-1===part?"active":""}" data-season-part="${i-1}" aria-pressed="${i-1===part}">${escapeHtml(name)}</button>`).join("")}</div>`;
+}
+function competitionContext(c,value){
+  const live=liveEdition(c), list=[...editionLabels(c).map(([id,name])=>[id,`${name}, encerrada`]),...(live?[["live",`${live.cfg.seasonName||"Edição nova"}, em andamento`]]:[])];
+  return list.length ? yearNav("data-edition",list,value,"Edição") : "";
 }
 // Na tela do torneio. Vazio: torneio avulso, sem faixa.
 function contextMarkup(){
-  if(viewedEdition && seasonYear===null){
-    const c=data.competitions.find(x=>x.id===viewedEdition.competitionId);
-    return c ? yearNav("data-edition",c.editions.map(e=>[e.id,`${`${e.name||"Edição"}`.split(" — ").slice(e.season?-1:1).join(", ") || e.name}, encerrada`]),viewedEdition.editionId,"Edição") : "";
-  }
+  if(viewedEdition?.before){ const s=currentSeason(); return s ? yearNav("data-season-year",seasonYears(s,viewedCompetition()||undefined),`e:${viewedEdition.editionId}`,"Temporada") : ""; }
+  if(viewedEdition && seasonYear===null){ const c=viewedCompetition(); return c ? competitionContext(c,viewedEdition.editionId) : ""; }
   if(viewedEdition) return currentSeason() ? seasonContext(currentSeason(),viewedEdition.part) : "";
-  return openSeasonData() ? seasonContext(openSeasonData(),data.openSeason.division) : "";
+  if(openSeasonData()) return seasonContext(openSeasonData(),data.openSeason.division);
+  const t=data.activeTournament, c=t && historyOf(t);
+  return c && !leagueOf(c) ? competitionContext(c,t.status==="finished"?t.editionId:"live") : "";
 }
-function contextDock(){
-  return seasonYear===null ? `<button class="primary" data-go="competitionDetail">Voltar ao campeonato</button>` : `<button class="primary" data-season-year="${currentSeason().number}">Voltar à temporada ${currentSeason().number}</button>`;
+function contextDock(extra=""){
+  if(seasonYear===null && !viewedEdition?.before) return viewedCompetition() ? competitionDock(viewedCompetition(),extra) : `<button class="primary" data-go="competitions">Voltar aos campeonatos</button>`;
+  return `<button class="primary" data-season-year="${currentSeason().number}">Voltar à temporada ${currentSeason().number}</button>${extra}`;
+}
+// Rodapé de um campeonato normal: jogar outra edição e, em pontos corridos, ligar as temporadas.
+function competitionDock(c,extra=""){
+  if(liveEdition(c)) return `<button class="primary" data-edition="live">Voltar à edição em andamento</button>`;
+  const next=nextEditionName(c), canLink=c.paused || c.editions.at(-1)?.leagueTable?.length;
+  return `<button class="primary" data-next-edition="${escapeAttr(c.id)}">Jogar ${escapeHtml(next.charAt(0).toLowerCase()+next.slice(1))}</button>${canLink?`<button class="secondary" data-link-seasons="${escapeAttr(c.id)}">Ligar temporadas</button>`:extra}`;
 }
 // Só redesenha quando muda, para a faixa não pular enquanto a pessoa rola.
 function showContext(box,html){
@@ -128,8 +159,8 @@ function renderSeason(){
     : `<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
       : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima fase das copas":`Jogar rodada ${round}`}</button>`}</div>`;
-  $("#menuButton").hidden=past || done;
-  $("#tournamentMenu").innerHTML=`<button data-season-action="simulate">Simular a temporada inteira</button>`;
+  $("#menuButton").hidden=past;
+  $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button>`;
 }
 // Uma competição dentro da tela Geral, com um atalho para abrir inteira.
 function partMarkup(i,name,sub,inner){
@@ -186,7 +217,9 @@ function seasonTeamsMarkup(s){
   return `${chips}<div class="switches"><label><input type="checkbox" id="seasonAutoPower" ${s.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div>
   <p class="lead">A força é a média do ataque e da defesa: subir um baixa o outro.</p>
   <div class="team-list">${teams.map(t=>`<div class="team-row style-row">${crestName(t)}<div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${t.power}" data-season-power="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-season-style")}</div></div>`).join("")}</div>
-  <div class="danger-zone"><strong>Apagar esta liga</strong><small>Apaga a temporada atual, as divisões e a força dos times. As edições encerradas continuam em Campeonatos.</small><button class="danger" data-season-action="delete">Apagar liga</button></div>`;
+  <div class="panel"><label>Nome do campeonato<input data-season-name value="${escapeAttr(s.name)}" /></label></div>
+  <div class="panel"><strong>Desligar temporadas</strong><small>O campeonato volta ao normal e guarda as edições encerradas. Dá para ligar de novo depois.</small><button class="secondary" data-season-action="off">Desligar temporadas</button></div>
+  <div class="danger-zone"><strong>Apagar tudo</strong><small>Apaga o campeonato inteiro, com todas as divisões, copas, edições e estatísticas.</small><button class="danger" data-season-action="delete">Apagar campeonato</button></div>`;
 }
 
 // Atualiza só os campos do time mexido, para o teclado do celular não fechar.
@@ -235,9 +268,32 @@ function cupsPanel(d,first){
     <small class="muted">O campeão da copa nacional também ganha vaga na continental.</small></div>`;
 }
 // O modelo pronto que combina com a primeira divisão de uma liga já criada.
-function presetOfLeague(s){
-  const ids=new Set(s.divisions[0].ids);
+function presetOfLeague(s){ return presetOfTeams(s.divisions[0].ids); }
+function presetOfTeams(list){
+  const ids=new Set(list);
   return Object.keys(SEASON_PRESETS).find(k=>seasonSourceTeams(SEASON_PRESETS[k].divisions[0].source).filter(t=>ids.has(t.id)).length>ids.size/2) || "";
+}
+// Ligar temporadas em um campeonato: a primeira divisão continua a última edição dele.
+function newLinkDraft(c){
+  const e=c.editions.filter(x=>x.leagueTable?.length).at(-1), d=newSeasonDraft(presetOfTeams(e.leagueTable.map(x=>teamId(x.team)))), ready=!!d.preset;
+  const first={...d.divisions[0],source:`comp:${c.id}`,count:e.leagueTable.length};
+  const lower=d.divisions.length>1 ? d.divisions.slice(1) : [{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}];
+  return {...d,name:c.name,number:c.editions.length+1,linked:c.id,access:ready && d.divisions.length>1,divisions:[first,...lower]};
+}
+function renderSeasonLink(){
+  const d=seasonDraft, c=d && data.competitions.find(x=>x.id===d.linked);
+  if(!c){ go("competitions"); return; }
+  setHeader(c.name,"Temporadas");
+  const lower=d.divisions.slice(1), {national:n,continental:k}=d, first=d.divisions[0].name;
+  const option=(key,on,title,text)=>`<label class="option"><input type="checkbox" data-link-option="${key}" ${on?"checked":""} /><span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(text)}</small></span></label>`;
+  $("#seasonLink").innerHTML=`<h2 class="headline">Um ano passa a influenciar o outro</h2>
+  <p class="lead">As edições de antes continuam como estão. A próxima já começa como temporada ${d.number}, com os mesmos ${d.divisions[0].count} times.</p>
+  <div class="options">${option("access",d.access,"Acesso e rebaixamento",`${lower.map(x=>`${x.name}, com ${x.count} times`).join(", e ")}. Sobem ${lower.map(x=>x.up).join(" e ")}, e caem os mesmos tantos.`)}
+  ${option("national",n.on,n.name,"Mata-mata com os melhores da temporada anterior.")}
+  ${option("continental",k.on,k.name,`${plural(k.spots,"vaga","vagas")} pela ${first}, com adversários de fora.`)}
+  ${option("power",!d.fixedPower,"A força dos times muda","Quem vai melhor que o esperado ganha força no ano seguinte.")}</div>
+  <button class="link start" data-link-more>Mudar divisões, vagas e nomes</button>
+  <div class="dock"><button class="primary" data-season-action="create">Ligar e começar temporada ${d.number}</button></div>`;
 }
 function renderSeasonCups(){
   const s=currentSeason(); if(!s || s.cups.length){ go(s?"season":"competitions"); return; }
@@ -250,8 +306,9 @@ function renderSeasonCreate(){
   const d=seasonDraft;
   const comps=leagueCompetitions(), packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
   const source=v=>`<optgroup label="Lista de times">${options(packsList,v)}</optgroup>${comps.length?`<optgroup label="Continuar um campeonato seu">${options(comps.map(c=>[`comp:${c.id}`,`${c.name} (${plural(c.editions.length,"edição","edições")})`]),v)}</optgroup>`:""}`;
-  $("#seasonCreate").innerHTML=`<div class="chips">${[...Object.entries(SEASON_PRESETS).map(([k,p])=>[k,p.label]),["","Montar a minha"]].map(([k,label])=>`<button class="chip ${d.preset===k?"active":""}" data-season-preset="${k}" aria-pressed="${d.preset===k}">${label}</button>`).join("")}</div>
-  <div class="panel"><div class="form-grid"><label>Nome da liga<input data-draft="name" value="${escapeAttr(d.name)}" /></label><label>Primeira temporada<input data-draft="number" type="number" min="1" inputmode="numeric" value="${escapeAttr(d.number)}" placeholder="1 ou 2027" /></label></div>
+  if(d.linked) setHeader(d.name,"Temporadas");
+  $("#seasonCreate").innerHTML=`<div class="chips" ${d.linked?"hidden":""}>${[...Object.entries(SEASON_PRESETS).map(([k,p])=>[k,p.label]),["","Montar a minha"]].map(([k,label])=>`<button class="chip ${d.preset===k?"active":""}" data-season-preset="${k}" aria-pressed="${d.preset===k}">${label}</button>`).join("")}</div>
+  <div class="panel"><div class="form-grid"><label>Nome do campeonato<input data-draft="name" value="${escapeAttr(d.name)}" /></label><label>Primeira temporada<input data-draft="number" type="number" min="1" inputmode="numeric" value="${escapeAttr(d.number)}" placeholder="1 ou 2027" /></label></div>
   <div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div></div>
   ${d.divisions.map((x,i)=>`<div class="panel"><div class="group-head"><h3>${escapeHtml(x.name||`Divisão ${i+1}`)}</h3>${d.divisions.length>1&&i===d.divisions.length-1?`<button class="link" data-season-remove>Tirar</button>`:""}</div>
     <div class="form-grid"><label>Nome<input data-draft-row="${i}" data-field="name" value="${escapeAttr(x.name)}" /></label><label>Quantidade de times<select data-draft-row="${i}" data-field="count">${options(Array.from({length:21},(_,k)=>[k+4,k+4]),x.count)}</select></label>
@@ -259,9 +316,13 @@ function renderSeasonCreate(){
   ${d.divisions.length<4?`<button class="secondary wide" data-season-add>Adicionar divisão</button>`:""}
   ${cupsPanel(d,d.divisions[0].name)}
   <p class="lead">Cada divisão joga em turno e returno e guarda as edições em Campeonatos. Para usar times seus, crie um pacote em Times.</p>
-  <button class="big-action" data-season-action="create">Criar temporadas</button>`;
+  <button class="big-action" data-season-action="create">${d.linked?`Ligar e começar temporada ${escapeHtml(d.number)}`:"Criar campeonato"}</button>`;
 }
 
+function leaveSeason(s){
+  if(data.openSeason?.id===s.id) data.openSeason=null;
+  resetTournamentView(); currentSeasonId=null; seasonYear=null;
+}
 const SEASON_ACTIONS={
   round(s){ playSeasonRound(s); save(); go("season"); },
   simulate(s){
@@ -274,11 +335,19 @@ const SEASON_ACTIONS={
     resetTournamentView();
     seasonTab="year"; seasonYear=null; save(); go("season");
   },
+  off(s){
+    const others=s.divisions.length+s.cups.length>1 ? " As outras competições continuam na lista, cada uma com as suas edições." : "";
+    const lost=seasonStarted(s) && !seasonFinished(s) ? `\n\nA temporada ${s.number} está pela metade: os jogos dela serão perdidos, menos os das competições que já terminaram.` : "";
+    if(!confirm(`Desligar as temporadas de "${s.name}"?\n\nO campeonato volta ao normal e guarda as edições encerradas.${others}${lost}`)) return;
+    const c=pauseSeasons(s);
+    leaveSeason(s); save(); openCompetition(c.id);
+  },
   delete(s){
-    if(!confirm(`Apagar a liga "${s.name}"? As edições encerradas continuam em Campeonatos.`)) return;
+    if(!confirm(`Apagar "${s.name}" inteiro? Todas as divisões, copas, edições e estatísticas dele serão perdidas.`)) return;
+    const own=new Set([...s.divisions,...s.cups].map(x=>x.competitionId));
     data.seasons=data.seasons.filter(x=>x!==s);
-    if(data.openSeason?.id===s.id){ data.openSeason=null; resetTournamentView(); }
-    currentSeasonId=null; seasonYear=null; save(); go("competitions");
+    data.competitions=data.competitions.filter(c=>!own.has(c.id) || leagueOf(c));
+    leaveSeason(s); save(); go("competitions");
   },
   addCups(s){
     const out=addCups(s,seasonDraft);
@@ -287,13 +356,32 @@ const SEASON_ACTIONS={
   },
   create(){
     const d=seasonDraft, first=d.divisions[0].source, linked=first.startsWith("comp:") && data.competitions.find(c=>`comp:${c.id}`===first);
-    const out=createSeasons({...d,number:d.number || (linked?linked.editions.length+1:1)});
+    const out=createSeasons({...d,divisions:d.linked && !d.access ? d.divisions.slice(0,1) : d.divisions,number:d.number || (linked?linked.editions.length+1:1)});
     if(out.error){ alert(out.error); return; }
     seasonDraft=null; save(); openSeason(out.season.id);
   }
 };
 const shownPart=()=>viewedEdition?.part ?? data.openSeason?.division ?? -1;
-function switchEdition(id){ viewedEdition={...viewedEdition,editionId:id}; selectedRound=null; selectedPhase=null; renderTournament(); }
+// value: número da temporada ou "e:" e a edição de antes das temporadas.
+function chooseYear(value){
+  const s=currentSeason(), part=document.body.dataset.screen==="tournament" && !viewedEdition?.before ? shownPart() : -1;
+  if(!value.startsWith("e:")){ openSeasonYear(Number(value),part); return; }
+  const tab=tournamentTab, c=data.competitions.find(x=>x.editions.some(e=>`e:${e.id}`===value));
+  openEdition(c,c.editions.find(e=>`e:${e.id}`===value));
+  tournamentTab=tab; renderTournament();
+}
+function linkSeasons(c){
+  if(c.paused){
+    if(!confirm(`Ligar as temporadas de "${c.paused.name}" de novo? Ela continua de onde parou, com as mesmas divisões, forças e histórico.`)) return;
+    const s=resumeSeasons(c); save(); openSeason(s.id); return;
+  }
+  seasonDraft=newLinkDraft(c); go("seasonLink");
+}
+function switchEdition(id){
+  if(id==="live"){ const tab=tournamentTab; openLiveEdition(); tournamentTab=tab; renderTournament(); return; }
+  if(!viewedEdition) viewedEdition={competitionId:data.activeTournament.cfg.competitionId};
+  viewedEdition={...viewedEdition,editionId:id}; selectedRound=null; selectedPhase=null; renderTournament();
+}
 // Simular ou editar um jogo na tela Geral: a partida é da competição em que ela aparece.
 document.addEventListener("click",e=>{
   const part=e.target.closest("#season [data-part]");
@@ -301,16 +389,22 @@ document.addEventListener("click",e=>{
 },true);
 document.addEventListener("click",e=>{
   const hit=s=>e.target.closest(s);
-  if(hit("[data-season-new]")){ seasonDraft=null; go("seasonCreate"); return; }
-  const preset=hit("[data-season-preset]"); if(preset){ seasonDraft=newSeasonDraft(preset.dataset.seasonPreset); const x=$("#seasonCreate .chips").scrollLeft; renderSeasonCreate(); $("#seasonCreate .chips").scrollLeft=x; return; }
+  if(hit("[data-season-new]")){
+    const field=$("#newCompetitionName"), name=field.value.trim();
+    seasonDraft=newSeasonDraft("brasil"); if(name) seasonDraft.name=name;
+    field.value=""; go("seasonCreate"); return;
+  }
+  const preset=hit("[data-season-preset]"); if(preset){ const old=SEASON_PRESETS[seasonDraft.preset]?.name, typed=seasonDraft.name; seasonDraft=newSeasonDraft(preset.dataset.seasonPreset); if(typed.trim() && old && typed!==old) seasonDraft.name=typed; const x=$("#seasonCreate .chips").scrollLeft; renderSeasonCreate(); $("#seasonCreate .chips").scrollLeft=x; return; }
   if(hit("[data-season-add]")){ const n=seasonDraft.divisions.length; seasonDraft.divisions.push({...seasonDraft.divisions[n-1],name:`${n+1}ª divisão`,up:seasonDraft.divisions[n-1].up||2}); renderSeasonCreate(); return; }
   if(hit("[data-season-remove]")){ seasonDraft.divisions.pop(); renderSeasonCreate(); return; }
   if(hit("[data-season-cups]")){ seasonDraft=null; go("seasonCups"); return; }
   const card=hit("[data-season]"); if(card){ openSeason(card.dataset.season); return; }
   const part=hit("[data-season-part]"); if(part){ openSeasonPart(Number(part.dataset.seasonPart),{keepTab:document.body.dataset.screen==="tournament"}); return; }
-  const year=hit("button[data-season-year]"); if(year){ openSeasonYear(Number(year.dataset.seasonYear),document.body.dataset.screen==="tournament"?shownPart():-1); return; }
+  const year=hit("button[data-season-year]"); if(year){ chooseYear(year.dataset.seasonYear); return; }
+  const link=hit("[data-link-seasons]"); if(link){ linkSeasons(data.competitions.find(c=>c.id===link.dataset.linkSeasons)); return; }
+  if(hit("[data-link-more]")){ seasonDraft.access=true; go("seasonCreate"); return; }
   const other=hit("button[data-edition]"); if(other){ switchEdition(other.dataset.edition); return; }
-  const edition=hit("[data-open-edition]"); if(edition){ const c=data.competitions.find(x=>x.id===currentCompetitionId); openEdition(c,c.editions.find(x=>x.id===edition.dataset.openEdition)); return; }
+  const edition=hit("[data-open-edition]"); if(edition){ const c=data.competitions.find(x=>x.id===edition.dataset.of); openEdition(c,c.editions.find(x=>x.id===edition.dataset.openEdition)); return; }
   const tab=hit("[data-season-tab]"); if(tab){ seasonTab=tab.dataset.seasonTab; renderSeason(); return; }
   const division=hit("[data-season-division]"); if(division){ seasonDivision=Number(division.dataset.seasonDivision); renderSeason(); return; }
   if(hit("[data-open-single]")){ data.openSeason=null; resetTournamentView(); save(); go("tournament"); return; }
@@ -318,10 +412,16 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
-  if(el.matches("[data-season-year-select]")){ openSeasonYear(Number(el.value),document.body.dataset.screen==="tournament"?shownPart():-1); return; }
+  if(el.matches("[data-season-year-select]")){ chooseYear(el.value); return; }
   if(el.matches("[data-edition-select]")){ switchEdition(el.value); return; }
   if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.matches("[data-season-style]")){ const s=currentSeason(), id=el.dataset.seasonStyle; setSeasonStyle(s,id,el.dataset.side,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
+  if(el.matches("[data-season-name]")){ const s=currentSeason(); s.name=el.value.trim()||s.name; save(); setHeader(s.name,""); return; }
+  if(el.dataset.linkOption){
+    const on=el.checked, d=seasonDraft, key=el.dataset.linkOption;
+    if(key==="access") d.access=on; else if(key==="power") d.fixedPower=!on; else d[key].on=on;
+    return;
+  }
   if(el.id==="seasonAutoPower"){ currentSeason().fixedPower=!el.checked; save(); return; }
   if(el.dataset.draft){ seasonDraft[el.dataset.draft]=el.type==="checkbox" ? !el.checked : el.value; return; }
   if(el.dataset.cup){

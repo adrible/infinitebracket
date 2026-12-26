@@ -137,8 +137,8 @@ function sanitizeLoadedData(d){
   d.crests=isObject(d.crests) ? Object.fromEntries(Object.entries(d.crests).filter(([,url])=>!isAutoCrest(url))) : {};
   d.footballDataToken=`${d.footballDataToken || localStorage.getItem("brocket-football-data-token") || ""}`;
   // Temporadas: os torneios do ano são guardados em formato curto e abertos aqui.
-  d.seasons=objects(d.seasons).filter(s=>isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name)));
-  d.seasons.forEach(s=>{
+  const validSeason=s=>isObject(s) && isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name));
+  const repairSeason=s=>{
     s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history).filter(h=>objects(h.divisions).length && h.divisions.every(x=>isObject(x) && Array.isArray(x.rows)));
     Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
     // As copas dependem das listas de classificados: sem elas, a liga continua sem copas.
@@ -147,7 +147,11 @@ function sanitizeLoadedData(d){
     s.cups=objects(s.cups).filter(c=>["national","continental"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
     // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
     try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); }catch{ s.tournaments=null; }
-  });
+  };
+  d.seasons=objects(d.seasons).filter(validSeason);
+  d.seasons.forEach(repairSeason);
+  // Ligas desligadas ficam guardadas no campeonato, sem os torneios do ano.
+  d.competitions.filter(c=>c.paused).forEach(c=>{ if(validSeason(c.paused)) repairSeason(c.paused); else delete c.paused; });
   const open=isObject(d.openSeason) && d.seasons.find(s=>s.id===d.openSeason.id);
   if(!open || !(d.openSeason.division<open.divisions.length+open.cups.length)) d.openSeason=null;
   const t=d.activeTournament;
@@ -581,7 +585,7 @@ function buildEdition(t){
   const table=t.league?.table;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
   const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {rules:rulesOf(t.cfg),matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;

@@ -40,11 +40,10 @@
         <div id="homeBackup" class="panel" hidden></div>
         <div class="quick-grid">
           <button class="quick-card" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Criar torneio</strong><small>Mata-mata, grupos ou liga</small></button>
-          <button class="quick-card" data-season-new><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><strong>Temporadas</strong><small>Divisões com acesso e queda</small></button>
-          <button class="quick-card" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><strong>Campeonatos</strong><small>Edições e estatísticas</small></button>
+          <button class="quick-card" data-new-competition><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><strong>Criar campeonato</strong><small>Com ou sem temporadas</small></button>
+          <button class="quick-card" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><strong>Campeonatos</strong><small>Edições, temporadas e números</small></button>
           <button class="quick-card" data-go="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4c4-1.5 10-1.5 14 0v8c0 5-3 7-7 9-4-2-7-4-7-9z"/></svg><strong>Times</strong><small>Pacotes e times criados</small></button>
         </div>
-        <div id="homeSeasons" class="list"></div>
         <div class="section-title"><h2>Seus campeonatos</h2><button class="link" data-go="competitions">Ver todos</button></div>
         <div id="homeCompetitions" class="list"></div>
       </section>
@@ -66,7 +65,7 @@
 
           <div class="form-grid">
             <label id="singleNameField"><span id="singleNameLabel">Nome do torneio</span><input id="championshipName" value="Liga Mundial" placeholder="Ex: Liga Mundial" /></label>
-            <label>Temporada<input id="editionName" placeholder="Ex: 2026 ou Temporada 1" /></label>
+            <label>Nome da edição<input id="editionName" placeholder="Ex: 2026 ou Edição 1" /></label>
             <label>Formato<select id="formatSelect"><option value="playoffs">Mata-mata direto</option><option value="groups">Grupos + mata-mata</option><option value="league">Pontos corridos</option></select></label>
             <label>Quantidade de times<select id="teamCount"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>32</option><option>36</option><option>40</option><option>48</option></select></label>
           </div>
@@ -226,44 +225,17 @@
 
       <section id="teamPage" class="screen"></section>
 
-      <section id="competitions" class="screen">
-        <div class="section-title"><h2>Temporadas</h2><button class="link" data-season-new>Criar temporadas</button></div>
-        <div id="seasonList" class="list"></div>
-        <div class="section-title"><h2>Campeonatos</h2></div>
-        <button class="secondary wide" id="toggleCompetitionForm">Novo campeonato</button>
-        <div class="panel mini" id="competitionForm" hidden>
-          <label>Campeonato<input id="newCompetitionName" placeholder="Ex: Brasileirão, Liga Mundial" /></label>
-          <button class="primary" id="saveCompetition">Criar</button>
-        </div>
-        <div id="competitionList" class="list"></div>
-      </section>
+      <section id="seasonLink" class="screen"></section>
 
-      <section id="competitionDetail" class="screen">
-        <div id="competitionHero" class="stats hero-stats"></div>
-        <div class="tabs">
-          <button class="tab active" data-tab="overview">Resumo</button>
-          <button class="tab" data-tab="rankings">Rankings</button>
-          <button class="tab" data-tab="teamsStats">Times</button>
-          <button class="tab" data-tab="records">Recordes</button>
-          <button class="tab" data-tab="editions">Edições</button>
-          <button class="tab" data-tab="settings">Ajustes</button>
-        </div>
-        <div id="overviewTab" class="tab-page active"><div id="overviewStats" class="stat-grid"></div></div>
-        <div id="rankingsTab" class="tab-page"><div id="rankingStats" class="stat-grid"></div></div>
-        <div id="teamsStatsTab" class="tab-page"><div id="teamStatsList" class="list"></div></div>
-        <div id="recordsTab" class="tab-page"><div id="recordStats" class="stat-grid"></div></div>
-        <div id="editionsTab" class="tab-page"><div id="editionList" class="list"></div></div>
-        <div id="settingsTab" class="tab-page">
-          <div class="panel">
-            <h3>Configurações do campeonato</h3>
-            <label>Nome<input id="editCompetitionName" /></label>
-            <button class="primary" id="renameCompetition">Salvar nome</button>
-          </div>
-          <div class="danger-zone">
-            <strong>Zona de perigo</strong>
-            <small>Apagar remove todas as edições e estatísticas deste campeonato.</small>
-            <button class="danger" id="deleteCompetition">Apagar campeonato</button>
-          </div>
+      <section id="competitions" class="screen">
+        <div id="competitionList" class="list"></div>
+        <button class="big-action" id="toggleCompetitionForm">Criar campeonato</button>
+        <div class="panel mini" id="competitionForm" hidden>
+          <label>Nome<input id="newCompetitionName" placeholder="Ex: Copa dos Amigos" /></label>
+          <button class="primary" id="saveCompetition">Criar campeonato normal</button>
+          <small class="muted">Você escolhe os times e o formato na primeira edição.</small>
+          <button class="secondary" data-season-new>Criar com temporadas</button>
+          <small class="muted">Pontos corridos com divisões, acesso, rebaixamento e copas. Há ligas prontas, como o Brasileirão.</small>
         </div>
       </section>
 
