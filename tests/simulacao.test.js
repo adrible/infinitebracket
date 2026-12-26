@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js"].map(f=>fs.readFileSync(pa
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag"];
+  const names=["groupCountFor","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","isAutoCrest","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -520,4 +520,36 @@ test("escudos oficiais: acha o time pela sigla ou pelo nome e não confunde os o
   const known=[{name:"Manchester City",power:93},{name:"Arsenal",power:88},{name:"Fulham",power:79}];
   const found=b.crestMatches([{name:"Man City",short:"MCI",crest:"a"},{name:"Arsenal",short:"XXX",crest:"b"},{name:"Outro",short:"OUT",crest:"c"}],known);
   assert.deepEqual(plain(found.map(t=>t?.name||null)),["Manchester City","Arsenal",null]);
+});
+
+const oldCrest=n=>`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"></linearGradient></defs><text>${n}</text></svg>`)}`;
+test("escudos desenhados por versões antigas saem, e os importados ficam",()=>{
+  const mine="https://exemplo.com/x.png", svg="data:image/svg+xml;charset=UTF-8,%3Csvg%3E%3C/svg%3E";
+  const old={crests:{Santos:oldCrest("SA"),Goiás:mine,crest:svg},customTeams:[{id:"a",name:"A",crest:oldCrest("A")},{id:"b",name:"B",crest:mine}],customPacks:[{id:"p",name:"P",teams:[{name:"C",crest:oldCrest("C")},{name:"D",crest:svg}]}]};
+  const x=brocket({"brocket-0-7":JSON.stringify(old)});
+  for(const d of [x.data,x.readBackup(JSON.stringify(old)).data]){
+    assert.deepEqual({...d.crests},{Goiás:mine,crest:svg});
+    assert.deepEqual(Array.from(d.customTeams,t=>t.crest),[undefined,mine]);
+    assert.deepEqual(Array.from(d.customPacks[0].teams,t=>t.crest),[undefined,svg]);
+  }
+});
+test("começar do zero não grava escudos",()=>{ const x=brocket(); x.save(); assert.ok(x.store.get("brocket-0-7").length<400); });
+test("lembrete de backup: só com algo a perder, uma vez por semana e se mudou",()=>{
+  const day=864e5, now=1e12, x=brocket();
+  assert.equal(x.backupDue(now),false);
+  x.data.competitions.push({id:"c",name:"Copa",editions:[{id:"e",name:"1"}]});
+  assert.equal(x.backupDue(now),true);
+  x.snoozeBackup(now);
+  assert.equal(x.backupDue(now+6*day),false);
+  assert.equal(x.backupDue(now+7*day),true);
+  x.markBackup(x.backupText(),now);
+  assert.equal(x.backupDue(now+30*day),false,"nada mudou");
+  x.data.competitions[0].editions.push({id:"f",name:"2"});
+  assert.equal(x.backupDue(now+6*day),false);
+  assert.equal(x.backupDue(now+8*day),true);
+  assert.ok(!x.backupText().includes("snoozed"));
+});
+test("backup antigo, em texto com espaços, continua aceito",()=>{
+  const x=brocket(), text=JSON.stringify({competitions:[{id:"c",name:"Copa",editions:[]}]},null,2);
+  assert.equal(x.readBackup("\uFEFF"+text).data.competitions[0].name,"Copa");
 });

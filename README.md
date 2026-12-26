@@ -1,4 +1,11 @@
-# Brocket 0.14.3
+# Brocket 0.15.0
+
+## 0.15.0
+
+- Backup em arquivo: "Salvar backup" abre o menu de compartilhar no iPhone e baixa o arquivo nos outros aparelhos; "Abrir backup" lê o arquivo. O backup em texto continua, e os antigos são aceitos.
+- Lembrete de backup na tela inicial, no máximo uma vez por semana e só quando algo mudou.
+- O Brocket pede ao navegador para manter os dados guardados. Ajustes mostra a resposta e a data do último backup.
+- Dados: os escudos que o Brocket desenhava e gravava em versões antigas deixam de ocupar espaço. Os escudos colados ou importados ficam.
 
 ## 0.14.3
 
