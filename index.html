@@ -37,6 +37,7 @@
     <main class="content">
       <section id="home" class="screen active">
         <div id="homeCurrent"></div>
+        <div id="homeBackup" class="panel" hidden></div>
         <div class="quick-grid">
           <button class="quick-card" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Criar torneio</strong><small>Mata-mata, grupos ou liga</small></button>
           <button class="quick-card" data-season-new><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><strong>Temporadas</strong><small>Divisões com acesso e queda</small></button>
@@ -294,13 +295,20 @@
       <section id="settings" class="screen">
         <div class="panel">
           <h3>Backup</h3>
-          <p class="muted">Faça backup dos campeonatos, times, pacotes e torneio atual.</p>
+          <p class="muted">O arquivo guarda campeonatos, temporadas, times, pacotes e o torneio atual. No iPhone, escolha Salvar em Arquivos.</p>
           <div class="action-row">
-            <button class="secondary" id="exportBackup">Exportar backup</button>
-            <button class="secondary" id="importBackup">Importar backup</button>
+            <button class="primary" id="exportBackup">Salvar backup</button>
+            <button class="secondary" id="openBackup">Abrir backup</button>
+          </div>
+          <input id="backupFile" type="file" accept=".json,.txt,application/json,text/plain" aria-label="Arquivo de backup" hidden />
+          <small id="backupStatus" class="muted"></small>
+          <h4>Backup em texto</h4>
+          <div class="action-row">
+            <button class="secondary" id="showBackupText">Mostrar texto</button>
+            <button class="secondary" id="importBackup">Importar texto</button>
             <button class="secondary" id="showRecovery" hidden>Ver dados recuperados</button>
           </div>
-          <textarea id="backupBox" class="backup-box" placeholder="O backup aparece aqui. Para importar, cole o texto aqui."></textarea>
+          <textarea id="backupBox" class="backup-box" aria-label="Texto do backup" placeholder="O texto do backup aparece aqui. Para importar, cole o texto aqui."></textarea>
         </div>
         <div class="panel football-data-panel">
           <h3>Football-data.org</h3>
@@ -322,7 +330,6 @@
           <p class="muted">Cole JSON com campeonatos, pacotes, times e escudos. Aceita campos como competitions, packs, teams e crests.</p>
           <div class="action-row">
             <button class="secondary" id="showChampionshipImportExample">Exemplo</button>
-            <button class="secondary" id="refreshBuiltinCrests">Atualizar escudos dos packs</button>
             <button class="primary" id="importChampionships">Importar campeonatos</button>
           </div>
           <textarea id="championshipImportBox" class="backup-box" placeholder='{"competitions":[{"name":"Champions"}],"packs":[{"name":"Champions","teams":[{"name":"Liverpool","power":88,"short":"LIV","crest":"https://..."}]}],"crests":{"Liverpool":"https://..."}}'></textarea>

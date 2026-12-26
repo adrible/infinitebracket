@@ -3,6 +3,7 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 // Escudo de um time do histórico, onde só o nome ficou salvo.
 function namedTeam(name){ return data.customTeams.find(t=>t.name===name) || {name}; }
 function teamNameWithCrest(t,opts={}){ return `<span class="team">${teamCrest(t,opts.size||22)}<span class="team-name">${escapeHtml(t.name)}</span></span>`; }
+let storageKept=false;  // o navegador aceitou manter os dados guardados
 let currentCompetitionId = data.competitions[0]?.id || null;
 let selectedPacks = new Set(["brasileiros","europeus"]);
 let selectedTeams = [];
@@ -28,14 +29,10 @@ function pool(){
   selectedPacks.forEach(k => {
     const p = allPacks()[k];
     if(p) p.teams.forEach(([name,power,short,crest]) => {
-      const url = crest || ensureTeamCrest(name,p.name);
-      map.set(teamId(name), team(name,power,p.name,short,url));
+      map.set(teamId(name), team(name,power,p.name,short,crest));
     });
   });
-  data.customTeams.forEach(t => {
-    if(t.name && !teamCrestUrl(t)) t.crest = ensureTeamCrest(t.name,t.source||"Meu time");
-    map.set(t.id, t);
-  });
+  data.customTeams.forEach(t => map.set(t.id, t));
   return Array.from(map.values());
 }
 // Tira da seleção só os times que não estão mais em nenhum pacote marcado.
@@ -75,7 +72,7 @@ document.addEventListener("click", e=>{
   const removeBtn = e.target.closest("[data-remove-team]"); if(removeBtn){ removeTeam(removeBtn.dataset.removeTeam); renderSelected(); return; }
 });
 
-function renderAll(){ renderSeasons(); renderCompetitions(); renderCompetitionSelect(); updateSaveModeUI(); renderPacks(); renderSelected(); renderCustomTeams(); renderCustomPacks(); renderManualGroups(); toggleRuleVisibility(); renderFootballDataSettings(); renderTournament(); }
+function renderAll(){ renderBackup(); renderSeasons(); renderCompetitions(); renderCompetitionSelect(); updateSaveModeUI(); renderPacks(); renderSelected(); renderCustomTeams(); renderCustomPacks(); renderManualGroups(); toggleRuleVisibility(); renderFootballDataSettings(); renderTournament(); }
 function renderCompetitionSelect(){
   const select=$("#competitionSelect"); if(!select) return;
   if(!data.competitions.length){ select.innerHTML=`<option value="">Nenhum campeonato criado</option>`; currentCompetitionId=null; updateSaveModeUI(); return; }
@@ -107,7 +104,7 @@ function renderCompetitions(){
 function openCompetition(id){ currentCompetitionId=id; const c=data.competitions.find(x=>x.id===id); if(!c) return; $("#editCompetitionName").value=c.name; renderCompetitionDetail(c); go("competitionDetail"); }
 
 function renderPacks(){
-  $("#packList").innerHTML = Object.entries(allPacks()).map(([key,p])=>{ const sample=p.teams.slice(0,3).map(([name,,short,crest])=>teamCrest({name,short,crest:crest||data.crests?.[name]||ensureTeamCrest(name,p.name)},20)).join(""); return `<label class="pack"><input type="checkbox" data-pack="${escapeAttr(key)}" ${selectedPacks.has(key)?"checked":""}/><div><strong>${escapeHtml(p.name)}</strong><small>${p.teams.length} times</small><div class="pack-crest-sample">${sample}</div></div></label>`; }).join("");
+  $("#packList").innerHTML = Object.entries(allPacks()).map(([key,p])=>{ const sample=p.teams.slice(0,3).map(([name,,short,crest])=>teamCrest({name,short,crest},20)).join(""); return `<label class="pack"><input type="checkbox" data-pack="${escapeAttr(key)}" ${selectedPacks.has(key)?"checked":""}/><div><strong>${escapeHtml(p.name)}</strong><small>${p.teams.length} times</small><div class="pack-crest-sample">${sample}</div></div></label>`; }).join("");
   const pc=$("#poolCount"); if(pc) pc.textContent = `${pool().length} disponíveis`;
   renderQuotas();
   renderAvailableTeams();
@@ -186,8 +183,7 @@ function addCustomPack(){
   const teams=raw.split(/\n+/).map(line=>{
     const [n,p,short,crest]=line.split(",").map(x=>x?.trim());
     if(n && crest) data.crests[n]=crest;
-    const generated = n ? (crest || ensureTeamCrest(n,name)) : "";
-    return n ? {name:n, power:clamp(Number(p)||70,1,100), short:cleanShort(short), crest:generated} : null;
+    return n ? {name:n, power:clamp(Number(p)||70,1,100), short:cleanShort(short), crest:crest||""} : null;
   }).filter(Boolean);
   if(!teams.length){ alert("Adicione pelo menos um time."); return; }
   data.customPacks ||= [];
@@ -665,16 +661,20 @@ bind("#clearManualGroups","onclick",clearManualGroups);
 bind("#closeManualResult","onclick",closeManualResult);
 bind("#saveManualResult","onclick",saveManualResult);
 bind("#clearLocalData","onclick",clearLocalData);
-bind("#exportBackup","onclick",()=>{ $("#backupBox").value=backupText(); });
-bind("#importBackup","onclick",importBackup);
+bind("#exportBackup","onclick",saveBackupFile);
+bind("#openBackup","onclick",()=>$("#backupFile").click());
+bind("#backupFile","onchange",openBackupFile);
+bind("#showBackupText","onclick",()=>{ $("#backupBox").value=backupText(); });
+bind("#importBackup","onclick",()=>importBackup($("#backupBox").value));
+bind("#homeBackup","onclick",e=>{ if(e.target.closest("[data-save-backup]")) saveBackupFile(); else if(e.target.closest("[data-later-backup]")){ snoozeBackup(); renderBackup(); } });
 bind("#showRecovery","onclick",showRecovery);
 bind("#manualResultModal","oninput",syncManualForm);
 bind("#showChampionshipImportExample","onclick",()=>{ const box=$("#championshipImportBox"); if(box) box.value=exampleChampionshipImport(); });
 bind("#importChampionships","onclick",()=>{ const box=$("#championshipImportBox"); if(!box?.value.trim()){ alert("Cole o JSON de campeonato/pacote primeiro."); return; } const out=importChampionships(box.value); if(out.error){ alert(out.error); return; } currentCompetitionId=data.competitions[0]?.id||null; save(); renderAll(); alert(`Importado: ${out.competitions} campeonato(s), ${out.packs} pacote(s), ${out.teams} time(s), ${out.crests} escudo(s).`); });
-bind("#refreshBuiltinCrests","onclick",()=>{ const n=refreshBuiltinPackCrests(); alert(n ? `${n} escudo(s) atualizados.` : "Os escudos dos packs já estavam atualizados."); });
-onSaveFailed=()=>alert("Não consegui salvar: o navegador está sem espaço para o Brocket. Exporte um backup em Ajustes e apague edições antigas.");
+onSaveFailed=()=>alert("Não consegui salvar: o navegador está sem espaço para o Brocket. Salve um backup em Ajustes e apague edições antigas.");
 $("#showRecovery").hidden=!loadProblem && !localStorage.getItem(RECOVERY);
 go("home");
+keepStorage();
 if(loadProblem) alert("Os dados salvos não puderam ser lidos. Guardei uma cópia deles: em Ajustes, toque em Ver dados recuperados.");
 
 // Aviso curto no rodapé da tela.
@@ -731,8 +731,43 @@ function addCustomTeam(){
   ["#customTeamName","#customTeamShort","#customTeamCrest"].forEach(s=>{ $(s).value=""; });
   save(); renderAll();
 }
-function importBackup(){
-  const text=$("#backupBox").value.trim(); if(!text) return;
+// Pede ao navegador para não apagar os dados quando faltar espaço. Ele pode recusar; o resultado aparece em Ajustes.
+async function keepStorage(){
+  try{ storageKept=await navigator.storage.persisted() || await navigator.storage.persist(); }catch{ storageKept=false; }
+  renderBackup();
+}
+function renderBackup(){
+  const {at}=backupInfo(), last=at ? `Último backup: ${new Date(at).toLocaleDateString("pt-BR")}.` : "Nenhum backup salvo neste navegador.";
+  $("#backupStatus").textContent=`${last} ${storageKept ? "O navegador aceitou manter os dados guardados." : "O navegador pode apagar os dados se você passar dias sem abrir o Brocket, então salve um backup de vez em quando."}`;
+  const due=backupDue();
+  $("#homeBackup").innerHTML=due ? `<strong>Salve um backup</strong><small>${last} O arquivo guarda campeonatos, temporadas e times.</small><div class="action-row"><button class="secondary" data-later-backup>Depois</button><button class="primary" data-save-backup>Salvar backup</button></div>` : "";
+  $("#homeBackup").hidden=!due;
+}
+// No celular abre o menu de compartilhar (Salvar em Arquivos); nos outros, baixa o arquivo.
+async function saveBackupFile(){
+  const text=backupText(), now=new Date(), day=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+  const file=new File([text],`brocket-backup-${day}.json`,{type:"application/json"});
+  let shared=false;
+  if(matchMedia("(pointer:coarse)").matches && navigator.canShare?.({files:[file]})){
+    try{ await navigator.share({files:[file]}); shared=true; }
+    catch(e){ if(e.name==="AbortError") return; }
+  }
+  if(!shared){
+    const a=document.createElement("a"), url=URL.createObjectURL(file);
+    a.href=url; a.download=file.name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  markBackup(text); renderBackup(); toast("Backup salvo.");
+}
+async function openBackupFile(){
+  const input=$("#backupFile"), file=input.files[0]; if(!file) return;
+  let text="";
+  try{ text=await file.text(); }catch{ alert("Não consegui ler o arquivo."); return; }
+  finally{ input.value=""; }
+  importBackup(text);
+}
+function importBackup(raw){
+  const text=raw.trim(); if(!text) return;
   const out=readBackup(text);
   if(out.error){ alert(out.error); return; }
   const count=d=>`${d.competitions.length} campeonato(s), ${d.seasons.length} liga(s) com temporadas, ${d.competitions.reduce((n,c)=>n+c.editions.length,0)} edição(ões), ${d.customTeams.length} time(s) e ${d.customPacks.length} pacote(s)`;
@@ -741,12 +776,14 @@ function importBackup(){
   currentSeasonId=null;
   currentCompetitionId=data.competitions[0]?.id || null;
   resetTournamentView(); selectedTeams=[]; manualGroups=null;
-  const saved=save(); renderAll();
+  const saved=save();
+  if(saved) markBackup(backupText());
+  renderAll();
   if(saved) alert("Backup importado.");
 }
 function clearLocalData(){
   if(!confirm("Tem certeza que deseja apagar todos os dados locais? Essa ação não pode ser desfeita.")) return;
-  localStorage.removeItem(STORAGE); localStorage.removeItem(RECOVERY);
+  localStorage.removeItem(STORAGE); localStorage.removeItem(RECOVERY); localStorage.removeItem(BACKUP_INFO);
   saveBlocked=false; loadProblem=false;
   data=structuredClone(starter); currentCompetitionId=null; currentSeasonId=null; selectedTeams=[]; manualGroups=null; resetTournamentView();
   save(); renderAll(); go("home");
