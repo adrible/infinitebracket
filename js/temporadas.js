@@ -25,7 +25,7 @@ const SEASON_PRESETS={
 };
 
 // De onde saem os times de uma divisão: um pacote ou a última edição de um campeonato de pontos corridos.
-function leagueCompetitions(){ return data.competitions.filter(c=>c.editions.some(e=>e.leagueTable?.length)); }
+function leagueCompetitions(){ return freeCompetitions().filter(c=>c.editions.some(e=>e.leagueTable?.length)); }
 function seasonSourceTeams(source){
   const list=Object.values(allPacks()).flatMap(p=>p.teams.map(([name,power,short,crest])=>team(name,power,p.name,short,crest)));
   if(source.startsWith("comp:")){
@@ -158,6 +158,31 @@ function seasonCompetition(owner,name,s){
   let c=data.competitions.find(x=>x.id===owner.competitionId);
   if(!c){ const taken=data.competitions.some(x=>normalizeCompetitionName(x.name)===normalizeCompetitionName(name)); c={id:uid(),name:taken?`${name} (${s.name})`:name,editions:[]}; owner.competitionId=c.id; data.competitions.push(c); }
   return c;
+}
+// A liga com temporadas a que um campeonato pertence. Sem liga, ele é um campeonato normal.
+function leagueOf(c){ return data.seasons.find(s=>[...s.divisions,...s.cups].some(d=>d.competitionId===c.id)) || null; }
+function freeCompetitions(){ return data.competitions.filter(c=>!leagueOf(c)); }
+// Desligar: os campeonatos ficam com as edições encerradas, e o da primeira divisão guarda a liga para ligar de novo.
+function pauseSeasons(s){
+  if(seasonFinished(s)) advanceSeason(s);
+  const c=seasonCompetition(s.divisions[0],s.divisions.length>1?`${s.name} ${s.divisions[0].name}`:s.divisions[0].name,s);
+  data.seasons=data.seasons.filter(x=>x!==s);
+  // As outras competições que ainda não têm edições somem da lista; elas voltam se a liga for ligada de novo.
+  const own=new Set([...s.divisions,...s.cups].map(d=>d.competitionId));
+  data.competitions=data.competitions.filter(x=>x===c || !own.has(x.id) || x.editions.length || leagueOf(x));
+  c.paused={...s,tournaments:null};
+  return c;
+}
+// Volta com as mesmas divisões, forças e histórico. Se uma copa do ano interrompido chegou ao fim, o número dele já está usado.
+function resumeSeasons(c){
+  const {paused:s}=c;
+  delete c.paused;
+  // Um campeonato que entrou em outra liga enquanto esta estava desligada continua lá.
+  [...s.divisions,...s.cups].forEach(d=>{ if(data.seasons.some(x=>[...x.divisions,...x.cups].some(y=>y.competitionId===d.competitionId))) d.competitionId=""; });
+  while(data.competitions.some(x=>x.editions.some(e=>e.season?.id===s.id && e.season.number===s.number))) s.number++;
+  startSeason(s);
+  data.seasons.push(s);
+  return s;
 }
 function seasonTeam({base,...t}){ return t; }
 function newSeasonTournament(cfg,teams){

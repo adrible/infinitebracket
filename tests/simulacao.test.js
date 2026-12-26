@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -617,4 +617,73 @@ test("lembrete de backup: só com algo a perder, uma vez por semana e se mudou",
 test("backup antigo, em texto com espaços, continua aceito",()=>{
   const x=brocket(), text=JSON.stringify({competitions:[{id:"c",name:"Copa",editions:[]}]},null,2);
   assert.equal(x.readBackup("\uFEFF"+text).data.competitions[0].name,"Copa");
+});
+test("ligar e desligar temporadas: edições, forças e histórico ficam",()=>{
+  const x=brocket();
+  const s=x.createSeasons({...x.SEASON_PRESET,number:1}).season;
+  x.simulateSeason(s); x.advanceSeason(s);
+  const editions=()=>JSON.stringify(x.data.competitions.map(c=>[c.name,c.editions]));
+  assert.equal(x.freeCompetitions().length,0);
+  const before=editions(), powers=JSON.stringify(s.teams), ids=JSON.stringify(s.divisions.map(d=>d.ids));
+  x.playMatches(s.tournaments[0],x.currentRoundMatches(s.tournaments[0]));
+  const c=x.pauseSeasons(s);
+  assert.equal(x.data.seasons.length,0);
+  assert.equal(x.freeCompetitions().length,x.data.competitions.length);
+  assert.equal(editions(),before);
+  x.save();
+  const y=brocket({"brocket-0-7":x.store.get("brocket-0-7")}), again=y.data.competitions.find(z=>z.id===c.id), r=y.resumeSeasons(again);
+  assert.equal(again.paused,undefined);
+  assert.equal(y.leagueOf(again),r);
+  assert.equal(r.number,2); assert.equal(r.history.length,1);
+  assert.equal(JSON.stringify(r.teams),powers); assert.equal(JSON.stringify(r.divisions.map(d=>d.ids)),ids);
+  assert.equal(JSON.stringify(y.data.competitions.map(z=>[z.name,z.editions])),before);
+  y.simulateSeason(r);
+  assert.equal(again.editions.length,2);
+});
+test("desligar com a temporada terminada não joga o ano de novo, e uma copa já terminada não repete o número",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESET,number:1}).season;
+  x.simulateSeason(s);
+  const c=x.pauseSeasons(s);
+  assert.equal(c.paused.number,2); assert.equal(c.paused.history.length,1);
+  const r=x.resumeSeasons(c), cup=r.tournaments.at(-1);
+  x.playAll(cup); x.saveEdition(cup);
+  const n=x.resumeSeasons(x.pauseSeasons(r)).number;
+  assert.equal(n,3);
+});
+test("temporada desligada ilegível é descartada, e o campeonato fica",()=>{
+  const x=brocket({"brocket-0-7":JSON.stringify({competitions:[{id:"c",name:"Liga",paused:{teams:{}},editions:[{id:"e",name:"1"}]}]})});
+  assert.equal(x.data.competitions[0].paused,undefined);
+  assert.equal(x.data.competitions[0].editions.length,1);
+});
+test("ligar em um campeonato normal continua a numeração e guarda as edições",()=>{
+  const x=brocket(), c={id:"liga",name:"Liga",editions:[]};
+  x.data.competitions.push(c);
+  const t=create("league",8,{saveMode:"history",competitionId:"liga",seasonName:"Edição 1",name:"Liga — Edição 1"});
+  x.playAll(t); x.saveEdition(t);
+  const first=JSON.stringify(c.editions[0]);
+  const s=x.createSeasons({name:"Liga",number:2,divisions:[{name:"1ª",source:"comp:liga",count:8}]}).season;
+  assert.equal(x.leagueOf(c),s); assert.equal(s.number,2);
+  x.simulateSeason(s);
+  assert.equal(c.editions.length,2); assert.equal(JSON.stringify(c.editions[0]),first);
+  assert.deepEqual([...c.editions[1].teams].sort(),[...c.editions[0].teams].sort());
+});
+test("regras da próxima edição: guardadas ou tiradas dos jogos de edições antigas",()=>{
+  for(const [format,n,extra] of [["league",10,{leagueTurns:"double"}],["league",9,{}],["groups",16,{groupCount:4}],["groups",24,{groupCount:6,bestExtraQualifiers:4,groupTurns:"double"}],["playoffs",12,{legs:"two"}],["playoffs",8,{}]]){
+    const x=brocket(), c={id:"c",name:"Copa",editions:[]};
+    x.data.competitions.push(c);
+    const t=create(format,n,{saveMode:"history",competitionId:"c",seasonName:"Edição 1",name:"Copa — Edição 1",...extra});
+    x.playAll(t); x.saveEdition(t);
+    const e=c.editions[0], kept=x.editionRules(c,e);
+    delete e.rules;
+    const read=x.editionRules(c,e), keys=["format","teamCount","legs",...(format==="league"?["leagueTurns"]:format==="groups"?["groupTurns","groupCount","groupSize","qualifiersPerGroup","bestExtraQualifiers"]:[])];
+    for(const k of keys){ assert.equal(kept[k],t.cfg[k],`${format} ${n} ${k}`); assert.equal(read[k],t.cfg[k],`antiga: ${format} ${n} ${k}`); }
+  }
+});
+test("nome da próxima edição",()=>{
+  const x=brocket(), next=names=>x.nextEditionName({name:"Copa",editions:names.map((n,i)=>({id:`${i}`,name:`Copa — ${n}`}))});
+  assert.equal(next([]),"Edição 1");
+  assert.equal(next(["Edição 1"]),"Edição 2");
+  assert.equal(next(["2025","2026"]),"2027");
+  assert.equal(next(["Temporada 1","Temporada 1"]),"Edição 3");
+  assert.equal(next(["Verão"]),"Edição 2");
 });
