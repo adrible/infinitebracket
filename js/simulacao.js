@@ -62,21 +62,31 @@ function orderForGroups(teams,c){
   }
   return shuffle(groups.map(g=>shuffle(g))).sort((a,b)=>b.length-a.length).flat();
 }
+// Todos contra todos, em turno único. Devolve as rodadas: { pairs: [[mandante, visitante]], bye }.
+// O mando alterna: o time fixo troca de lado a cada rodada, e os outros trocam conforme o lugar na roda.
+// Com número ímpar, o lugar fixo fica vazio: quem cai nele descansa.
+function roundRobin(teams){
+  const ring=teams.length%2 ? [null,...teams] : [...teams];
+  const n=ring.length, rounds=[];
+  for(let r=0;r<n-1;r++){
+    const round={pairs:[],bye:null};
+    for(let i=0;i<n/2;i++){
+      const a=ring[i], b=ring[n-1-i];
+      if(!a||!b) round.bye=a||b;
+      else round.pairs.push((i ? i : r)%2 ? [b,a] : [a,b]);
+    }
+    rounds.push(round); ring.splice(1,0,ring.pop());
+  }
+  return rounds;
+}
 function blankStats(t){ return {...t, pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,sortSeed:Math.random()}; }
 function roundRobinScheduleDetailed(rows, groupName, double=false){
-  const arr=[...rows];
-  const hasBye=arr.length%2===1;
-  if(hasBye) arr.push(null);
-  const n=arr.length, rounds=[], byes=[];
-  for(let r=0;r<n-1;r++){
-    const matches=[];
-    for(let i=0;i<n/2;i++){
-      const a=arr[i], b=arr[n-1-i];
-      if(a&&b) matches.push(newMatch(a,b,`Grupo ${groupName} - Rodada ${r+1}`,true));
-      else if(a||b) byes.push({stage:`Grupo ${groupName} - Rodada ${r+1}`, team:a||b});
-    }
-    rounds.push(shuffle(matches)); arr.splice(1,0,arr.pop());
-  }
+  const rounds=[], byes=[];
+  roundRobin(rows).forEach(({pairs,bye},r)=>{
+    const stage=`Grupo ${groupName} - Rodada ${r+1}`;
+    rounds.push(shuffle(pairs.map(([a,b])=>newMatch(a,b,stage,true))));
+    if(bye) byes.push({stage,team:bye});
+  });
   if(double){
     const baseLen=rounds.length;
     const more=rounds.slice(0,baseLen).map((matches,idx)=>matches.map(m=>newMatch(m.away,m.home,`Grupo ${groupName} - Rodada ${baseLen+idx+1}`,true)));
@@ -131,15 +141,8 @@ function setupKnockout(t, orderedTeams){
   t.autoAdjustment={classified:teams.length,target:prevPowerOfTwo(teams.length),byes:byes.length,prelimTeams:prelim.length,prelimWinners:prelim.length/2};
 }
 function setupLeague(t){
-  const teams=t.teams.map(blankStats), rounds=[], base=[...teams];
-  if(base.length%2) base.push(null);
-  const n=base.length;
-  for(let r=0;r<n-1;r++){
-    const matches=[];
-    for(let i=0;i<n/2;i++){ const a=base[i], b=base[n-1-i]; if(a&&b) matches.push(newMatch(a,b,`Rodada ${r+1}`,true)); }
-    rounds.push({name:`Rodada ${r+1}`,matches:shuffle(matches)});
-    base.splice(1,0,base.pop());
-  }
+  const teams=t.teams.map(blankStats);
+  const rounds=roundRobin(teams).map(({pairs},r)=>({name:`Rodada ${r+1}`,matches:shuffle(pairs.map(([a,b])=>newMatch(a,b,`Rodada ${r+1}`,true)))}));
   if(t.cfg.leagueTurns==="double"){
     const second=rounds.map((r,i)=>({name:`Rodada ${rounds.length+i+1}`,matches:r.matches.map(m=>newMatch(m.away,m.home,`Rodada ${rounds.length+i+1}`,true))}));
     rounds.push(...second);
@@ -160,6 +163,11 @@ function currentRoundMatches(t){
   }
   const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : [];
   return (rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || [];
+}
+// Quantos passam, pelos tamanhos dos grupos: cada grupo cede no máximo uma vaga adicional.
+function qualifiedCount(sizes,c){
+  const per=clamp(Number(c.qualifiersPerGroup)||2,0,99), extra=Number(c.bestExtraQualifiers)||0;
+  return sizes.reduce((n,size)=>n+Math.min(size,per),0)+Math.min(extra,sizes.filter(size=>size>per).length);
 }
 function rankedQualifiedFromGroups(t){
   t.groups.forEach(g=>sortGroup(g,t.cfg));
@@ -411,7 +419,8 @@ function leagueRowTag(t,x,i){
   const tier=cfg.divisionTier||"top";
   const promoted=Number(cfg.promotedCount)||0;
   const relegated=Number(cfg.relegatedCount)||0;
-  if(t.status==="finished" && i===0 && tier==="top") return "champion";
+  // Em divisão com acesso, o campeão conta como promovido.
+  if(t.status==="finished" && i===0 && (tier==="top" || !promoted)) return "champion";
   if(tier!=="top" && promoted>0 && i<promoted) return "promoted";
   if(tier!=="bottom" && relegated>0 && i>=n-relegated) return "relegated";
   return "";
@@ -487,6 +496,7 @@ function isTwoLegged(t,m){
   if(m.played) return m.legs?.length===2;
   return t.cfg.legs==="two" && !(m.stage==="Final" && t.cfg.finalRule==="single");
 }
+const MAX_MANUAL_GOALS=30;
 // Lê o resultado digitado e devolve o placar, o vencedor e a decisão, ou { error }.
 // input: { homeGoals, awayGoals, legs, decision, winnerId, homePens, awayPens }
 // legs: [ida, volta], cada uma com os gols de quem jogou em casa e fora naquela partida.
@@ -503,7 +513,8 @@ function readManualResult(t,m,input){
   if(m.allowDraw) return hg===ag ? result : win(hg>ag);
   const extra=input.decision==="ap" || input.decision==="ap_pens";
   const byPens=input.decision==="pens" || input.decision==="ap_pens";
-  if(extra) result.meta="A.P.";
+  // Com vencedor no placar não houve pênaltis: "Prorrogação e pênaltis" sobrou do resultado anterior.
+  if(extra && (hg===ag || !byPens)) result.meta="A.P.";
   if(hg!==ag) return win(hg>ag);
   if(legs && t.cfg.awayGoals && input.decision==="normal" && legs[0].awayGoals!==legs[1].awayGoals){
     result.meta="gol fora";
@@ -523,6 +534,7 @@ function readManualResult(t,m,input){
 function applyManualResult(t,id,input){
   const m=allTournamentMatches(t).find(x=>x.id===id);
   if(!m) return {error:"Partida não encontrada."};
+  if((input.legs||[input]).some(l=>Math.max(Number(l.homeGoals)||0,Number(l.awayGoals)||0)>MAX_MANUAL_GOALS)) return {error:`Confira o placar: o máximo é ${MAX_MANUAL_GOALS} gols por time em cada jogo.`};
   const result=readManualResult(t,m,input);
   if(result.error) return result;
   const before=snapshotPositions(t);

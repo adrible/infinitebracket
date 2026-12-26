@@ -162,6 +162,7 @@ function sanitizeLoadedData(d){
   d.competitions=objects(d.competitions);
   d.competitions.forEach(c=>{ c.id ||= uid(); c.name=`${c.name||"Campeonato"}`; c.editions=objects(c.editions); c.editions.forEach(e=>{ e.id ||= uid(); }); });
   d.customTeams=objects(d.customTeams).filter(t=>t.name);
+  d.customTeams.forEach(t=>{ t.id ||= teamId(t.name); });
   d.customPacks=objects(d.customPacks);
   d.customPacks.forEach(p=>{ p.id ||= `pack_${uid()}`; p.teams=objects(p.teams); });
   d.crests=isObject(d.crests) ? d.crests : {};
@@ -227,9 +228,11 @@ function save(){
   return ok;
 }
 function slug(s){ return `${s}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+// Nomes só com emojis ou letras não latinas ficam sem slug: usam um código do próprio nome.
+function teamId(name){ return slug(name) || `time-${crestHash(name).toString(36)}`; }
 function team(name,power,source="",short="",crest=""){
   const manualShort=cleanShort(short);
-  return { id:slug(name), name, power, source, short: manualShort || cleanShort(KNOWN_SHORTS[name]) || "", crest: `${crest||""}`.trim() };
+  return { id:teamId(name), name, power, source, short: manualShort || cleanShort(KNOWN_SHORTS[name]) || "", crest: `${crest||""}`.trim() };
 }
 function shuffle(a){ return a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]); }
 function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
@@ -303,10 +306,22 @@ function mapFootballOrgTeamToBrocketTeam(t,source="Football-data.org"){
   if(crest) data.crests[name]=crest;
   return team(name,70,source,short,crest);
 }
-function applyOfficialCrestsToPack(packName, teams){
+// Para cada time oficial, o time do Brocket com a mesma sigla ou o mesmo nome (ou undefined).
+function crestMatches(official,known){
+  const key=normalizeCompetitionName;
+  return official.map(t=>known.find(k=>key(k.name)===key(t.name)) || known.find(k=>teamShort(k)===cleanShort(t.short)));
+}
+function applyOfficialCrestsToPack(packName, teams, known=[]){
   data.customPacks ||= [];
   const mapped=(teams||[]).map(t=>mapFootballOrgTeamToBrocketTeam(t,packName)).filter(Boolean);
   if(!mapped.length) return null;
+  // Quem o Brocket já conhece mantém o nome e a força, e ganha o escudo oficial.
+  crestMatches(mapped,known).forEach((k,i)=>{
+    if(!k) return;
+    const {crest,short}=mapped[i];
+    if(crest) data.crests[k.name]=crest;
+    mapped[i]=team(k.name,k.power,packName,k.short||short,crest);
+  });
   const id=`pack_fd_${slug(packName)}_${Date.now()}`;
   data.customPacks.push({id, name:`${packName} — oficial`, teams:mapped});
   return {id,name:`${packName} — oficial`,teams:mapped};
@@ -347,11 +362,25 @@ function normalizeImportedTeam(t,source="Importado"){
   if(crest) data.crests[name]=crest;
   return team(name,power,source,short,crest);
 }
-function importChampionshipPayload(raw){
+// Lê o texto e junta aos dados. Se algo estiver fora do formato, nada muda.
+// Devolve { competitions, packs, teams, crests }, com as quantidades, ou { error }.
+function importChampionships(raw){
   let input;
-  try{ input=JSON.parse(raw); }catch(e){ alert("JSON inválido."); return; }
+  try{ input=JSON.parse(raw); }catch{ return {error:"O texto não está completo ou não é JSON. Nada foi importado."}; }
   if(Array.isArray(input)) input={competitions:input};
-  if(!input || typeof input!=="object"){ alert("Importação inválida."); return; }
+  if(!input || typeof input!=="object") return {error:"O texto não está no formato esperado. Nada foi importado."};
+  const before=structuredClone(data);
+  try{
+    const count=addImported(input);
+    if(!Object.values(count).some(Boolean)) return {error:"Não encontrei campeonatos, pacotes, times nem escudos neste texto. Nada foi importado."};
+    data=sanitizeLoadedData(data);
+    return count;
+  }catch{
+    data=before;
+    return {error:"O texto não está no formato esperado. Nada foi importado. Toque em Exemplo para ver como ele deve ser."};
+  }
+}
+function addImported(input){
   data.competitions ||= []; data.customPacks ||= []; data.customTeams ||= []; data.crests ||= {};
   const crestCount=applyImportedCrests(input);
   let compCount=0, packCount=0, teamCount=0;
@@ -391,9 +420,7 @@ function importChampionshipPayload(raw){
       packCount++;
     }
   }
-  currentCompetitionId=data.competitions[0]?.id||null;
-  save(); renderAll();
-  alert(`Importado: ${compCount} campeonato(s), ${packCount} pacote(s), ${teamCount} time(s), ${crestCount} escudo(s).`);
+  return {competitions:compCount,packs:packCount,teams:teamCount,crests:crestCount};
 }
 function exampleChampionshipImport(){
   return JSON.stringify({
@@ -427,6 +454,24 @@ function refreshBuiltinPackCrests(){
 }
 
 function flattenMatches(t){ return allTournamentMatches(t).filter(m=>m.played).map(m=>({home:m.home.name,away:m.away.name,homeGoals:m.homeGoals,awayGoals:m.awayGoals,winner:m.winner?.name || (m.homeGoals===m.awayGoals?null:(m.homeGoals>m.awayGoals?m.home.name:m.away.name)),loser:m.loser?.name || null,stage:m.stage,meta:m.meta,pens:m.pens,played:true})); }
+// O campeonato foi apagado com o torneio em andamento: volta, para a edição não se perder.
+function restoreCompetition(t){
+  const s=t.cfg.season && data.seasons.find(x=>x.id===t.cfg.season.id);
+  if(t.cfg.season && !s) return null;
+  const c=s ? seasonCompetition([...s.divisions,...s.cups][t.cfg.season.division],t.cfg.championshipName,s) : {id:uid(),name:competitionNameFromCfg(t.cfg),editions:[]};
+  if(!s) data.competitions.push(c);
+  t.cfg.competitionId=c.id;
+  return c;
+}
+// Torneios ainda não encerrados que vão salvar uma edição neste campeonato.
+function runningTournamentsOf(c){ return [data.activeTournament,...data.seasons.flatMap(s=>s.tournaments||[])].filter(t=>t && t.cfg.saveMode!=="single" && t.cfg.competitionId===c.id && t.status!=="finished"); }
+// O nome aparece também nas edições salvas e nos torneios abertos.
+function renameCompetition(c,name){
+  const old=c.name, swap=text=>`${text||""}`.startsWith(`${old} — `) ? name+text.slice(old.length) : text;
+  c.name=name;
+  c.editions.forEach(e=>{ e.name=swap(e.name); if(e.championshipName===old) e.championshipName=name; });
+  [data.activeTournament,...data.seasons.flatMap(s=>s.tournaments||[])].filter(t=>t && t.cfg.saveMode!=="single" && t.cfg.competitionId===c.id).forEach(t=>{ t.cfg.name=swap(t.cfg.name); if(t.cfg.championshipName===old) t.cfg.championshipName=name; });
+}
 // Cria a edição quando o torneio termina; se ele for editado depois, atualiza a mesma edição.
 function saveEdition(t){
   if(t.status!=="finished" || t.cfg.saveMode==="single") return;
@@ -435,7 +480,7 @@ function saveEdition(t){
     if(edition) Object.assign(edition,buildEdition(t));
     return;
   }
-  const c=data.competitions.find(x=>x.id===t.cfg.competitionId); if(!c) return;
+  const c=data.competitions.find(x=>x.id===t.cfg.competitionId) || restoreCompetition(t); if(!c) return;
   t.editionId=uid(); t.saved=true;
   c.editions.push({id:t.editionId, ...buildEdition(t), date:new Date().getFullYear().toString()});
 }

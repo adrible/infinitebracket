@@ -10,6 +10,7 @@ let teamSearch = "";
 let powerFilter = "all";
 let previewSeed = 0;
 let previewOrder = null;
+let previewRules = "";       // regras com que a prévia foi sorteada
 let manualGroups = null;
 let editingMatchId = null;
 
@@ -28,7 +29,7 @@ function pool(){
     const p = allPacks()[k];
     if(p) p.teams.forEach(([name,power,short,crest]) => {
       const url = crest || ensureTeamCrest(name,p.name);
-      map.set(slug(name), team(name,power,p.name,short,url));
+      map.set(teamId(name), team(name,power,p.name,short,url));
     });
   });
   data.customTeams.forEach(t => {
@@ -37,6 +38,8 @@ function pool(){
   });
   return Array.from(map.values());
 }
+// Tira da seleção só os times que não estão mais em nenhum pacote marcado.
+function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
   tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
@@ -59,15 +62,15 @@ function go(screen){
 document.addEventListener("click", e=>{
   const simGroup=e.target.closest("[data-sim-group]"); if(simGroup){ simulateGroup(simGroup.dataset.simGroup); return; }
   const nav = e.target.closest("[data-go]"); if(nav){ go(nav.dataset.go); return; }
-  const comp = e.target.closest("[data-comp]"); if(comp){ openCompetition(comp.dataset.comp); return; }
+  const comp = e.target.closest("[data-comp]"); if(comp){ showCompetitionTab("overview"); openCompetition(comp.dataset.comp); return; }
   const quickComp = e.target.closest("#quickCreateCompetition"); if(quickComp){ $("#competitionForm").hidden=false; return; }
   const remGroup=e.target.closest("[data-remove-from-group]"); if(remGroup){ manualGroups?.forEach(g=>{ const idx=g.findIndex(x=>x.id===remGroup.dataset.removeFromGroup); if(idx>=0) g.splice(idx,1); }); renderManualGroups(); return; }
   const sim = e.target.closest("[data-sim]"); if(sim){ simulateMatch(sim.dataset.sim); return; }
   const editMatch=e.target.closest("[data-edit-match]"); if(editMatch){ openManualResult(editMatch.dataset.editMatch); return; }
   const delEdition = e.target.closest("[data-delete-edition]"); if(delEdition){ deleteEdition(delEdition.dataset.deleteEdition); return; }
   const delCompetition = e.target.closest("[data-delete-competition]"); if(delCompetition){ deleteCompetition(delCompetition.dataset.deleteCompetition); return; }
-  const delCustom = e.target.closest("[data-delete-custom]"); if(delCustom){ deleteCustomTeam(delCustom.dataset.deleteCustom); return; }
-  const delPack = e.target.closest("[data-delete-pack]"); if(delPack){ data.customPacks=(data.customPacks||[]).filter(p=>p.id!==delPack.dataset.deletePack); selectedPacks.delete(delPack.dataset.deletePack); save(); renderAll(); return; }
+  const delCustom = e.target.closest("[data-delete-custom]"); if(delCustom){ deleteCustomTeam(Number(delCustom.dataset.deleteCustom)); return; }
+  const delPack = e.target.closest("[data-delete-pack]"); if(delPack){ data.customPacks=(data.customPacks||[]).filter(p=>p.id!==delPack.dataset.deletePack); selectedPacks.delete(delPack.dataset.deletePack); dropMissingTeams(); save(); renderAll(); return; }
   const toggleTeam = e.target.closest("[data-toggle-team]"); if(toggleTeam){ const id=toggleTeam.dataset.toggleTeam; const t=pool().find(x=>x.id===id); if(!t) return; isSelected(id)?removeTeam(id):addTeam(t); renderSelected(); return; }
   const removeBtn = e.target.closest("[data-remove-team]"); if(removeBtn){ removeTeam(removeBtn.dataset.removeTeam); renderSelected(); return; }
 });
@@ -116,10 +119,10 @@ function renderQuotas(){
   $("#quotaList").innerHTML = keys.map(k=>`<label class="quota-box"><span>${escapeHtml(allPacks()[k]?.name||k)}</span><input type="number" min="0" max="${allPacks()[k]?.teams.length||99}" value="0" data-quota="${escapeAttr(k)}" /></label>`).join("") || `<div class="empty-inline">Marque pacotes para definir quantidades.</div>`;
 }
 function filteredPool(){
-  const q=teamSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const plain=x=>`${x||""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const q=plain(teamSearch.trim());
   return pool().filter(t=>{
-    const name=t.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-    const okSearch=!q || name.includes(q) || (t.source||"").toLowerCase().includes(q);
+    const okSearch=!q || plain(t.name).includes(q) || plain(t.source).includes(q);
     const p=t.power||70;
     const okPower=powerFilter==="all" || (powerFilter==="elite"&&p>=90) || (powerFilter==="strong"&&p>=80&&p<90) || (powerFilter==="medium"&&p>=70&&p<80) || (powerFilter==="low"&&p<70);
     return okSearch && okPower;
@@ -169,7 +172,7 @@ function renderSelected(){
   renderDrawPreview();
 }
 function renderCustomTeams(){
-  $("#customTeamList").innerHTML = data.customTeams.map(t=>`<div class="team-row"><div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>Time criado, força ${Number(t.power)||70}${cleanShort(t.short)?`, sigla ${cleanShort(t.short)}`:""}${teamCrestUrl(t)?", escudo importado":""}</small></div><button class="danger mini-danger" data-delete-custom="${escapeAttr(t.id)}">Apagar</button></div>`).join("") || `<div class="team-row"><small>Nenhum time criado.</small></div>`;
+  $("#customTeamList").innerHTML = data.customTeams.map((t,i)=>`<div class="team-row"><div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>Time criado, força ${Number(t.power)||70}${cleanShort(t.short)?`, sigla ${cleanShort(t.short)}`:""}${teamCrestUrl(t)?", escudo importado":""}</small></div><button class="danger mini-danger" data-delete-custom="${i}">Apagar</button></div>`).join("") || `<div class="team-row"><small>Nenhum time criado.</small></div>`;
 }
 
 function renderCustomPacks(){
@@ -208,7 +211,6 @@ function refreshTeamCountOptions(){
   sel.value=String(next);
   const selectionLimit = f==="groups" ? Math.max(next, getInputNumber("groupCount",4)*getInputNumber("groupSize",4)) : next;
   if(selectedTeams.length>selectionLimit) selectedTeams=selectedTeams.slice(0,selectionLimit);
-  if(f==="groups" && next===48 && $("#groupSize")) $("#groupSize").value="4";
   renderSelected();
 }
 function toggleRuleVisibility(){
@@ -225,8 +227,10 @@ function toggleRuleVisibility(){
     league:"Todos contra todos em pontos corridos."
   };
   const hint=$("#ruleHint"); if(hint) hint.textContent=hints[f]||"ajustadas pelo modelo";
-  previewOrder=null; renderDrawPreview();
+  renderDrawPreview();
 }
+// Ao escolher 48 times em grupos, começa no formato da Copa; o tamanho pode ser mudado depois.
+function suggestCup48(){ if($("#formatSelect").value==="groups" && desiredTeamCount()===48) $("#groupSize").value="4"; }
 
 function pickStrongest(){ const need=desiredTeamCount(); selectedTeams = pool().sort((a,b)=>b.power-a.power).slice(0,need); previewOrder=null; renderSelected(); }
 function pickRandom(){ const need=desiredTeamCount(); selectedTeams = shuffle(pool()).slice(0,need); previewOrder=null; renderSelected(); }
@@ -383,8 +387,18 @@ async function fetchFootballDataForCurrentTemplate(){
     let compName=template?.title || code;
     try{ const comp=await fetchFootballOrgCompetition(code); compName=comp.name || compName; }catch(e){}
     const teams=await fetchFootballOrgTeams(code);
-    const pack=applyOfficialCrestsToPack(compName,teams);
+    // Procura os times só nas listas do modelo, porque siglas se repetem entre países.
+    const known=(template?.packs||[]).flatMap(k=>packs[k].teams).map(([name,power,short])=>({name,power,short}));
+    const pack=applyOfficialCrestsToPack(compName,teams,known);
     if(!pack) throw new Error("Nenhum time retornado pela API.");
+    if(selectedTeams.length){
+      // Já há times escolhidos: eles ficam, só ganham os escudos.
+      selectedTeams.forEach(t=>{ if(data.crests[t.name]) t.crest=data.crests[t.name]; });
+      previewOrder=null; save(); renderAll();
+      if(status) status.textContent=`Escudos de ${compName} atualizados.`;
+      alert(`Escudos de ${compName} atualizados. Os times escolhidos continuam os mesmos, e o pacote "${pack.name}" ficou na lista.`);
+      return;
+    }
     selectedPacks=new Set([pack.id]);
     const desired=Math.min(pack.teams.length, Number($("#teamCount")?.value)||pack.teams.length);
     if($("#teamCount")) $("#teamCount").value=String(desired);
@@ -428,6 +442,8 @@ function generateTournament(){
   if(c.format==="league" && c.teamCount>24){ alert("Pontos corridos permite até 24 times."); refreshTeamCountOptions(); return; }
   if(c.saveMode==="history" && !c.competitionId){ alert("Crie ou selecione um campeonato para salvar no histórico."); return; }
   if(selectedTeams.length<c.teamCount){ alert(`Selecione ${c.teamCount} times.`); return; }
+  const running=data.activeTournament;
+  if(running && running.status!=="finished" && tournamentStarted(running) && !confirm(`"${running.cfg.championshipName||running.cfg.name}" ainda não terminou. Criar outro torneio apaga esse. Continuar?`)) return;
   // 0.8.4: montagem manual parcial é permitida; o Brocket completa as vagas restantes automaticamente.
   const teams=compactCrests(getPreviewOrder(c).slice(0,c.teamCount).map(t=>({...t})),data.crests);
   const t = { id:uid(), cfg:c, teams, status:"running", saved:false, champion:null, runnerUp:null, groups:[], knockout:[], league:null, currentStage:"", createdAt:new Date().toISOString() };
@@ -439,22 +455,23 @@ function generateTournament(){
 }
 function getPreviewOrder(c=cfg()){
   const need=c.teamCount;
-  if(previewOrder && previewOrder.length===need && previewOrder.every((t,i)=>selectedTeams.some(x=>x.id===t.id))) return previewOrder;
+  // Só sorteia de novo se mudarem os times ou uma regra que afeta o sorteio.
+  const rules=[c.format,c.bracketShuffle,c.groupShuffle,c.groupCount,c.groupSize].join();
+  if(previewOrder && previewRules===rules && previewOrder.length===need && previewOrder.every((t,i)=>selectedTeams.some(x=>x.id===t.id))) return previewOrder;
   let teams=selectedTeams.slice(0,need).map(t=>({...t}));
   if(c.format==="playoffs") teams=orderForBracket(teams,c);
   else if(c.format==="groups" || c.format==="clubWorldCup") teams=orderForGroups(teams,c);
   else teams=shuffle(teams);
-  previewOrder=teams;
+  previewOrder=teams; previewRules=rules;
   return teams;
 }
 function reshufflePreview(){ previewSeed++; previewOrder=null; renderDrawPreview(); }
-function previewAdjustmentText(c, ordered){
+function previewAdjustmentText(c, ordered, groups){
   if(c.format!=="groups") return "";
+  const classified=qualifiedCount(groups.map(g=>g.length),c), direct=qualifiedCount(groups.map(g=>g.length),{...c,bestExtraQualifiers:0});
   if(Number(c.teamCount)===48 && Number(c.groupSize)===4 && Number(c.groupCount)===12){
-    return `<div class="preview-card auto-adjust"><strong>Formato Copa 48 aplicado</strong><small>12 grupos de 4.</small><small>Classificam ${c.qualifiersPerGroup} por grupo + ${c.bestExtraQualifiers} melhores campanhas.</small><small>Mata-mata começa com ${c.groupCount*c.qualifiersPerGroup+c.bestExtraQualifiers} times.</small></div>`;
+    return `<div class="preview-card auto-adjust"><strong>Formato Copa 48 aplicado</strong><small>12 grupos de 4.</small><small>Classificam ${c.qualifiersPerGroup} por grupo + ${classified-direct} melhores campanhas.</small><small>Mata-mata começa com ${classified} times.</small></div>`;
   }
-  const groups=Number(c.groupCount)||Math.ceil(ordered.length/c.groupSize);
-  const classified=(groups*(Number(c.qualifiersPerGroup)||2))+(Number(c.bestExtraQualifiers)||0);
   const rest=(Number(c.groupSize)||4)%2 ? `<small>Grupos ímpares: uma equipe descansa por rodada.</small>` : "";
   const potHint=c.groupShuffle==="pots" ? `<small>Sorteio por potes, conforme a força.</small>` : "";
   if(isPowerOfTwo(classified)) return (rest||potHint) ? `<div class="preview-card auto-adjust"><strong>${potHint?"Sorteio por potes":"Descanso automático"}</strong>${potHint}${rest}</div>` : "";
@@ -468,7 +485,7 @@ function renderDrawPreview(){
   const ordered=getPreviewOrder(c);
   if(c.format==="groups" || c.format==="clubWorldCup"){
     const groups=completeManualGroups(ordered,c,manualGroups);
-    box.innerHTML=`<div class="preview-grid">${groups.map((g,i)=>`<div class="preview-card"><strong>Grupo ${String.fromCharCode(65+i)}</strong>${g.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${previewAdjustmentText(c,ordered)}</div>`;
+    box.innerHTML=`<div class="preview-grid">${groups.map((g,i)=>`<div class="preview-card"><strong>Grupo ${String.fromCharCode(65+i)}</strong>${g.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`).join("")}${previewAdjustmentText(c,ordered,groups)}</div>`;
   }else if(c.format==="playoffs"){
     const {byes,prelim}=splitPreliminary(ordered), card=(title,list)=>`<div class="preview-card"><strong>${title}</strong>${list.map(t=>teamNameWithCrest(t,{size:18})).join("")}</div>`;
     const adj=byes.length?`<div class="preview-card auto-adjust"><strong>Rodada preliminar</strong><small>${ordered.length} times não fecham chave perfeita.</small><small>${byes.length===1?"1 time entra":`${byes.length} times entram`} direto na fase seguinte e ${prelim.length} jogam a preliminar.</small></div>`:"";
@@ -596,17 +613,18 @@ function renderCompetitionDetail(c){
 function deleteEdition(id){ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; if(confirm("Apagar esta edição?")){ c.editions=c.editions.filter(e=>e.id!==id); save(); renderCompetitionDetail(c); renderCompetitions(); } }
 function deleteCompetition(id=currentCompetitionId){
   const c=data.competitions.find(x=>x.id===id); if(!c) return;
-  if(confirm(`Apagar o campeonato "${c.name}" e todas as edições?`)){
+  const running=runningTournamentsOf(c).length ? "\n\nHá um torneio deste campeonato em andamento. Quando ele terminar, o campeonato volta só com a edição nova." : "";
+  if(confirm(`Apagar o campeonato "${c.name}" e todas as edições?${running}`)){
     data.competitions=data.competitions.filter(x=>x.id!==c.id);
     if(currentCompetitionId===c.id) currentCompetitionId=data.competitions[0]?.id || null;
     save(); renderAll(); go("competitions");
   }
 }
-function deleteCustomTeam(id){ if(confirm("Apagar este time criado?")){ data.customTeams=data.customTeams.filter(t=>t.id!==id); save(); renderAll(); } }
+function deleteCustomTeam(index){ if(confirm("Apagar este time criado?")){ data.customTeams.splice(index,1); dropMissingTeams(); save(); renderAll(); } }
 
 $("#toggleCompetitionForm").onclick=()=>$("#competitionForm").hidden=!$("#competitionForm").hidden;
 $("#saveCompetition").onclick=()=>{ const name=$("#newCompetitionName").value.trim(); if(!name) return; const c={id:uid(),name,editions:[]}; data.competitions.push(c); currentCompetitionId=c.id; renderCompetitionSelect(); $("#newCompetitionName").value=""; $("#competitionForm").hidden=true; save(); renderAll(); };
-$("#renameCompetition").onclick=()=>{ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; c.name=$("#editCompetitionName").value.trim()||c.name; save(); openCompetition(c.id); };
+$("#renameCompetition").onclick=()=>{ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; renameCompetition(c,$("#editCompetitionName").value.trim()||c.name); save(); openCompetition(c.id); };
 $("#deleteCompetition").onclick=()=>deleteCompetition(currentCompetitionId);
 $("#addCustomTeam").onclick=addCustomTeam;
 const bind=(sel,ev,fn)=>{ const el=$(sel); if(el) el[ev]=fn; };
@@ -623,17 +641,21 @@ bind("#saveFootballDataToken","onclick",saveFootballDataToken);
 bind("#clearFootballDataToken","onclick",clearFootballDataToken);
 bind("#fetchFootballDataTeams","onclick",fetchFootballDataForCurrentTemplate);
 bind("#fetchTemplateOfficialCrests","onclick",fetchFootballDataForCurrentTemplate);
-bind("#formatSelect","onchange",()=>{ clearManualGroupsIfAny(); previewOrder=null; toggleRuleVisibility(); renderDrawPreview(); }); bind("#teamCount","onchange",()=>{ clearManualGroupsIfAny(); selectedTeams=selectedTeams.slice(0,desiredTeamCount()); previewOrder=null; renderSelected(); });
+bind("#formatSelect","onchange",()=>{ clearManualGroupsIfAny(); refreshTeamCountOptions(); suggestCup48(); toggleRuleVisibility(); }); bind("#teamCount","onchange",()=>{ clearManualGroupsIfAny(); suggestCup48(); selectedTeams=selectedTeams.slice(0,desiredTeamCount()); renderSelected(); });
 bind("#competitionSelect","onchange",e=>{ currentCompetitionId=e.target.value; renderCompetitionTemplateSuggestion(); autoApplyCompetitionTemplate(); });
 document.addEventListener("change",e=>{
-  const p=e.target.closest("[data-pack]"); if(p){ p.checked?selectedPacks.add(p.dataset.pack):selectedPacks.delete(p.dataset.pack); selectedTeams=[]; manualGroups=null; previewOrder=null; renderAll(); return; }
+  const p=e.target.closest("[data-pack]"); if(p){ p.checked?selectedPacks.add(p.dataset.pack):selectedPacks.delete(p.dataset.pack); dropMissingTeams(); renderAll(); return; }
   const addGroup=e.target.closest("[data-add-to-group]"); if(addGroup && addGroup.value){ const t=getPreviewOrder(cfg()).find(x=>x.id===addGroup.value); if(t){ manualGroups.forEach(g=>{ const idx=g.findIndex(x=>x.id===t.id); if(idx>=0) g.splice(idx,1); }); manualGroups[Number(addGroup.dataset.addToGroup)].push(t); renderManualGroups(); } return; }
   const pow=e.target.closest("[data-power-team]"); if(pow){ const t=selectedTeams.find(x=>x.id===pow.dataset.powerTeam); if(t){ t.power=clamp(Number(pow.value)||70,1,100); previewOrder=null; renderSelected(); } return; }
   const style=e.target.closest("[data-style-team]"); if(style){ const t=selectedTeams.find(x=>x.id===style.dataset.styleTeam); if(t){ t.style=styleFor(t,style.dataset.side,style.value); const drawn=previewOrder?.find(x=>x.id===t.id); if(drawn) drawn.style=t.style; renderSelected(); } return; }
-  if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName"].includes(e.target.id)){ clearManualGroupsIfAny(); previewOrder=null; renderSelected(); renderDrawPreview(); }
+  if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName"].includes(e.target.id)){ if(["groupSize","groupCount"].includes(e.target.id)) clearManualGroupsIfAny(); renderSelected(); }
   if(e.target.id==="championshipName"){ renderCompetitionTemplateSuggestion(); }
 });
-$$('.tab').forEach(t=>t.onclick=()=>{ $$('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); $$('.tab-page').forEach(p=>p.classList.remove('active')); $(`#${t.dataset.tab}Tab`)?.classList.add('active'); });
+function showCompetitionTab(name){
+  $$('#competitionDetail .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  $$('#competitionDetail .tab-page').forEach(p=>p.classList.toggle('active',p.id===`${name}Tab`));
+}
+$$('#competitionDetail .tab').forEach(t=>t.onclick=()=>showCompetitionTab(t.dataset.tab));
 
 $$('input[name="saveMode"]').forEach(r=>r.onchange=()=>{ updateSaveModeUI(); renderCompetitionTemplateSuggestion(); autoApplyCompetitionTemplate(); renderSelected(); renderDrawPreview(); });
 
@@ -648,7 +670,7 @@ bind("#importBackup","onclick",importBackup);
 bind("#showRecovery","onclick",showRecovery);
 bind("#manualResultModal","oninput",syncManualForm);
 bind("#showChampionshipImportExample","onclick",()=>{ const box=$("#championshipImportBox"); if(box) box.value=exampleChampionshipImport(); });
-bind("#importChampionships","onclick",()=>{ const box=$("#championshipImportBox"); if(!box?.value.trim()){ alert("Cole o JSON de campeonato/pacote primeiro."); return; } importChampionshipPayload(box.value); });
+bind("#importChampionships","onclick",()=>{ const box=$("#championshipImportBox"); if(!box?.value.trim()){ alert("Cole o JSON de campeonato/pacote primeiro."); return; } const out=importChampionships(box.value); if(out.error){ alert(out.error); return; } currentCompetitionId=data.competitions[0]?.id||null; save(); renderAll(); alert(`Importado: ${out.competitions} campeonato(s), ${out.packs} pacote(s), ${out.teams} time(s), ${out.crests} escudo(s).`); });
 bind("#refreshBuiltinCrests","onclick",()=>{ const n=refreshBuiltinPackCrests(); alert(n ? `${n} escudo(s) atualizados.` : "Os escudos dos packs já estavam atualizados."); });
 onSaveFailed=()=>alert("Não consegui salvar: o navegador está sem espaço para o Brocket. Exporte um backup em Ajustes e apague edições antigas.");
 $("#showRecovery").hidden=!loadProblem && !localStorage.getItem(RECOVERY);
@@ -703,6 +725,7 @@ function addCustomTeam(){
   const name=$("#customTeamName").value.trim(); if(!name) return;
   const crest=$("#customTeamCrest").value.trim();
   if(crest && !/^(https?:\/\/|data:image\/)/i.test(crest)){ alert("O endereço do escudo precisa começar com https://"); return; }
+  if(data.customTeams.some(t=>t.id===teamId(name))){ alert("Você já criou um time com esse nome. Apague o antigo ou use outro nome."); return; }
   const power=clamp(Number($("#customTeamPower").value)||70,1,100);
   data.customTeams.push(team(name,power,"Meu time",$("#customTeamShort").value,crest));
   ["#customTeamName","#customTeamShort","#customTeamCrest"].forEach(s=>{ $(s).value=""; });
