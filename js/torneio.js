@@ -109,7 +109,10 @@ let selectedRound=null;      // rodada mostrada em Jogos
 let selectedPhase=null;      // fase mostrada no mata-mata quando ele não cabe na chave
 let openMatchId=null;
 
-let viewedEdition=null;      // edição encerrada aberta para consulta: {competitionId, editionId}, ou {} se ela foi apagada
+// Edição encerrada aberta para consulta: {competitionId, editionId}. Sem editionId, o campeonato está vazio ou a edição foi apagada.
+// part: posição na temporada; before: id da liga, quando a edição é de antes das temporadas.
+let viewedEdition=null;
+let historyTab="overview";   // parte aberta da aba Histórico
 let rebuilt={edition:null,tournament:null};
 
 function resetTournamentView(){ tournamentTab=null; selectedRound=null; selectedPhase=null; viewedEdition=null; }
@@ -159,8 +162,10 @@ function headline(t){
 }
 
 // ---------- Tela ----------
+// O campeonato em que o torneio guarda as edições; um torneio avulso não tem.
+function historyOf(t){ return t.cfg.saveMode==="single" ? null : data.competitions.find(c=>c.id===t.cfg.competitionId) || null; }
 function tournamentTabs(t){
-  return [t.status==="finished"&&["champion","Campeão"],t.league&&["table","Tabela"],t.groups.length&&["table","Grupos"],(t.league?.rounds.length||t.groups.length)&&["games","Jogos"],t.knockout.length&&["bracket","Mata-mata"],(!t.archived||allTournamentMatches(t).length)&&["numbers","Números"]].filter(Boolean);
+  return [t.status==="finished"&&["champion","Campeão"],t.league&&["table","Tabela"],t.groups.length&&["table","Grupos"],(t.league?.rounds.length||t.groups.length)&&["games","Jogos"],t.knockout.length&&["bracket","Mata-mata"],(!t.archived||allTournamentMatches(t).length)&&["numbers","Números"],historyOf(t)&&["history","Histórico"]].filter(Boolean);
 }
 function currentTab(t){
   const tabs=tournamentTabs(t).map(x=>x[0]);
@@ -174,11 +179,14 @@ function renderTournament(){
   const context=active ? contextMarkup() : "";
   showContext($("#tournamentContext"),context);
   if(!t && viewedEdition){
+    const c=viewedCompetition();
     $("#tournamentHeadline").hidden=true;
     $("#tournamentTabs").innerHTML="";
-    $("#tournamentBody").innerHTML=`<div class="empty-card"><strong>Esta edição foi apagada</strong><small>As outras competições e temporadas continuam aqui.</small></div>`;
+    $("#tournamentBody").innerHTML=c ? `<div class="empty-card"><strong>Nenhuma edição encerrada</strong><small>Tabela, jogos e estatísticas aparecem aqui.</small></div>${historyMarkup(c,"settings")}`
+      : `<div class="empty-card"><strong>Esta edição foi apagada</strong><small>As outras competições e temporadas continuam aqui.</small></div>`;
     $("#tournamentDock").innerHTML=contextDock();
-    if(active) setHeader(currentSeason()?.name||"Campeonato","");
+    $("#menuButton").hidden=true;
+    if(active) setHeader(c?.name||currentSeason()?.name||"Campeonato","");
     return;
   }
   if(!t){
@@ -195,7 +203,9 @@ function renderTournament(){
   $("#tournamentHeadline").textContent=headline(t);
   $("#tournamentHeadline").hidden=tab==="champion" || !!context;
   $("#tournamentTabs").innerHTML=tabs.map(([id,name])=>`<button class="tab ${id===tab?"active":""}" data-tournament-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("");
-  $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,numbers:numbersMarkup}[tab](t);
+  $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,numbers:numbersMarkup,history:x=>historyMarkup(historyOf(x))}[tab](t);
+  const open=$("#tournamentTabs .active"), row=$("#tournamentTabs");
+  if(open) row.scrollLeft=open.offsetLeft-row.offsetLeft-(row.clientWidth-open.offsetWidth)/2;
   $("#tournamentDock").innerHTML=dockMarkup(t,tab);
   if(document.body.dataset.screen!=="season") $("#tournamentMenu").innerHTML=menuMarkup(t);
   if(tab==="champion") fitChampionName($("#tournamentBody"));
@@ -205,7 +215,9 @@ function simulateLabel(t){ return t.currentStage==="knockout" ? `Simular ${phase
 function dockMarkup(t,tab){
   if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="simulate-next">Só um jogo</button>`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
-  if(t.archived) return `${contextDock()}<button class="secondary" data-export="${image}">Baixar imagem</button>`;
+  const c=historyOf(t), save=`<button class="secondary" data-export="${image}">Baixar imagem</button>`;
+  if(c && !t.cfg.season && !leagueOf(c)) return competitionDock(c,save);
+  if(t.archived) return contextDock(save);
   return `${t.cfg.season?`<button class="primary" data-go="season">Voltar à temporada</button>`:`<button class="primary" data-go="create">Jogar outra edição</button>`}<button class="secondary" data-export="${image}">Baixar imagem</button>`;
 }
 function menuMarkup(t){
@@ -215,6 +227,7 @@ function menuMarkup(t){
     (t.league||t.groups.length)&&`<button data-export="table">Baixar imagem da tabela</button>`,
     t.knockout.length&&`<button data-export="bracket">Baixar imagem do mata-mata</button>`,
     !running&&`<button data-export="champion">Baixar imagem do campeão</button>`,
+    !running&&historyOf(t)&&!t.cfg.season&&!leagueOf(historyOf(t))&&`<button data-change-edition="${escapeAttr(historyOf(t).id)}">Nova edição com outros times ou regras</button>`,
     !t.archived&&`<button data-go="create">Criar outro torneio</button>`,
     !t.archived&&t.cfg.season&&`<button data-go="season">Ver a temporada</button>`,
     !t.archived&&!t.cfg.season&&`<button class="menu-danger" data-action="delete-tournament">Apagar este torneio</button>`

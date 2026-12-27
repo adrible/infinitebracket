@@ -39,21 +39,24 @@ function pool(){
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
-  tournament:["Torneio","home","tournament"], seasonCreate:["Criar temporadas","competitions","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], competitions:["Campeonatos","home","competitions"], competitionDetail:["Campeonato","competitions","competitions"],
+  tournament:["Torneio","home","tournament"], seasonCreate:["Criar campeonato","competitions","competitions"], seasonLink:["Temporadas","tournament","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], competitions:["Campeonatos","home","competitions"],
   teams:["Times","home","home"], settings:["Ajustes","home","settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
 function go(screen){
   let [title,back,tab]=SCREENS[screen];
   if(screen==="tournament"){
-    if(viewedEdition) [back,tab]=[seasonYear===null?"competitionDetail":"season","competitions"];
+    if(viewedEdition) [back,tab]=[seasonYear===null && !viewedEdition.before?"competitions":"season","competitions"];
     else if(openSeasonData()){ back="season"; currentSeasonId=data.openSeason.id; if(insideSeason) tab="competitions"; }
+    else if(insideSeason && data.activeTournament && historyOf(data.activeTournament)) [back,tab]=["competitions","competitions"];
   }
+  if(screen==="seasonCreate" && seasonDraft?.linked) back="seasonLink";
+  $("#competitionForm").hidden=true;
   if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
   $$(".nav-btn").forEach(b=>{ const on=b.dataset.go===tab; b.classList.toggle("active",on); b.toggleAttribute("aria-current",on); });
   $("#backButton").hidden=!back; $("#backButton").dataset.go=back||"home";
-  setHeader(screen==="competitionDetail" ? data.competitions.find(c=>c.id===currentCompetitionId)?.name||title : title,"");
+  setHeader(title,"");
   document.body.dataset.screen=screen;
   window.scrollTo(0,0);
   renderAll();
@@ -66,12 +69,15 @@ document.addEventListener("click", e=>{
     if(nav.id!=="backButton" && nav.dataset.go==="tournament"){ insideSeason=false; seasonYear=null; if(viewedEdition) resetTournamentView(); }
     go(nav.dataset.go); return;
   }
-  const comp = e.target.closest("[data-comp]"); if(comp){ showCompetitionTab("overview"); openCompetition(comp.dataset.comp); return; }
-  const quickComp = e.target.closest("#quickCreateCompetition"); if(quickComp){ $("#competitionForm").hidden=false; return; }
+  const comp = e.target.closest("[data-comp]"); if(comp){ openCompetition(comp.dataset.comp); return; }
+  if(e.target.closest("[data-new-competition]")){ go("competitions"); $("#competitionForm").hidden=false; $("#competitionForm").scrollIntoView({block:"center"}); return; }
+  const next=e.target.closest("[data-next-edition]"); if(next){ playNextEdition(data.competitions.find(c=>c.id===next.dataset.nextEdition)); return; }
+  const change=e.target.closest("[data-change-edition]"); if(change){ fillCreateForm(data.competitions.find(c=>c.id===change.dataset.changeEdition)); go("create"); return; }
+  const rename=e.target.closest("[data-rename-competition]"); if(rename){ const c=data.competitions.find(x=>x.id===rename.dataset.renameCompetition); renameCompetition(c,$("#editCompetitionName").value.trim()||c.name); save(); renderAll(); toast("Nome salvo."); return; }
   const remGroup=e.target.closest("[data-remove-from-group]"); if(remGroup){ manualGroups?.forEach(g=>{ const idx=g.findIndex(x=>x.id===remGroup.dataset.removeFromGroup); if(idx>=0) g.splice(idx,1); }); renderManualGroups(); return; }
   const sim = e.target.closest("[data-sim]"); if(sim){ simulateMatch(sim.dataset.sim); return; }
   const editMatch=e.target.closest("[data-edit-match]"); if(editMatch){ openManualResult(editMatch.dataset.editMatch); return; }
-  const delEdition = e.target.closest("[data-delete-edition]"); if(delEdition){ deleteEdition(delEdition.dataset.deleteEdition); return; }
+  const delEdition = e.target.closest("[data-delete-edition]"); if(delEdition){ deleteEdition(delEdition.dataset.of,delEdition.dataset.deleteEdition); return; }
   const delCompetition = e.target.closest("[data-delete-competition]"); if(delCompetition){ deleteCompetition(delCompetition.dataset.deleteCompetition); return; }
   const delCustom = e.target.closest("[data-delete-custom]"); if(delCustom){ deleteCustomTeam(Number(delCustom.dataset.deleteCustom)); return; }
   const delPack = e.target.closest("[data-delete-pack]"); if(delPack){ data.customPacks=(data.customPacks||[]).filter(p=>p.id!==delPack.dataset.deletePack); selectedPacks.delete(delPack.dataset.deletePack); dropMissingTeams(); save(); renderAll(); return; }
@@ -80,11 +86,11 @@ document.addEventListener("click", e=>{
 });
 
 function renderAll(){ renderBackup(); renderSeasons(); renderCompetitions(); renderCompetitionSelect(); updateSaveModeUI(); renderPacks(); renderSelected(); renderCustomTeams(); renderCustomPacks(); renderManualGroups(); toggleRuleVisibility(); renderFootballDataSettings(); renderTournament(); }
+// Edições avulsas só entram em campeonatos normais: os que têm temporadas criam as próprias.
 function renderCompetitionSelect(){
-  const select=$("#competitionSelect"); if(!select) return;
-  if(!data.competitions.length){ select.innerHTML=`<option value="">Nenhum campeonato criado</option>`; currentCompetitionId=null; updateSaveModeUI(); return; }
-  if(!currentCompetitionId || !data.competitions.some(c=>c.id===currentCompetitionId)) currentCompetitionId=data.competitions[0]?.id || null;
-  select.innerHTML = data.competitions.map(c=>`<option value="${escapeAttr(c.id)}" ${c.id===currentCompetitionId?"selected":""}>${escapeHtml(c.name)}</option>`).join("");
+  const select=$("#competitionSelect"), list=freeCompetitions();
+  const value=[currentCompetitionId,select.value].find(id=>list.some(c=>c.id===id)) || list[0]?.id;
+  select.innerHTML=list.length ? options(list.map(c=>[c.id,c.name]),value) : `<option value="">Nenhum campeonato criado</option>`;
   updateSaveModeUI();
 }
 function currentSaveMode(){ return document.querySelector('input[name="saveMode"]:checked')?.value || "single"; }
@@ -98,17 +104,25 @@ function updateSaveModeUI(){
   const nameInput=$("#championshipName");
   if(nameInput && !isHistory && !nameInput.value.trim()) nameInput.value="Liga Mundial";
 }
-function renderCompetitions(){
-  const html = data.competitions.map(c=>{
-    return `<div class="list-card competition-card"><button class="competition-open" data-comp="${escapeAttr(c.id)}"><div><strong>${escapeHtml(c.name)}</strong><small>${plural(c.editions.length,"edição","edições")}, maior campeão: ${escapeHtml(topChampionOf(c))}</small></div></button><div class="competition-actions"><button class="pill" data-comp="${escapeAttr(c.id)}">Abrir</button><button class="mini-danger" data-delete-competition="${escapeAttr(c.id)}">Apagar</button></div></div>`;
-  }).join("");
-  const homeHtml = data.competitions.map(c=>{ return `<button class="list-card" data-comp="${escapeAttr(c.id)}"><div><strong>${escapeHtml(c.name)}</strong><small>${plural(c.editions.length,"edição","edições")}, maior campeão: ${escapeHtml(topChampionOf(c))}</small></div><span class="pill">Abrir</span></button>`; }).join("");
-  const emptyHome = `<div class="empty-card"><strong>Nenhum campeonato criado</strong><small>Crie um campeonato na aba Campeonatos para guardar edições e estatísticas históricas.</small></div>`;
-  const emptyList = `<div class="empty-card clean-empty"><strong>Nenhum campeonato criado</strong><small>Toque em Novo campeonato para começar.</small></div>`;
-  $("#competitionList").innerHTML = html || emptyList;
-  $("#homeCompetitions").innerHTML = homeHtml || emptyHome;
+function competitionCard(attribute,id,crest,name,text){
+  return `<button class="list-card" ${attribute}="${escapeAttr(id)}">${crest?teamCrest(crest,34):""}<div class="grow"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text)}</small></div><span class="pill">Abrir</span></button>`;
 }
-function openCompetition(id){ currentCompetitionId=id; const c=data.competitions.find(x=>x.id===id); if(!c) return; $("#editCompetitionName").value=c.name; renderCompetitionDetail(c); go("competitionDetail"); }
+function leagueCard(s){
+  const t=s.tournaments[0], leader=t.league.table[0], round=seasonRound(s);
+  const text=seasonFinished(s) ? `terminada, campeão: ${t.champion}` : !seasonStarted(s) ? "por começar" : round===null ? "faltam as copas" : `rodada ${round} de ${seasonRounds(s)}${tournamentStarted(t)?`, líder: ${leader.name}`:""}`;
+  return competitionCard("data-season",s.id,leader,s.name,`Temporada ${s.number}, ${text}`);
+}
+function normalCard(c){
+  const live=liveEdition(c), top=topChampionOf(c);
+  const text=live ? `${live.cfg.seasonName||"Edição nova"} em andamento, ${statusLine(live).toLowerCase()}` : c.editions.length ? `${plural(c.editions.length,"edição","edições")}, maior campeão: ${top}` : "Nenhuma edição ainda";
+  return competitionCard("data-comp",c.id,c.editions.length?namedTeam(top):null,c.name,text);
+}
+// Uma lista só: cada liga com temporadas é um campeonato, com as divisões e copas dentro dela.
+function renderCompetitions(){
+  const cards=[...data.seasons.map(leagueCard),...freeCompetitions().map(normalCard)].join("");
+  const empty=`<div class="empty-card"><strong>Nenhum campeonato criado</strong><small>Um campeonato guarda as edições, as estatísticas e, se você quiser, as temporadas.</small></div>`;
+  $("#competitionList").innerHTML=$("#homeCompetitions").innerHTML=cards || empty;
+}
 
 function renderPacks(){
   $("#packList").innerHTML = Object.entries(allPacks()).map(([key,p])=>{ const sample=p.teams.slice(0,3).map(([name,,short,crest])=>teamCrest({name,short,crest},20)).join(""); return `<label class="pack"><input type="checkbox" data-pack="${escapeAttr(key)}" ${selectedPacks.has(key)?"checked":""}/><div><strong>${escapeHtml(p.name)}</strong><small>${p.teams.length} times</small><div class="pack-crest-sample">${sample}</div></div></label>`; }).join("");
@@ -435,7 +449,7 @@ function cfg(){
   const championshipName=(saveMode==="history" && selectedCompetition) ? selectedCompetition.name : (rawChampionshipName || "Liga Mundial");
   const customEditionName=optionValue("editionName","").trim();
   const divisionName=optionValue("divisionName","").trim();
-  const seasonName=customEditionName || "Temporada 1";
+  const seasonName=customEditionName || (saveMode==="history" && selectedCompetition ? nextEditionName(selectedCompetition) : "Temporada 1");
   const template=resolveCompetitionTemplate(championshipName);
   const temp={championshipName, divisionName, seasonName, customEditionName};
   return { id:uid(), name: autoEditionName(temp), championshipName, templateKey:template?.key||"", templateTitle:template?.title||"", customEditionName, seasonName, divisionName, divisionTier:optionValue("divisionTier","top"), promotedCount:getInputNumber("promotedCount",0), relegatedCount:getInputNumber("relegatedCount",0), saveMode, competitionId, format, teamCount, legs:$("#knockoutLegs").value, finalRule:$("#finalRule").value, upset:$("#upsetLevel").value, realism:$("#scoreRealism").value, extraTime:$("#extraTime").checked, penalties:$("#penalties").checked, awayGoals:$("#awayGoals").checked, leagueTurns:$("#leagueTurns").value, groupTurns:$("#groupTurns").value, groupCount, groupSize:copa48?4:selectedGroupSize, qualifiersPerGroup:getInputNumber("qualifiersPerGroup",2), bestExtraQualifiers:copa48?8:getInputNumber("bestExtraQualifiers",0), groupRelegatedCount:getInputNumber("groupRelegatedCount",0), bracketShuffle:$("#bracketShuffle").value, groupShuffle:$("#groupShuffle").value || "pots", tiePreset:$("#tiePreset")?.value || "brasileirao" };
@@ -601,34 +615,63 @@ function rankCard(title,obj,one,many,asc=false){ const rows=rankEntries(obj,asc)
 function feature(title,value,sub=""){ return `<div class="stat-card featured"><small>${title}</small><strong>${escapeHtml(value||"—")}</strong><span>${sub}</span></div>`; }
 function featureTeam(title,name){ return name==="—" ? feature(title,name) : `<div class="stat-card featured"><small>${title}</small><strong>${teamLink(namedTeam(name),26)}</strong></div>`; }
 function matchText(m){ return m?`${m.home} ${m.homeGoals} x ${m.awayGoals} ${m.away}`:"—"; }
-function renderCompetitionDetail(c){
-  const s=statsFor(c);
-  const hasFinals=s.matches.some(m=>isFinalStage(m.stage));
-  const hasLeague=(c.editions||[]).some(e=>e.format==="Pontos corridos" || e.leagueTable);
-  $("#competitionHero").innerHTML = [`<div class="stat"><small>Edições</small><strong>${s.editions.length}</strong></div>`,`<div class="stat"><small>Jogos salvos</small><strong>${s.matches.length}</strong></div>`,`<div class="stat"><small>Times</small><strong>${s.teams.length}</strong></div>`,`<div class="stat"><small>Maior campeão</small><strong>${escapeHtml(s.topChampion)}</strong></div>`].join("");
-  $("#overviewStats").innerHTML = [featureTeam("Maior campeão",s.topChampion),featureTeam("Vice-campeão",rankEntries(s.vices)[0]?.[0]||"—"),feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",rankCard("Maiores campeões",s.titles,"título","títulos"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):""].join("");
-  $("#rankingStats").innerHTML = [rankCard("Maiores campeões",s.titles,"título","títulos"),rankCard("Maiores vices",s.vices,"vice","vices"),hasFinals?rankCard("Mais finais",s.finals,"final","finais"):"",rankCard("Mais participações",s.parts,"participação","participações"),hasFinals?rankCard("Títulos nos pênaltis",s.pensTitles,"título","títulos"):"",hasLeague?rankCard("Mais pontos em ligas",s.leaguePoints,"ponto","pontos"):"",hasLeague?rankCard("Mais vitórias em ligas",s.leagueWins,"vitória","vitórias"):""].join("");
-  $("#teamStatsList").innerHTML = Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf).map(t=>`<div class="list-card"><div><strong>${teamLink(namedTeam(t.team))}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<div class="panel">Sem estatísticas de times.</div>`;
-  $("#recordStats").innerHTML = [feature("Maior goleada",matchText(s.biggestWin)),hasFinals?feature("Final com mais gols",matchText(s.finalGoals)):"",feature("Campeões invictos",[...new Set(s.undefeated)].slice(0,5).join(", ")||"—"),hasLeague?rankCard("Melhor ataque em ligas",s.leagueGF,"gol","gols"):"",hasLeague?rankCard("Menos gols sofridos em ligas",s.leagueDefense,"gol sofrido","gols sofridos",true):""].join("");
-  $("#editionList").innerHTML = [...(c.editions||[])].reverse().map(e=>`<div class="list-card edition">${teamCrest(namedTeam(e.champion),34)}<div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.format)}, campeão: ${escapeHtml(e.champion)}</small><small>${(e.teams||[]).length} times, ${plural((e.games||e.matches||[]).length,"jogo","jogos")}</small></div><div class="competition-actions"><button class="pill" data-open-edition="${escapeAttr(e.id)}">Abrir</button><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}">Apagar</button></div></div>`).join("") || `<div class="panel">Sem edições ainda.</div>`;
+function deleteEdition(competitionId,id){
+  const c=data.competitions.find(x=>x.id===competitionId); if(!c || !confirm("Apagar esta edição?")) return;
+  c.editions=c.editions.filter(e=>e.id!==id); save();
+  // Se era a edição aberta, mostra o que sobrou do campeonato.
+  if(viewedEdition?.editionId===id && !leagueOf(c)){ const tab=tournamentTab; openCompetition(c.id); tournamentTab=tab; }
+  renderAll();
 }
-
-function deleteEdition(id){ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; if(confirm("Apagar esta edição?")){ c.editions=c.editions.filter(e=>e.id!==id); save(); renderCompetitionDetail(c); renderCompetitions(); } }
-function deleteCompetition(id=currentCompetitionId){
+function deleteCompetition(id){
   const c=data.competitions.find(x=>x.id===id); if(!c) return;
   const running=runningTournamentsOf(c).length ? "\n\nHá um torneio deste campeonato em andamento. Quando ele terminar, o campeonato volta só com a edição nova." : "";
   if(confirm(`Apagar o campeonato "${c.name}" e todas as edições?${running}`)){
     data.competitions=data.competitions.filter(x=>x.id!==c.id);
-    if(currentCompetitionId===c.id) currentCompetitionId=data.competitions[0]?.id || null;
-    save(); renderAll(); go("competitions");
+    if(currentCompetitionId===c.id) currentCompetitionId=null;
+    resetTournamentView(); save(); go("competitions");
   }
 }
+
+// ---------- Outra edição de um campeonato ----------
+const RULE_FIELDS={format:"formatSelect",teamCount:"teamCount",legs:"knockoutLegs",upset:"upsetLevel",realism:"scoreRealism"};
+const RULE_CHECKS=["extraTime","penalties","awayGoals"];
+// Preenche a tela Criar com as regras e os times da última edição.
+function fillCreateForm(c){
+  const e=c.editions.at(-1);
+  $('input[name="saveMode"][value="history"]').checked=true;
+  currentCompetitionId=c.id; renderCompetitionSelect();
+  if(!e || (e.teams||[]).length<2){ autoApplyCompetitionTemplate(); return false; }
+  const rules=editionRules(c,e), known=new Map([...Object.values(allPacks()).flatMap(p=>p.teams.map(([name,power,short,crest])=>team(name,power,p.name,short,crest))),...data.customTeams].map(t=>[t.name,t]));
+  setIfExists("formatSelect",rules.format); refreshTeamCountOptions();
+  Object.entries(rules).forEach(([k,v])=>RULE_CHECKS.includes(k) ? setCheckedIfExists(k,v) : setIfExists(RULE_FIELDS[k]||k,v));
+  setIfExists("divisionName",rules.divisionName||"");
+  setIfExists("editionName",nextEditionName(c));
+  // Marca os pacotes de onde os times vieram, para dar para trocar um ou outro.
+  const missing=new Set(e.teams);
+  selectedPacks=new Set();
+  Object.entries(allPacks()).forEach(([k,p])=>{ const own=p.teams.map(x=>x[0]).filter(x=>missing.has(x)); if(own.length){ selectedPacks.add(k); own.forEach(x=>missing.delete(x)); } });
+  selectedTeams=e.teams.map(name=>({...(known.get(name)||team(name,70))}));
+  manualGroups=null; previewOrder=null;
+  lastAppliedCompetitionTemplate=resolveCompetitionTemplate(c.name)?.key||"";
+  toggleRuleVisibility();
+  return true;
+}
+function playNextEdition(c){
+  if(!fillCreateForm(c)){ go("create"); return; }
+  insideSeason=true; seasonYear=null;
+  generateTournament();
+  $("#editionName").value="";
+}
+
 function deleteCustomTeam(index){ if(confirm("Apagar este time criado?")){ data.customTeams.splice(index,1); dropMissingTeams(); save(); renderAll(); } }
 
-$("#toggleCompetitionForm").onclick=()=>$("#competitionForm").hidden=!$("#competitionForm").hidden;
-$("#saveCompetition").onclick=()=>{ const name=$("#newCompetitionName").value.trim(); if(!name) return; const c={id:uid(),name,editions:[]}; data.competitions.push(c); currentCompetitionId=c.id; renderCompetitionSelect(); $("#newCompetitionName").value=""; $("#competitionForm").hidden=true; save(); renderAll(); };
-$("#renameCompetition").onclick=()=>{ const c=data.competitions.find(x=>x.id===currentCompetitionId); if(!c) return; renameCompetition(c,$("#editCompetitionName").value.trim()||c.name); save(); openCompetition(c.id); };
-$("#deleteCompetition").onclick=()=>deleteCompetition(currentCompetitionId);
+$("#toggleCompetitionForm").onclick=()=>{ $("#competitionForm").hidden=!$("#competitionForm").hidden; };
+$("#saveCompetition").onclick=()=>{
+  const name=$("#newCompetitionName").value.trim(); if(!name){ alert("Dê um nome para o campeonato."); return; }
+  const c={id:uid(),name,editions:[]};
+  data.competitions.push(c); $("#newCompetitionName").value="";
+  save(); openCompetition(c.id);
+};
 $("#addCustomTeam").onclick=addCustomTeam;
 const bind=(sel,ev,fn)=>{ const el=$(sel); if(el) el[ev]=fn; };
 bind("#pickStrongest","onclick",pickStrongest); bind("#pickRandom","onclick",pickRandom); bind("#pickBalanced","onclick",pickBalanced);
@@ -654,12 +697,6 @@ document.addEventListener("change",e=>{
   if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName"].includes(e.target.id)){ if(["groupSize","groupCount"].includes(e.target.id)) clearManualGroupsIfAny(); renderSelected(); }
   if(e.target.id==="championshipName"){ renderCompetitionTemplateSuggestion(); }
 });
-function showCompetitionTab(name){
-  $$('#competitionDetail .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
-  $$('#competitionDetail .tab-page').forEach(p=>p.classList.toggle('active',p.id===`${name}Tab`));
-}
-$$('#competitionDetail .tab').forEach(t=>t.onclick=()=>showCompetitionTab(t.dataset.tab));
-
 $$('input[name="saveMode"]').forEach(r=>r.onchange=()=>{ updateSaveModeUI(); renderCompetitionTemplateSuggestion(); autoApplyCompetitionTemplate(); renderSelected(); renderDrawPreview(); });
 
 bind("#addCustomPack","onclick",addCustomPack);

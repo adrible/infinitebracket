@@ -66,3 +66,30 @@ function seasonParts(s,number){
   const h=number===s.number ? null : s.history.find(x=>x.number===number);
   return h ? [...h.divisions,...(h.cups||[])].map(x=>x.name) : [...s.divisions,...s.cups].map(x=>x.name);
 }
+
+// ---------- Jogar outra edição ----------
+const RULES=["format","teamCount","legs","finalRule","upset","realism","extraTime","penalties","awayGoals","leagueTurns","groupTurns","groupCount","groupSize","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","bracketShuffle","groupShuffle","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName"];
+function rulesOf(cfg){ return Object.fromEntries(RULES.filter(k=>cfg[k]!==undefined && cfg[k]!=="").map(k=>[k,cfg[k]])); }
+// Edições antigas não guardavam as regras: elas saem da forma dos jogos.
+function editionRules(c,e){
+  if(e.rules) return e.rules;
+  const t=editionTournament(c,e), {divisionTier,promotedCount,relegatedCount,divisionName,legs,tiePreset}=t.cfg;
+  const twice=(matches,n)=>matches>n*(n-1)/2 ? "double" : "single";
+  const rules={teamCount:t.teams.length,legs,tiePreset,divisionTier,promotedCount,relegatedCount,divisionName};
+  if(t.groups.length){
+    const inside=t.groups.map(g=>g.table.filter(x=>t.advanced.has(x.id)).length), per=Math.max(1,Math.min(...inside)), g=t.groups[0];
+    return {...rules,format:"groups",groupCount:t.groups.length,groupSize:Math.max(...t.groups.map(x=>x.teams.length)),groupTurns:twice(g.matches.length,g.teams.length),qualifiersPerGroup:per,bestExtraQualifiers:Math.max(0,t.advanced.size-per*t.groups.length)};
+  }
+  if(t.league) return {...rules,format:"league",leagueTurns:twice(t.league.rounds.flatMap(r=>r.matches).length,t.teams.length)};
+  return {...rules,format:"playoffs"};
+}
+function editionLabel(e){ return `${e.name||""}`.split(" — ").at(-1); }
+// [[id, nome]], na ordem. Nomes repetidos viram "Edição 1", "Edição 2".
+function editionLabels(c){
+  const names=c.editions.map(editionLabel);
+  return c.editions.map((e,i)=>[e.id,names[i] && names.filter(x=>x===names[i]).length===1 ? names[i] : `Edição ${i+1}`]);
+}
+function nextEditionName(c){
+  const names=editionLabels(c).map(x=>x[1]), next=names.at(-1)?.replace(/\d+$/,n=>Number(n)+1);
+  return next && next!==names.at(-1) && !names.includes(next) && !c.editions.some(e=>editionLabel(e)===next) ? next : `Edição ${c.editions.length+1}`;
+}

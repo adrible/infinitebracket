@@ -1,4 +1,13 @@
-# Brocket 0.16.0
+# Brocket 0.17.0
+
+## 0.17.0
+
+- Campeonatos: uma lista só. As temporadas passam a ser uma parte opcional de cada campeonato, e a área separada deixa de existir.
+- Ligar temporadas: depois de encerrar uma edição em pontos corridos, a próxima já vale como temporada, com os mesmos times. Acesso e rebaixamento, copas e força dos times são opções separadas.
+- Desligar temporadas: o campeonato volta ao normal e guarda as edições encerradas. Ligar de novo continua de onde parou. Se a temporada estiver pela metade, o Brocket avisa antes.
+- Cada campeonato abre direto na edição mais recente, com as outras nas setas do alto. Resumo, rankings, times, recordes, edições e ajustes ficam na aba Histórico.
+- "Jogar edição" começa a próxima edição com as mesmas regras e os mesmos times. Para mudar, use "Nova edição com outros times ou regras" no menu "...".
+- Dados: nada do que está salvo muda. As ligas criadas antes aparecem como campeonatos com temporadas ligadas, na mesma temporada e rodada.
 
 ## 0.16.0
 

@@ -27,6 +27,42 @@ function championsMarkup(s){
   }).join("")}</section>`).join("")}</div>`;
 }
 
+// ---------- Aba Histórico de um campeonato ----------
+const HISTORY_TABS=[["overview","Resumo"],["rankings","Rankings"],["teams","Times"],["records","Recordes"],["editions","Edições"],["settings","Ajustes"]];
+function historyMarkup(c,only=""){
+  const tab=only || historyTab;
+  const chips=only ? "" : `<div class="chips">${HISTORY_TABS.map(([id,name])=>`<button class="chip ${id===tab?"active":""}" data-history-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("")}</div>`;
+  if(tab==="settings") return `${chips}<div class="history">${historySettings(c)}</div>`;
+  if(tab==="editions") return `${chips}<div class="list">${historyEditions(c)}</div>`;
+  return `${chips}<div class="history">${{overview:historyOverview,rankings:historyRankings,teams:historyTeams,records:historyRecords}[tab](statsFor(c))}</div>`;
+}
+const hasFinals=s=>s.matches.some(m=>isFinalStage(m.stage)), hasLeague=s=>s.editions.some(e=>e.format==="Pontos corridos" || e.leagueTable);
+const statGrid=cards=>`<div class="stat-grid">${cards.filter(Boolean).join("")}</div>`;
+function historyOverview(s){
+  const stat=(name,value)=>`<div class="stat"><small>${name}</small><strong>${escapeHtml(value)}</strong></div>`;
+  return `<div class="hero-stats">${stat("Edições",s.editions.length)}${stat("Jogos salvos",s.matches.length)}${stat("Times",s.teams.length)}${stat("Maior campeão",s.topChampion)}</div>`+statGrid([featureTeam("Maior campeão",s.topChampion),featureTeam("Vice-campeão",rankEntries(s.vices)[0]?.[0]||"—"),feature("Maior goleada",matchText(s.biggestWin)),hasFinals(s)&&feature("Final com mais gols",matchText(s.finalGoals)),rankCard("Maiores campeões",s.titles,"título","títulos"),hasFinals(s)&&rankCard("Mais finais",s.finals,"final","finais")]);
+}
+function historyRankings(s){
+  const cup=hasFinals(s), league=hasLeague(s);
+  return statGrid([rankCard("Maiores campeões",s.titles,"título","títulos"),rankCard("Maiores vices",s.vices,"vice","vices"),cup&&rankCard("Mais finais",s.finals,"final","finais"),rankCard("Mais participações",s.parts,"participação","participações"),cup&&rankCard("Títulos nos pênaltis",s.pensTitles,"título","títulos"),league&&rankCard("Mais pontos em ligas",s.leaguePoints,"ponto","pontos"),league&&rankCard("Mais vitórias em ligas",s.leagueWins,"vitória","vitórias")]);
+}
+function historyTeams(s){
+  const rows=Object.values(s.teamStats).sort((a,b)=>b.titles-a.titles||b.points-a.points||b.gd-a.gd||b.gf-a.gf);
+  return `<div class="list">${rows.map(t=>`<div class="list-card"><div><strong>${teamLink(namedTeam(t.team))}</strong><small>${plural(t.titles,"título","títulos")}, ${plural(t.vices,"vice","vices")}, ${plural(t.parts,"participação","participações")}</small><small>${plural(t.played,"jogo","jogos")}: ${plural(t.w,"vitória","vitórias")}, ${plural(t.d,"empate","empates")}, ${plural(t.l,"derrota","derrotas")}. ${plural(t.gf,"gol feito","gols feitos")}, ${t.ga} sofridos</small></div><span class="pill">${plural(t.points,"ponto","pontos")}</span></div>`).join("") || `<small class="muted">Sem dados ainda.</small>`}</div>`;
+}
+function historyRecords(s){
+  const league=hasLeague(s);
+  return statGrid([feature("Maior goleada",matchText(s.biggestWin)),hasFinals(s)&&feature("Final com mais gols",matchText(s.finalGoals)),feature("Campeões invictos",[...new Set(s.undefeated)].slice(0,5).join(", ")||"—"),league&&rankCard("Melhor ataque em ligas",s.leagueGF,"gol","gols"),league&&rankCard("Menos gols sofridos em ligas",s.leagueDefense,"gol sofrido","gols sofridos",true)]);
+}
+function historyEditions(c){
+  const labels=new Map(editionLabels(c));
+  return [...c.editions].reverse().map(e=>`<div class="list-card edition">${teamCrest(namedTeam(e.champion),34)}<div><strong>${escapeHtml(labels.get(e.id))}</strong><small>${escapeHtml(e.format||"")}${e.champion?`, campeão: ${escapeHtml(e.champion)}`:""}</small><small>${plural((e.teams||[]).length,"time","times")}, ${plural((e.games||e.matches||[]).length,"jogo","jogos")}</small></div><div class="competition-actions"><button class="pill" data-open-edition="${escapeAttr(e.id)}" data-of="${escapeAttr(c.id)}">Abrir</button><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}" data-of="${escapeAttr(c.id)}">Apagar</button></div></div>`).join("") || `<small class="muted">Nenhuma edição encerrada.</small>`;
+}
+function historySettings(c){
+  return `<div class="panel"><label>Nome<input id="editCompetitionName" value="${escapeAttr(c.name)}" /></label><button class="primary" data-rename-competition="${escapeAttr(c.id)}">Salvar nome</button></div>
+  <div class="danger-zone"><strong>Apagar ${escapeHtml(c.name)}</strong><small>Remove todas as edições e estatísticas ${leagueOf(c)?"desta competição":"deste campeonato"}.</small><button class="danger" data-delete-competition="${escapeAttr(c.id)}">Apagar</button></div>`;
+}
+
 // ---------- Página do time ----------
 function campaignResult(c){
   if(c.champion) return c.position?"1º":"Campeão";
@@ -72,6 +108,7 @@ function renderTeamPage(){
 }
 
 document.addEventListener("click",e=>{
+  const history=e.target.closest("[data-history-tab]"); if(history){ historyTab=history.dataset.historyTab; const x=history.parentElement.scrollLeft; renderTournament(); $("#tournamentBody .chips").scrollLeft=x; return; }
   if(e.target.closest("[data-team-all]")){ teamPageAll=true; renderTeamPage(); return; }
   const el=e.target.closest("[data-team]");
   if(el && !e.target.closest("button,a,label,input")) openTeam(el.dataset.team);

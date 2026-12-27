@@ -75,8 +75,6 @@ small{font-size:13px;color:var(--mute)}
 .tabs:empty{display:none}
 .tab{flex:1 0 auto;min-height:44px;padding:0 10px;font-weight:600;font-size:16px;border-radius:4px 4px 0 0}
 .tab.active{background:var(--chalk);color:var(--board)}
-.tab-page{display:none}
-.tab-page.active{display:grid;gap:14px}
 #tournamentBody{padding-top:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none}
 .chip{flex:none;min-height:44px;padding:0 16px;border-radius:4px;font-weight:600;background:var(--field-dark)}
@@ -289,6 +287,14 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .year+.year{margin-top:18px}
 .year .list-card{min-height:50px}
 .year p{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.edition>div:nth-of-type(1){flex:1;min-width:0}
+.edition .competition-actions{flex:none}
+@media(max-width:350px){.edition .competition-actions{flex-direction:column;align-items:stretch}}
+#seasonLink.active{padding-bottom:calc(var(--dock) + 8px)}
+.option{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.option strong{display:block;font:600 22px/1.05 var(--display)}
+.link.start{justify-self:start;align-self:flex-start}
+.history{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .crest-row{display:flex;flex-wrap:wrap;gap:10px 14px;padding:4px 0 8px}
 .form-grid .full{grid-column:1/-1}
 
@@ -345,7 +351,6 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .rank-team i{flex:none;min-width:14px;font-style:normal;color:var(--mute)}
 .stat-card.featured .team-name{font-size:28px;font-weight:700}
 .list-card strong .team-name{font-size:22px}
-.edition>div{flex:1}
 .stat-card.featured{display:grid;gap:3px}
 .stat-card.featured strong{font:700 28px/1 var(--display)}
 .danger-zone{display:grid;gap:8px;padding:14px;border:2px solid var(--red);border-radius:6px}
@@ -365,7 +370,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .export-champion header strong{font-size:28px}
 
 /* Celular */
-@media (max-width:480px){ .final-side strong{font-size:22px} .tree-final{padding:8px 10px} .final-side{gap:6px} .tab{padding:0 7px} #competitionDetail .tab{padding:0 5px;font-size:14.5px} }
+@media (max-width:480px){ .final-side strong{font-size:22px} .tree-final{padding:8px 10px} .final-side{gap:6px} .tab{padding:0 7px} }
 @media (max-width:359px){ .game .crest{max-width:18px;max-height:20px} }
 
 /* Celular estreito */
