@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -954,4 +954,52 @@ test("supercopa: entra em uma liga que já existe sem mudar resultados, e uma ve
   assert.equal(z.addCups(q,{super:{on:true,name:"Supercopa"}}).error,undefined);
   assert.equal(JSON.stringify(q.cups.slice(0,2)),ids3); assert.equal(q.cups[2].ids.length,64); assert.equal(q.tournaments[5].knockout[0].name,"Fase 64");
   z.simulateSeason(q); assert.ok(z.advanceSeason(q)); assert.equal(q.history[0].cups.length,3);
+});
+
+// ---------- Apagar (0.24.0) ----------
+function withEdition(finished=true){
+  const x=brocket(), c={id:"c1",name:"Copa Teste",editions:[]}, t=create("playoffs",4,{saveMode:"history",competitionId:"c1",championshipName:"Copa Teste",name:"Copa Teste"});
+  x.data.competitions.push(c,{id:"c2",name:"Outra",editions:[{id:"e2",name:"Outra",teams:[]}]}); x.data.activeTournament=t;
+  if(finished){ x.playAll(t); x.saveEdition(t); }
+  return {x,c,t};
+}
+test("apagar um campeonato leva junto o torneio aberto dele",()=>{
+  for(const finished of [true,false]){
+    const {x,c}=withEdition(finished);
+    x.removeCompetition(c);
+    assert.equal(x.data.activeTournament,null);
+    assert.deepEqual([...x.data.competitions.map(k=>k.id)],["c2"]);
+  }
+});
+test("apagar um campeonato não mexe em um torneio de fora dele",()=>{
+  const {x,t}=withEdition();
+  x.removeCompetition(x.data.competitions[1]);
+  assert.equal(x.data.activeTournament,t);
+  t.cfg.saveMode="single";
+  x.removeCompetition(x.data.competitions[0]);
+  assert.equal(x.data.activeTournament,t);
+});
+test("apagar uma edição leva junto só o torneio que a criou",()=>{
+  const {x,c,t}=withEdition();
+  c.editions.push({id:"velha",name:"Velha",teams:[]});
+  x.removeEdition(c,"velha");
+  assert.equal(x.data.activeTournament,t);
+  x.removeEdition(c,t.editionId);
+  assert.equal(x.data.activeTournament,null);
+  assert.equal(c.editions.length,0);
+});
+test("apagar as edições de uma divisão mantém a liga, e apagar a liga leva tudo dela",()=>{
+  const {x}=withEdition(), s=x.createSeasons({...x.SEASON_PRESET,number:1}).season;
+  x.simulateSeason(s);
+  const c=x.data.competitions.find(k=>k.id===s.divisions[0].competitionId);
+  assert.equal(c.editions.length,1);
+  x.removeCompetition(c);
+  assert.equal(c.editions.length,0);
+  assert.equal(x.leagueOf(c),s);
+  x.data.openSeason={id:s.id,division:0};
+  x.removeSeason(s);
+  assert.equal(x.data.seasons.length,0);
+  assert.equal(x.data.openSeason,null);
+  assert.deepEqual([...x.data.competitions.map(k=>k.id)],["c1","c2"]);
+  assert.ok(x.data.activeTournament);
 });

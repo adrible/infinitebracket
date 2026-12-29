@@ -79,6 +79,7 @@ document.addEventListener("click", e=>{
   const editMatch=e.target.closest("[data-edit-match]"); if(editMatch){ openManualResult(editMatch.dataset.editMatch); return; }
   const delEdition = e.target.closest("[data-delete-edition]"); if(delEdition){ deleteEdition(delEdition.dataset.of,delEdition.dataset.deleteEdition); return; }
   const delCompetition = e.target.closest("[data-delete-competition]"); if(delCompetition){ deleteCompetition(delCompetition.dataset.deleteCompetition); return; }
+  const delSeason = e.target.closest("[data-delete-season]"); if(delSeason){ deleteSeason(delSeason.dataset.deleteSeason); return; }
   const delCustom = e.target.closest("[data-delete-custom]"); if(delCustom){ deleteCustomTeam(Number(delCustom.dataset.deleteCustom)); return; }
   const delPack = e.target.closest("[data-delete-pack]"); if(delPack){ data.customPacks=(data.customPacks||[]).filter(p=>p.id!==delPack.dataset.deletePack); selectedPacks.delete(delPack.dataset.deletePack); dropMissingTeams(); save(); renderAll(); return; }
   const toggleTeam = e.target.closest("[data-toggle-team]"); if(toggleTeam){ const id=toggleTeam.dataset.toggleTeam; const t=pool().find(x=>x.id===id); if(!t) return; isSelected(id)?removeTeam(id):addTeam(t); renderSelected(); return; }
@@ -117,11 +118,16 @@ function normalCard(c){
   const text=live ? `${live.cfg.seasonName||"Edição nova"} em andamento, ${statusLine(live).toLowerCase()}` : c.editions.length ? `${plural(c.editions.length,"edição","edições")}, maior campeão: ${top}` : "Nenhuma edição ainda";
   return competitionCard("data-comp",c.id,c.editions.length?namedTeam(top):null,c.name,text);
 }
+// Um cartão de lista com o botão de apagar ao lado.
+function deletableRow(card,attribute,name){
+  return `<div class="list-row">${card}<button class="icon-btn trash" ${attribute} aria-label="Apagar ${escapeAttr(name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>`;
+}
 // Uma lista só: cada liga com temporadas é um campeonato, com as divisões e copas dentro dela.
 function renderCompetitions(){
-  const cards=[...data.seasons.map(leagueCard),...freeCompetitions().map(normalCard)].join("");
+  const cards=[...data.seasons.map(s=>[leagueCard(s),`data-delete-season="${escapeAttr(s.id)}"`,s.name]),...freeCompetitions().map(c=>[normalCard(c),`data-delete-competition="${escapeAttr(c.id)}"`,c.name])];
   const empty=`<div class="empty-card"><strong>Nenhum campeonato criado</strong><small>Um campeonato guarda as edições, as estatísticas e, se você quiser, as temporadas.</small></div>`;
-  $("#competitionList").innerHTML=$("#homeCompetitions").innerHTML=cards || empty;
+  $("#homeCompetitions").innerHTML=cards.map(x=>x[0]).join("") || empty;
+  $("#competitionList").innerHTML=cards.map(x=>deletableRow(...x)).join("") || empty;
 }
 
 function renderPacks(){
@@ -560,18 +566,17 @@ function renderManualGroups(){
 function autoFillManualGroups(){ const c=cfg(); manualGroups=splitIntoGroups(getPreviewOrder(c).slice(0,c.teamCount),c.groupCount||1); renderManualGroups(); }
 function clearManualGroups(){ manualGroups=null; renderManualGroups(); }
 
+// Apaga o torneio aberto fora das temporadas. Se ele já virou edição de um campeonato, a edição sai junto.
 function deleteActiveTournament(){
-  if(!data.activeTournament){
-    toast("Não há torneio atual para apagar.");
-    return;
-  }
-  const ok=confirm("Tem certeza que deseja apagar o torneio atual? Isso não apaga campeonatos, edições nem times personalizados.");
-  if(!ok) return;
+  const t=data.activeTournament; if(!t) return;
+  const c=historyOf(t), e=savedEdition(t), name=t.cfg.championshipName||t.cfg.name;
+  const text=e ? `Apagar esta edição de "${c.name}"?\n\nOs resultados dela saem também das estatísticas. O campeonato continua na lista.`
+    : c ? `Apagar a edição em andamento de "${c.name}"?\n\nO campeonato e as edições encerradas continuam.` : `Apagar o torneio "${name}"?`;
+  if(!confirm(text)) return;
+  if(e) removeEdition(c,e.id);
   data.activeTournament=null;
-  resetTournamentView();
-  save();
-  toast("Torneio atual apagado.");
-  go("home");
+  resetTournamentView(); save(); go("home");
+  toast(c ? "Edição apagada." : "Torneio apagado.");
 }
 
 function openManualResult(id){
@@ -621,20 +626,32 @@ function feature(title,value,sub=""){ return `<div class="stat-card featured"><s
 function featureTeam(title,name){ return name==="—" ? feature(title,name) : `<div class="stat-card featured"><small>${title}</small><strong>${teamLink(namedTeam(name),26)}</strong></div>`; }
 function matchText(m){ return m?`${m.home} ${m.homeGoals} x ${m.awayGoals} ${m.away}`:"—"; }
 function deleteEdition(competitionId,id){
-  const c=data.competitions.find(x=>x.id===competitionId); if(!c || !confirm("Apagar esta edição?")) return;
-  c.editions=c.editions.filter(e=>e.id!==id); save();
-  // Se era a edição aberta, mostra o que sobrou do campeonato.
-  if(viewedEdition?.editionId===id && !leagueOf(c)){ const tab=tournamentTab; openCompetition(c.id); tournamentTab=tab; }
-  renderAll();
+  const c=data.competitions.find(x=>x.id===competitionId); if(!c || !confirm("Apagar esta edição? Os resultados dela saem também das estatísticas.")) return;
+  // Se era a edição na tela, mostra o que sobrou do campeonato.
+  const shown=viewedEdition ? viewedEdition.editionId===id : !openSeasonData() && data.activeTournament?.editionId===id;
+  removeEdition(c,id); save();
+  if(shown && !leagueOf(c)){ const tab=tournamentTab; openCompetition(c.id); tournamentTab=tab; }
+  renderAll(); toast("Edição apagada.");
 }
 function deleteCompetition(id){
   const c=data.competitions.find(x=>x.id===id); if(!c) return;
-  const running=runningTournamentsOf(c).length ? "\n\nHá um torneio deste campeonato em andamento. Quando ele terminar, o campeonato volta só com a edição nova." : "";
-  if(confirm(`Apagar o campeonato "${c.name}" e todas as edições?${running}`)){
-    data.competitions=data.competitions.filter(x=>x.id!==c.id);
-    if(currentCompetitionId===c.id) currentCompetitionId=null;
-    resetTournamentView(); save(); go("competitions");
+  const league=leagueOf(c);
+  if(league){
+    if(!confirm(`Apagar todas as edições encerradas de "${c.name}"?\n\nA competição continua em "${league.name}".`)) return;
+    removeCompetition(c); save(); renderAll(); toast("Edições apagadas.");
+    return;
   }
+  const extra=[runningTournamentsOf(c).length&&"A edição em andamento também será apagada.",c.paused&&"As temporadas desligadas dele também, e não dará para ligar de novo."].filter(Boolean).join(" ");
+  if(!confirm(`Apagar o campeonato "${c.name}" e todas as edições?${extra?`\n\n${extra}`:""}`)) return;
+  removeCompetition(c);
+  if(currentCompetitionId===c.id) currentCompetitionId=null;
+  resetTournamentView(); save(); go("competitions"); toast("Campeonato apagado.");
+}
+function deleteSeason(id){
+  const s=data.seasons.find(x=>x.id===id); if(!s) return;
+  if(!confirm(`Apagar "${s.name}" inteiro? Todas as divisões, copas, edições e estatísticas dele serão perdidas.`)) return;
+  removeSeason(s);
+  leaveSeason(s); save(); go("competitions"); toast("Campeonato apagado.");
 }
 
 // ---------- Outra edição de um campeonato ----------

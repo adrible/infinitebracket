@@ -232,7 +232,7 @@ function dockMarkup(t,tab){
   return `${t.cfg.season?`<button class="primary" data-go="season">Voltar à temporada</button>`:`<button class="primary" data-go="create">Jogar outra edição</button>`}<button class="secondary" data-export="${image}">Baixar imagem</button>`;
 }
 function menuMarkup(t){
-  const running=t.status!=="finished";
+  const running=t.status!=="finished", c=!t.cfg.season && historyOf(t), own=c && !leagueOf(c);
   return [
     running&&`<button data-action="simulate-all">Simular tudo até o fim</button>`,
     (t.league||t.groups.length)&&`<button data-export="table">Baixar imagem da tabela</button>`,
@@ -241,7 +241,9 @@ function menuMarkup(t){
     !running&&historyOf(t)&&!t.cfg.season&&!leagueOf(historyOf(t))&&`<button data-change-edition="${escapeAttr(historyOf(t).id)}">Nova edição com outros times ou regras</button>`,
     !t.archived&&`<button data-go="create">Criar outro torneio</button>`,
     !t.archived&&t.cfg.season&&`<button data-go="season">Ver a temporada</button>`,
-    !t.archived&&!t.cfg.season&&`<button class="menu-danger" data-action="delete-tournament">Apagar este torneio</button>`
+    !t.archived&&!t.cfg.season&&`<button class="menu-danger" data-action="delete-tournament">${c?"Apagar esta edição":"Apagar este torneio"}</button>`,
+    t.archived&&own&&`<button class="menu-danger" data-delete-edition="${escapeAttr(viewedEdition.editionId)}" data-of="${escapeAttr(c.id)}">Apagar esta edição</button>`,
+    own&&`<button class="menu-danger" data-delete-competition="${escapeAttr(c.id)}">Apagar campeonato</button>`
   ].filter(Boolean).join("");
 }
 function toggleMenu(open){
@@ -254,7 +256,7 @@ function renderHomeCurrent(t){
   const m=nextPlayable(t), [home,away]=m ? hasScore(m) ? [m.away,m.home] : [m.home,m.away] : [], single=openSeasonData() && data.activeTournament;
   box.innerHTML=`<h2 class="headline">${escapeHtml(headline(t))}</h2><button class="next-match" data-go="tournament"><small>${escapeHtml(t.cfg.championshipName||t.cfg.name)}, ${escapeHtml(statusLine(t).toLowerCase())}</small>${m
     ? `<span class="next-side">${teamCrest(home,44)}<strong>${escapeHtml(home.name)}</strong></span><span class="next-score"><b class="tile big"></b>x<b class="tile big"></b></span><span class="next-side">${teamCrest(away,44)}<strong>${escapeHtml(away.name)}</strong></span>`
-    : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>${single?`<button class="list-card" data-open-single><div class="grow"><strong>${escapeHtml(single.cfg.championshipName||single.cfg.name)}</strong><small>Torneio único, ${escapeHtml(statusLine(single).toLowerCase())}</small></div><span class="pill">Abrir</span></button>`:""}`;
+    : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>${t.cfg.season?"":`<button class="link delete-current" data-action="delete-tournament">${historyOf(t)?"Apagar esta edição":"Apagar este torneio"}</button>`}${single?deletableRow(`<button class="list-card" data-open-single><div class="grow"><strong>${escapeHtml(single.cfg.championshipName||single.cfg.name)}</strong><small>Torneio único, ${escapeHtml(statusLine(single).toLowerCase())}</small></div><span class="pill">Abrir</span></button>`,`data-action="delete-tournament"`,single.cfg.championshipName||single.cfg.name):""}`;
 }
 
 // ---------- Tabela ----------
