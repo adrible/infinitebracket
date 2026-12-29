@@ -215,7 +215,7 @@ function startSeason(s){
   });
   s.cups.forEach((c,i)=>s.tournaments.push(startCup(s,i)));
 }
-function tournamentStarted(t){ return allTournamentMatches(t).some(m=>m.played); }
+function tournamentStarted(t){ return allTournamentMatches(t).some(hasScore); }
 function leagueTournaments(s){ return s.tournaments.slice(0,s.divisions.length); }
 function seasonFinished(s){ return s.tournaments.every(t=>t.status==="finished"); }
 function seasonStarted(s){ return s.tournaments.some(tournamentStarted); }
@@ -225,20 +225,27 @@ function simulateSeason(s){
 
 // ---------- Calendário ----------
 // A temporada anda uma rodada por vez em todas as divisões. As copas se espalham pelo ano e a final cai na última rodada.
+// No mata-mata em dois jogos, a ida e a volta são rodadas diferentes.
+function phaseSteps(t,stage){ return t.cfg.legs==="two" && !(isFinalStage(stage) && t.cfg.finalRule==="single") ? 2 : 1; }
+function bracketSteps(t,phases){ return phases ? (phases-1)*phaseSteps(t,"")+phaseSteps(t,"Final") : 0; }
+// Quantas rodadas de mata-mata já passaram.
+function knockoutDone(t){
+  return t.knockout.reduce((n,r)=>n+(r.matches.every(m=>m.played) ? phaseSteps(t,r.name) : r.matches.every(hasScore) ? 1 : 0),0);
+}
 function cupSteps(t){
   const groupRounds=t.groups.length ? Math.max(...t.groups.flatMap(g=>g.matches.map(m=>roundNumber(m.stage)))) : 0;
   const entrants=t.groups.length ? qualifiedCount(t.groups.map(g=>g.teams.length),t.cfg) : t.teams.length;
   const openRound=Math.min(...t.groups.flatMap(g=>g.matches.filter(m=>!m.played)).map(m=>roundNumber(m.stage)));
-  const done=(t.currentStage==="groups" ? openRound-1 : groupRounds)+t.knockout.filter(r=>r.matches.every(m=>m.played)).length;
-  return {done,total:groupRounds+Math.ceil(Math.log2(entrants))};
+  const done=(t.currentStage==="groups" ? openRound-1 : groupRounds)+knockoutDone(t);
+  return {done,total:groupRounds+bracketSteps(t,Math.ceil(Math.log2(entrants)))};
 }
 function leagueRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length)); }
 // Rodadas do ano, com as fases do mata-mata das divisões. A disputa de acesso fica depois, porque o tamanho dela varia.
-function seasonRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length+(t.cfg.leagueQualifiers?Math.log2(t.cfg.leagueQualifiers):0))); }
+function seasonRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length+(t.cfg.leagueQualifiers?bracketSteps(t,Math.log2(t.cfg.leagueQualifiers)):0))); }
 // A posição da próxima rodada ou fase de uma divisão, começando em 0.
 function divisionStep(t){
   if(t.currentStage==="league") return currentLeagueRoundIndex(t);
-  return t.league.rounds.length+t.knockout.length-1+(t.access?.length||0);
+  return t.league.rounds.length+knockoutDone(t)+(t.access ? t.access.length-1 : 0);
 }
 // A próxima rodada da temporada, começando em 1. null: as divisões acabaram e só restam copas, ou nada.
 function seasonRound(s){
@@ -252,6 +259,11 @@ function playSeasonRound(s){
   const due=s.tournaments.filter(t=>t.status!=="finished" && (t.league ? divisionStep(t)+1===round : round===null || cupNextRound(s,t)<=round));
   due.forEach(t=>{ playMatches(t,currentRoundMatches(t)); saveEdition(t); });
   return due;
+}
+// A rodada de uma divisão, junto com as outras: quem está atrás alcança, quem está na frente espera.
+function playDivisionRound(s,t){
+  const round=divisionStep(t)+1;
+  while(seasonRound(s)!==null && seasonRound(s)<=round) playSeasonRound(s);
 }
 
 // Quem terminou acima do esperado para a sua força sobe, quem terminou abaixo cai.

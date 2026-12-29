@@ -153,7 +153,10 @@ function newMatch(home,away,stage,allowDraw){ return { id:uid(), home, away, sta
 function roundName(size){ return size===2?"Final":size===4?"Semifinal":size===8?"Quartas":size===16?"Oitavas":`Fase ${size}`; }
 
 function allTournamentMatches(t){ return [...(t.league?.rounds||[]).flatMap(r=>r.matches), ...(t.groups||[]).flatMap(g=>g.matches), ...(t.knockout||[]).flatMap(r=>r.matches), ...(t.access||[]).flatMap(r=>r.matches)]; }
-function nextPlayable(t){ return allTournamentMatches(t).find(m=>!m.played); }
+// Em ida e volta, todos jogam a ida antes da primeira volta. Entre as duas, m.legs guarda só a ida e m.played continua falso.
+function hasScore(m){ return m.played || m.legs?.length>0; }
+function sameLeg(open){ const first=open.filter(m=>!hasScore(m)); return first.length ? first : open; }
+function nextPlayable(t){ return sameLeg(allTournamentMatches(t).filter(m=>!m.played))[0]; }
 function currentRoundMatches(t){
   if(!t) return [];
   if(t.currentStage==="groups"){
@@ -162,7 +165,7 @@ function currentRoundMatches(t){
     return open.filter(m=>roundNumber(m.stage)===current);
   }
   const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : t.currentStage==="access" ? t.access : [];
-  return (rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || [];
+  return sameLeg((rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || []);
 }
 // Quantos passam, pelos tamanhos dos grupos: cada grupo cede no máximo uma vaga adicional.
 function qualifiedCount(sizes,c){
@@ -275,7 +278,8 @@ function legDetail(home,away,hg,ag){
   return {home, away, homeGoals:hg, awayGoals:ag};
 }
 
-function playKnockout(a,b,c,isFinal,form){
+// first: a ida já jogada. Sem ela, joga os dois jogos.
+function playKnockout(a,b,c,isFinal,form,first){
   const two = c.legs==="two" && !(isFinal && c.finalRule==="single");
   if(!two){
     const context={neutral:isFinal,form};   // final em jogo único: campo neutro
@@ -303,7 +307,7 @@ function playKnockout(a,b,c,isFinal,form){
     return {homeGoals:hg,awayGoals:ag,winner:win?a:b,loser:win?b:a,meta};
   }
 
-  const l1=playSingle(a,b,c,{form}), l2=playSingle(b,a,c,{form});
+  const l1=first||playSingle(a,b,c,{form}), l2=playSingle(b,a,c,{form});
   let l2Home=l2.homeGoals, l2Away=l2.awayGoals; // volta: casa é b, visitante é a
   let ga=l1.homeGoals+l2Away, gb=l1.awayGoals+l2Home;
   let usedET=false;
@@ -383,7 +387,7 @@ function teamForms(t){
   const last=new Map();
   const add=(team,surprise)=>{ const list=last.get(team.id)||[]; list.push(surprise); if(list.length>FORM_GAMES) list.shift(); last.set(team.id,list); };
   const points=(x,y)=>x>y?3:x===y?1:0;
-  allTournamentMatches(t).filter(m=>m.played).forEach(m=>(m.legs?.length===2 ? m.legs : [m]).forEach(g=>{
+  allTournamentMatches(t).filter(hasScore).forEach(m=>(m.legs?.length ? m.legs : [m]).forEach(g=>{
     const neutral=g===m && isFinalStage(m.stage);
     add(g.home,points(g.homeGoals,g.awayGoals)-expectedPoints(g.home,g.away,t.cfg,neutral));
     add(g.away,points(g.awayGoals,g.homeGoals)-(neutral?expectedPoints(g.away,g.home,t.cfg,true):2.74-expectedPoints(g.home,g.away,t.cfg,false)));
@@ -520,10 +524,15 @@ function sequentialPairs(teams){
   return pairs;
 }
 function roundNumber(stage){ return Number(stage?.match(/Rodada (\d+)/)?.[1]) || 1; }
-// Joga uma partida. Quem chama decide quando avançar de fase, salvar e desenhar.
+// Joga uma partida: em ida e volta, primeiro a ida e, na chamada seguinte, a volta. Quem chama decide quando avançar de fase, salvar e desenhar.
 function playMatch(t,m,form){
   if(!m || m.played || t.status==="finished") return;
-  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg,form) : playKnockout(m.home,m.away,isAccessStage(m.stage)?{...t.cfg,legs:"single"}:t.cfg,isFinalStage(m.stage),form);
+  if(isTwoLegged(t,m) && !hasScore(m)){
+    const g=playSingle(m.home,m.away,t.cfg,{form});
+    m.legs=[legDetail(m.home,m.away,g.homeGoals,g.awayGoals)];
+    return;
+  }
+  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg,form) : playKnockout(m.home,m.away,isAccessStage(m.stage)?{...t.cfg,legs:"single"}:t.cfg,isFinalStage(m.stage),form,m.legs?.[0]);
   Object.assign(m,result,{played:true});
   if(t.currentStage==="league") updateLeagueTable(t,m);
   if(t.currentStage==="groups") updateGroupTable(t,m);
@@ -595,7 +604,7 @@ function applyManualResult(t,id,input){
   const result=readManualResult(t,m,input);
   if(result.error) return result;
   const before=snapshotPositions(t);
-  const playedLater=rounds=>rounds.flatMap(r=>r.matches).filter(x=>x.played).length;
+  const playedLater=rounds=>rounds.flatMap(r=>r.matches).filter(hasScore).length;
   const oldWinnerId=m.winner?.id;
   let discarded=0;
 
@@ -637,7 +646,7 @@ function applyManualResult(t,id,input){
     const idx=t.knockout.findIndex(r=>r.matches.includes(m));
     const next=t.knockout[idx+1]?.matches.find(x=>x.home.id===oldWinnerId || x.away.id===oldWinnerId);
     if(next && m.winner.id!==oldWinnerId){
-      discarded=playedLater(t.knockout.slice(idx+2))+(next.played?1:0);
+      discarded=playedLater(t.knockout.slice(idx+2))+(hasScore(next)?1:0);
       const side=next.home.id===oldWinnerId ? "home" : "away";
       const home=side==="home"?m.winner:next.home, away=side==="away"?m.winner:next.away;
       const rounds=t.knockout[idx+1].matches;

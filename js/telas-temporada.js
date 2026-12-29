@@ -136,7 +136,7 @@ function movesMarkup(s,moves,when="end"){
 // O nome da próxima rodada ou fase da temporada: "rodada 5", "quartas", "disputa de acesso".
 function seasonStepName(s){
   const n=seasonRound(s), t=leagueTournaments(s).find(x=>x.status!=="finished" && divisionStep(x)+1===n);
-  return t.currentStage==="league" ? `rodada ${n}` : t.currentStage==="access" ? "disputa de acesso" : phaseText(t.knockout.at(-1).name,0);
+  return t.currentStage==="league" ? `rodada ${n}` : t.currentStage==="access" ? "disputa de acesso" : phaseText(t.knockout.at(-1).name,0)+legSuffix(t);
 }
 // Como cada divisão com mata-mata funciona, em uma frase.
 function playoffRules(s){
@@ -167,7 +167,7 @@ function renderSeason(){
   $("#seasonBody").innerHTML=past ? `${pastYearMarkup(s)}<div class="dock">${contextDock()}</div>`
     : `<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
-      : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima fase das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
+      : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima rodada das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
   $("#menuButton").hidden=past;
   $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button>`;
 }
@@ -183,9 +183,9 @@ function finalGame(t){ const last=t.knockout.at(-1); return last?.matches.length
 function lastResults(t){
   const access=t.access?.filter(r=>r.matches.some(m=>m.played)).at(-1);
   if(access) return {name:phaseLabel(access.name),matches:access.matches.filter(m=>m.played)};
-  if(t.league && !t.knockout.some(r=>r.matches.some(m=>m.played))){ const r=t.league.rounds.filter(x=>x.matches.some(m=>m.played)).at(-1); return r && {name:r.name,matches:r.matches.filter(m=>m.played)}; }
-  const phase=t.knockout.filter(r=>r.matches.some(m=>m.played)).at(-1);
-  if(phase) return {name:phaseLabel(phase.name),matches:phase.matches.filter(m=>m.played)};
+  if(t.league && !t.knockout.some(r=>r.matches.some(hasScore))){ const r=t.league.rounds.filter(x=>x.matches.some(m=>m.played)).at(-1); return r && {name:r.name,matches:r.matches.filter(m=>m.played)}; }
+  const phase=t.knockout.filter(r=>r.matches.some(hasScore)).at(-1), games=phase?.matches.filter(hasScore);
+  if(phase) return {name:phaseLabel(phase.name)+(games.some(m=>m.played)?"":", ida"),matches:games};
   const played=t.groups.flatMap(g=>g.matches.filter(m=>m.played)), last=Math.max(0,...played.map(m=>roundNumber(m.stage)));
   return last ? {name:`Grupos, rodada ${last}`,matches:played.filter(m=>roundNumber(m.stage)===last)} : null;
 }

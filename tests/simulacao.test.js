@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -584,7 +584,7 @@ test("rodada da temporada: se as divisões acabaram antes, o botão termina as c
   x.leagueTournaments(s).forEach(t=>{ x.playAll(t); x.saveEdition(t); });
   let taps=0;
   while(!x.seasonFinished(s) && taps<30){ assert.equal(x.seasonRound(s),null); x.playSeasonRound(s); taps++; }
-  assert.equal(taps,10);
+  assert.equal(taps,13); // 6 rodadas de grupos, 3 idas, 3 voltas e a final
 });
 
 const oldCrest=n=>`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"></linearGradient></defs><text>${n}</text></svg>`)}`;
@@ -790,7 +790,7 @@ test("liga europeia: placar corrigido refaz só o que depende dele",()=>{
 test("liga europeia: as duas divisões andam juntas, fase a fase",()=>{
   const {x,s}=newEuropa(); let steps=0;
   while(!x.seasonFinished(s)){ const n=x.seasonRound(s); s.tournaments.filter(t=>t.status!=="finished").forEach(t=>assert.equal(x.divisionStep(t)+1,n)); assert.equal(n,++steps); x.playSeasonRound(s); assert.ok(steps<30); }
-  assert.ok(steps>=23 && steps<=25); assert.equal(x.seasonRounds(s),22);
+  assert.ok(steps>=25 && steps<=27); assert.equal(x.seasonRounds(s),24);
 });
 test("liga própria com mata-mata: recusa o que não fecha e aceita 1, 2 ou 3 vagas, com 4 ou 8 no mata-mata",()=>{
   const spec=(up,qualifiers,count=12)=>({name:"Teste",number:1,divisions:[{name:"A",source:"europeus",count,up:0},{name:"B",source:"europaAlternativos",count,up,qualifiers}],national:{on:false},continental:{on:false}});
@@ -864,4 +864,52 @@ test("embaralhar ao criar: divisões pelas forças de verdade, forças sorteadas
   const c=x.pauseSeasons(s), back=x.resumeSeasons(c); assert.ok(x.powersShuffled(back)); x.restorePowers(back);
   Object.values(back.teams).forEach(t=>assert.equal(t.power,normal.teams[t.id].power));
   for(let y=0;y<5;y++){ x.simulateSeason(back); assert.ok(x.advanceSeason(back)); }
+});
+
+test("mata-mata em ida e volta: primeiro todas as idas, depois todas as voltas",()=>{
+  for(const [format,n,extra] of [["playoffs",8,{legs:"two"}],["playoffs",13,{legs:"two",finalRule:"same"}],["groups",16,{legs:"two",groupCount:4}]]){
+    const t=create(format,n,extra); groupStage(t);
+    while(t.status!=="finished"){
+      const round=t.knockout.at(-1), two=round.name!=="Final" || t.cfg.finalRule==="same", size=t.knockout.length;
+      if(two){
+        // Um jogo por vez também segue a ordem: nenhuma volta antes da última ida.
+        if(round.matches.length>1) b.playMatches(t,[b.nextPlayable(t)]);
+        b.playMatches(t,b.currentRoundMatches(t));
+        assert.ok(round.matches.every(m=>!m.played && !m.winner && m.legs.length===1)); assert.equal(t.knockout.length,size); assert.equal(t.status,"running");
+      }
+      const first=round.matches.map(m=>two ? [m.legs[0].homeGoals,m.legs[0].awayGoals] : null);
+      b.playMatches(t,b.currentRoundMatches(t));
+      round.matches.forEach((m,i)=>{
+        assert.ok(m.played && m.winner); if(!two) return assert.equal(m.legs,undefined);
+        assert.deepEqual([m.legs[0].homeGoals,m.legs[0].awayGoals],first[i]);
+        assert.equal(m.homeGoals,m.legs[0].homeGoals+m.legs[1].awayGoals); assert.equal(m.legs[1].home.id,m.away.id);
+      });
+    }
+  }
+});
+test("ida sem a volta: guarda ao salvar, não entra no histórico e aceita placar digitado",()=>{
+  const {x,s}=newEuropa(), t=s.tournaments[0];
+  until(x,t,"knockout"); x.playMatches(t,x.currentRoundMatches(t)); x.save();
+  const legs=y=>JSON.stringify(y.knockout[0].matches.map(m=>[m.home.id,m.away.id,m.played,m.homeGoals,m.legs.map(l=>[l.home.id,l.homeGoals,l.awayGoals])]));
+  const y=brocket(Object.fromEntries(x.store)), u=y.data.seasons[0].tournaments[0];
+  assert.equal(legs(u),legs(t)); assert.equal(y.flattenMatches(u).length,190);
+  const m=u.knockout[0].matches[0], g=u.knockout[0].matches[1], ida=g.legs[0].homeGoals;
+  y.applyManualResult(u,m.id,{legs:[{homeGoals:4,awayGoals:0},{homeGoals:0,awayGoals:0}],decision:"normal"});
+  assert.equal(m.winner.id,m.home.id); y.playMatches(u,y.currentRoundMatches(u));
+  assert.equal(g.legs[0].homeGoals,ida); assert.equal(u.knockout.length,2);
+  // Corrigir a tabela com as idas jogadas avisa que elas se perdem.
+  const last=t.league.table[7].id, r=t.league.rounds.flatMap(r=>r.matches).find(m=>m.home.id===last||m.away.id===last), old=t.league.table.slice(0,8).map(x=>x.id).join(), home=r.home.id!==last;
+  const out=x.applyManualResult(t,r.id,{homeGoals:home?20:0,awayGoals:home?0:20,decision:"normal"});
+  assert.equal(out.discarded,t.league.table.slice(0,8).map(x=>x.id).join()===old?0:4);
+});
+test("simular a rodada em uma divisão joga as outras: quem está atrás alcança, quem está na frente espera",()=>{
+  const {x,s}=newEuropa(), [a,c]=s.tournaments, played=t=>x.allTournamentMatches(t).filter(m=>m.played).length;
+  x.playDivisionRound(s,c); assert.deepEqual([played(a),played(c)],[10,10]);
+  x.playMatches(a,x.currentRoundMatches(a)); x.playMatches(a,x.currentRoundMatches(a));
+  x.playDivisionRound(s,c); assert.deepEqual([played(a),played(c)],[30,20]);
+  x.playDivisionRound(s,a); assert.deepEqual([played(a),played(c)],[40,40]);
+  while(a.status!=="finished"){ x.playDivisionRound(s,a); if(a.status!=="finished") assert.equal(x.divisionStep(a),x.divisionStep(c)); }
+  assert.equal(c.currentStage,"access");
+  while(c.status!=="finished") x.playDivisionRound(s,c);
+  assert.ok(x.seasonFinished(s));
 });
