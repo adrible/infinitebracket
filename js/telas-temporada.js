@@ -6,6 +6,7 @@ let seasonYear=null;        // temporada encerrada em consulta; null: a atual
 let insideSeason=false;     // o torneio na tela foi aberto pela temporada, e não pelo menu Torneio
 let seasonDraft=null;       // formulário de criação
 let seasonDivision=0;       // divisão mostrada na aba Times
+let shownGames=new Set();   // divisões com os jogos da rodada abertos na tela Geral
 
 function currentSeason(){ return data.seasons.find(s=>s.id===currentSeasonId) || null; }
 function crestName(t,size=22){ return teamLink(t,size); }
@@ -20,7 +21,7 @@ function renderSeasons(){
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
 }
-function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; go("season"); }
+function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; shownGames=new Set(); go("season"); }
 // part: posição da divisão ou copa; -1 é a tela Geral. A aba escolhida (tabela, jogos) vale para a próxima parte.
 function openSeasonPart(part,{keepTab=true}={}){
   const tab=keepTab?tournamentTab:null, s=currentSeason();
@@ -170,7 +171,7 @@ function renderSeason(){
   showContext($("#seasonContext"),seasonContext(s,-1));
   const tab=(id,name)=>`<button class="tab ${seasonTab===id?"active":""}" data-season-tab="${id}" aria-pressed="${seasonTab===id}">${name}</button>`;
   $("#seasonBody").innerHTML=past ? `${pastYearMarkup(s)}<div class="dock">${contextDock()}</div>`
-    : `<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
+    : `<h2 class="headline ${done?"":"steady"}">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
       : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima rodada das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
   $("#menuButton").hidden=past;
@@ -181,8 +182,39 @@ function partMarkup(i,name,sub,inner){
   return `<section class="group part" data-part="${i}"><div class="group-head"><h3>${escapeHtml(name)}</h3><button class="link" data-season-part="${i}">Ver tudo</button></div>${sub?`<small>${escapeHtml(sub)}</small>`:""}${inner}</section>`;
 }
 const gamesList=(matches,limit=8)=>`<div class="games">${matches.slice(0,limit).map(gameRow).join("")}</div>${matches.length>limit?`<small>E mais ${plural(matches.length-limit,"jogo","jogos")} em "Ver tudo".</small>`:""}`;
-function topTable(t){ return standings(leagueRows(t).slice(0,4),leagueTags(t).tag,{delta:!t.archived}); }
-function championLine(t){ return `<div class="list-card">${teamCrest(championTeam(t),34)}<div class="grow"><strong>${escapeHtml(t.champion)}</strong><small>Campeão${t.runnerUp?`, vice: ${escapeHtml(t.runnerUp)}`:""}</small></div></div>`; }
+// Os primeiros colocados, ou todos os que vão ao mata-mata.
+function topTable(t){ return standings(leagueRows(t).slice(0,t.cfg.leagueQualifiers||4),leagueTags(t).tag,{delta:!t.archived}); }
+function championLine(t){
+  const times=timesText(titleNumber(t)), campaign=campaignText(t);
+  return `<div class="list-card">${teamCrest(championTeam(t),40)}<div class="grow"><strong>${escapeHtml(t.champion)}</strong><small>Campeão${times?` ${times}`:""}${t.runnerUp?`, vice: ${escapeHtml(t.runnerUp)}`:""}</small></div></div>${campaign?`<p class="campaign">${campaign}</p>`:""}`;
+}
+// O que não acontece aparece por extenso: "nenhuma derrota".
+const countText=(n,none,one,many)=>n?plural(n,one,many):none;
+function campaignText(t){
+  const champion=championTeam(t), r=recordOf(t,champion.id), place=t.league && t.knockout.length ? leagueRows(t).findIndex(x=>x.name===t.champion)+1 : 0;
+  return [place?`${place}º na primeira fase.`:"",r?`${countText(r.w,"Nenhuma vitória","vitória","vitórias")}, ${countText(r.d,"nenhum empate","empate","empates")} e ${countText(r.l,"nenhuma derrota","derrota","derrotas")}.`:""].filter(Boolean).join(" ");
+}
+// Números, jogo principal e destaques do ano. Os blocos existem desde antes da primeira rodada, para a tela não pular.
+function yearFigures(y){
+  const average=(y.games?y.goals/y.games:0).toFixed(1).replace(".",","), cell=(n,text)=>`<div><strong>${n}</strong><span>${text}</span></div>`;
+  return `<div class="figures">${cell(y.games.toLocaleString("pt-BR",{useGrouping:"always"}),y.games===1?"jogo":"jogos")}${cell(y.goals.toLocaleString("pt-BR",{useGrouping:"always"}),y.goals===1?"gol":"gols")}${cell(average,"gols por jogo")}</div>`;
+}
+function bigGameMarkup(s){
+  const x=bigGame(s); if(!x?.m) return "";
+  const {t,m,part,byTable}=x, place=y=>`${leaguePlace(t,y.id)+1}º`, name=seasonParts(s,s.number)[part];
+  const text=byTable ? `${place(m.home)} contra ${place(m.away)} da ${name}` : t.league ? `O jogo mais forte da abertura da ${name}` : `${stageText(m.stage)}, ${name}`;
+  const first=m.legs?.length ? `, ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
+  return `<section class="group"><h3>Jogo da próxima rodada</h3><div class="big-game">${gameRow(m)}<p>${escapeHtml(text+first)}</p></div></section>`;
+}
+function stageText(stage,leg){ return (/^Grupo /.test(stage) ? `Grupos, rodada ${roundNumber(stage)}` : phaseLabel(stage))+(leg?leg===1?", ida":", volta":""); }
+function highlightsMarkup(s,y,names){
+  const row=(title,x,value,sub)=>x?`<div class="highlight"><div><small>${title}</small>${crestName(x.team,20)}</div><b>${value(x)}<small>${escapeHtml(sub(x))}</small></b></div>`:"";
+  const inGames=x=>`em ${plural(x.games,"jogo","jogos")}`, place=x=>`${x.place}º lugar`, rank=x=>`${x.rank}ª força da ${names[x.part]}`, g=y.rout?.game;
+  const rows=row("Melhor ataque, por jogo",y.attack,x=>plural(x.goals,"gol","gols"),inGames)+row("Melhor defesa, por jogo",y.defense,x=>countText(x.goals,"Nenhum gol sofrido","gol sofrido","gols sofridos"),inGames)
+    +row("Mais tempo sem perder",y.unbeaten,x=>plural(x.games,"jogo","jogos"),x=>names[x.part])+row("Surpresa",y.surprise,place,rank)+row("Decepção",y.letdown,place,rank)
+    +(g?`<div class="highlight-game"><small>Maior goleada: ${escapeHtml(names[y.rout.part])}, ${escapeHtml(stageText(g.stage,g.leg).toLowerCase())}</small>${gameRow({...g,played:true,archived:true,allowDraw:true,winner:g.homeGoals>g.awayGoals?g.home:g.away})}</div>`:"");
+  return rows?`<section class="group"><h3>Destaques da temporada</h3>${rows}</section>`:"";
+}
 function finalGame(t){ const last=t.knockout.at(-1); return last?.matches.length===1 ? gamesList(last.matches) : ""; }
 // Os jogos da última rodada completa ou começada de uma competição: { name, matches }, ou null.
 function lastResults(t){
@@ -194,15 +226,20 @@ function lastResults(t){
   const played=t.groups.flatMap(g=>g.matches.filter(m=>m.played)), last=Math.max(0,...played.map(m=>roundNumber(m.stage)));
   return last ? {name:`Grupos, rodada ${last}`,matches:played.filter(m=>roundNumber(m.stage)===last)} : null;
 }
+function roundGames(i,last){
+  const open=shownGames.has(i), games=plural(last.matches.length,"jogo","jogos"), name=last.name.toLowerCase();
+  return `<button class="link round-games" data-round-games="${i}" aria-expanded="${open}">${open?`Esconder os jogos da ${name}`:last.matches.length===1?`Ver o jogo da ${name}`:`Ver os ${games} da ${name}`}</button>${open?gamesList(last.matches,last.matches.length):""}`;
+}
 function divisionPart(s,i){
   const t=s.tournaments[i], d=s.divisions[i], last=lastResults(t);
   if(t.status==="finished") return partMarkup(i,d.name,"",championLine(t)+(t.knockout.length?finalGame(t):"")+topTable(t));
   if(!last) return partMarkup(i,d.name,`${t.teams.length} times. Primeira rodada:`,gamesList(t.league.rounds[0].matches,i?3:10));
+  const more=i?roundGames(i,last):"";
   if(t.currentStage!=="league") return last.matches[0].allowDraw
-    ? partMarkup(i,d.name,"Fim da primeira fase",(i?"":gamesList(last.matches,12))+topTable(t))
+    ? partMarkup(i,d.name,"Fim da primeira fase",(i?"":gamesList(last.matches,12))+topTable(t)+more)
     : partMarkup(i,d.name,`Resultados: ${last.name.toLowerCase()}`,gamesList(last.matches)+topTable(t));
   // Só a primeira divisão mostra todos os jogos: as outras abrem em "Ver tudo".
-  return partMarkup(i,d.name,i?`${last.name} de ${t.league.rounds.length}`:`Resultados da ${last.name.toLowerCase()}`,(i?"":gamesList(last.matches,12))+topTable(t));
+  return partMarkup(i,d.name,i?`${last.name} de ${t.league.rounds.length}`:`Resultados da ${last.name.toLowerCase()}`,(i?"":gamesList(last.matches,12))+topTable(t)+more);
 }
 function cupPart(s,i){
   const t=s.tournaments[i], last=lastResults(t), name=s.cups[i-s.divisions.length].name;
@@ -212,7 +249,8 @@ function cupPart(s,i){
   return partMarkup(i,name,`Resultados: ${last.name.toLowerCase()}.${when?` Volta${when}.`:""}`,gamesList(last.matches));
 }
 function seasonYearMarkup(s){
-  const parts=`<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}`;
+  const y=yearNumbers(s,s.tournaments);
+  const parts=`${yearFigures(y)}${bigGameMarkup(s)}<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,seasonParts(s,s.number))}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -222,13 +260,13 @@ function seasonYearMarkup(s){
 // Uma temporada encerrada: campeões, primeiros colocados, finais e quem mudou de divisão.
 function pastYearMarkup(s){
   const names=seasonParts(s,seasonYear), y=seasonChronicle(s).find(x=>x.number===seasonYear);
+  const list=names.map((_,i)=>{ const x=seasonEdition(s,seasonYear,i); return x ? editionTournament(x.c,x.e) : null; }), numbers=yearNumbers(s,list,seasonYear);
   const top=y.titles[0], champion=s.teams[top?.champion] || s.guests[top?.champion];
-  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><div class="groups">${names.map((name,i)=>{
-    const x=seasonEdition(s,seasonYear,i);
-    if(!x) return partMarkup(i,name,"","<small>Esta edição foi apagada de Campeonatos.</small>");
-    const t=editionTournament(x.c,x.e);
+  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2>${yearFigures(numbers)}<div class="groups">${names.map((name,i)=>{
+    const t=list[i];
+    if(!t) return partMarkup(i,name,"","<small>Esta edição foi apagada de Campeonatos.</small>");
     return partMarkup(i,name,"",championLine(t)+(t.knockout.length?finalGame(t):"")+(t.league?topTable(t):""));
-  }).join("")}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
+  }).join("")}${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
 }
 function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
@@ -441,6 +479,7 @@ document.addEventListener("click",e=>{
   const other=hit("button[data-edition]"); if(other){ switchEdition(other.dataset.edition); return; }
   const edition=hit("[data-open-edition]"); if(edition){ const c=data.competitions.find(x=>x.id===edition.dataset.of); openEdition(c,c.editions.find(x=>x.id===edition.dataset.openEdition)); return; }
   const tab=hit("[data-season-tab]"); if(tab){ seasonTab=tab.dataset.seasonTab; renderSeason(); return; }
+  const games=hit("[data-round-games]"); if(games){ const i=Number(games.dataset.roundGames); if(!shownGames.delete(i)) shownGames.add(i); renderSeason(); $(`[data-round-games="${i}"]`)?.focus({preventScroll:true}); return; }
   const division=hit("[data-season-division]"); if(division){ seasonDivision=Number(division.dataset.seasonDivision); renderSeason(); return; }
   if(hit("[data-open-single]")){ data.openSeason=null; resetTournamentView(); save(); go("tournament"); return; }
   const action=hit("[data-season-action]"); if(action) SEASON_ACTIONS[action.dataset.seasonAction](currentSeason());

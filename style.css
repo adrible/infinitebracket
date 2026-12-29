@@ -300,6 +300,19 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .part>small{display:block;padding-bottom:6px}
 .part .games+.standings{margin-top:10px}
 .rank-row .move-to{font-size:16px}
+#seasonBody .figures{margin:0}
+.big-game{padding:10px 12px;background:var(--field-dark);border-radius:6px;text-align:center}
+.big-game .game{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);border-top:0}
+.big-game .game-edit,.big-game .game-tag{display:none}
+.big-game p{color:var(--mute);font-size:14px}
+.campaign{padding:0 0 8px;font-size:15px;line-height:1.35}
+.round-games{width:100%;text-align:left}
+.highlight{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:52px;padding:6px 0;border-top:1px solid var(--line)}
+.highlight small{display:block;line-height:1.3}
+.highlight>b{max-width:190px;font:700 26px/1 var(--display);color:var(--amber);text-align:right}
+.highlight>b small{font:400 13px/1.2 var(--text)}
+.highlight-game{padding-top:8px;border-top:1px solid var(--line)}
+.highlight-game .game{border-top:0}
 .group>h3{padding-bottom:8px}
 [data-team]{cursor:pointer}
 .team-hero{display:flex;align-items:center;gap:16px}

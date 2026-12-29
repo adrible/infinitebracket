@@ -102,3 +102,19 @@ function nextEditionName(c){
   const names=editionLabels(c).map(x=>x[1]), next=names.at(-1)?.replace(/\d+$/,n=>Number(n)+1);
   return next && next!==names.at(-1) && !names.includes(next) && !c.editions.some(e=>editionLabel(e)===next) ? next : `Edição ${c.editions.length+1}`;
 }
+// Edições antigas guardaram só a soma dos dois jogos de um confronto de ida e volta.
+function onlyAggregate(t,m){ return !!t.archived && t.cfg.legs==="two" && !m.legs && !m.allowDraw && !isFinalStage(m.stage) && !isAccessStage(m.stage); }
+// Os jogos já disputados de um torneio, com a ida e a volta separadas: [{ home, away, homeGoals, awayGoals, stage, leg }].
+// Edições antigas guardaram só o placar somado de ida e volta: ele entra como um item com sum: true.
+function playedGames(t){
+  return allTournamentMatches(t).filter(hasScore).flatMap(m=>m.legs?.length
+    ? m.legs.map((g,i)=>({home:g.home,away:g.away,homeGoals:g.homeGoals,awayGoals:g.awayGoals,stage:m.stage,leg:i+1}))
+    : [{home:m.home,away:m.away,homeGoals:m.homeGoals,awayGoals:m.awayGoals,stage:m.stage,...(onlyAggregate(t,m)?{sum:true}:{})}]);
+}
+// Vitórias, empates e derrotas de um time no torneio. null: só há o placar somado de algum confronto dele.
+function recordOf(t,id){
+  const own=playedGames(t).filter(g=>g.home.id===id || g.away.id===id), r={w:0,d:0,l:0};
+  if(!own.length || own.some(g=>g.sum)) return null;
+  own.forEach(g=>{ const gap=(g.homeGoals-g.awayGoals)*(g.home.id===id?1:-1); r[gap>0?"w":gap?"l":"d"]++; });
+  return r;
+}
