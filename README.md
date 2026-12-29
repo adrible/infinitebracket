@@ -1,4 +1,11 @@
-# Brocket 0.17.0
+# Brocket 0.18.0
+
+## 0.18.0
+
+- Forças dos times atualizadas para 2027: 228 dos 295 clubes e seleções mudam. Vale 75% o momento atual (ranking mundial de clubes, Séries B e C de 2026 e ranking da FIFA, em dezembro de 2026) e 25% a força anterior. Times clássicos e Blue Lock não mudam.
+- Séries A, B e C com os times de 2027. A Série C passa a ter 24 clubes, como a de verdade. Quem saiu das três divisões está na lista nova "Brasil, outros clubes".
+- Temporadas: botão "Usar as forças de 2027" na aba Times, para trocar as forças de uma liga já salva. Pede confirmação e não mexe em resultados, divisões e histórico.
+- Dados: temporadas, torneios em andamento, históricos e times criados ficam com as forças que já têm. As novas valem para campeonatos, ligas e edições que começarem agora.
 
 ## 0.17.0
 

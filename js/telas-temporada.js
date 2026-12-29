@@ -214,9 +214,11 @@ function pastYearMarkup(s){
 function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
   const chips=s.divisions.length>1?`<div class="chips">${s.divisions.map((d,k)=>`<button class="chip ${k===i?"active":""}" data-season-division="${k}" aria-pressed="${k===i}">${escapeHtml(d.name)}</button>`).join("")}</div>`:"";
+  const outdated=outdatedPowers(s).length;
   return `${chips}<div class="switches"><label><input type="checkbox" id="seasonAutoPower" ${s.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div>
   <p class="lead">A força é a média do ataque e da defesa: subir um baixa o outro.</p>
   <div class="team-list">${teams.map(t=>`<div class="team-row style-row">${crestName(t)}<div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${t.power}" data-season-power="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-season-style")}</div></div>`).join("")}</div>
+  <div class="panel"><strong>Forças de ${POWER_YEAR}</strong><small>${outdated?`${plural(outdated,"time está","times estão")} com força diferente da lista atual do Brocket.`:"Os times já estão com as forças da lista atual do Brocket."}</small><button class="secondary" data-season-action="packPowers" ${outdated?"":"disabled"}>Usar as forças de ${POWER_YEAR}</button></div>
   <div class="panel"><label>Nome do campeonato<input data-season-name value="${escapeAttr(s.name)}" /></label></div>
   <div class="panel"><strong>Desligar temporadas</strong><small>O campeonato volta ao normal e guarda as edições encerradas. Dá para ligar de novo depois.</small><button class="secondary" data-season-action="off">Desligar temporadas</button></div>
   <div class="danger-zone"><strong>Apagar tudo</strong><small>Apaga o campeonato inteiro, com todas as divisões, copas, edições e estatísticas.</small><button class="danger" data-season-action="delete">Apagar campeonato</button></div>`;
@@ -334,6 +336,10 @@ const SEASON_ACTIONS={
     if(!advanceSeason(s)) return;
     resetTournamentView();
     seasonTab="year"; seasonYear=null; save(); go("season");
+  },
+  packPowers(s){
+    if(!confirm(`Usar as forças de ${POWER_YEAR} em "${s.name}"?\n\nElas valem para os jogos que faltam e substituem as forças de agora, também as que você corrigiu à mão. Resultados, divisões e histórico ficam como estão.`)) return;
+    usePackPowers(s); save(); renderSeason(); toast(`Forças de ${POWER_YEAR} em uso.`);
   },
   off(s){
     const others=s.divisions.length+s.cups.length>1 ? " As outras competições continuam na lista, cada uma com as suas edições." : "";
