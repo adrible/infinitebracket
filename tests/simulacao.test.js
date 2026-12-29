@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","promotedIds","accessEntrants","seasonRounds","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -836,4 +836,32 @@ test("botão das forças novas: troca as forças da liga salva e mantém resulta
   assert.ok(s.tournaments.flatMap(t=>x.allTournamentMatches(t)).flatMap(m=>[m.home,m.away]).filter(t=>t.id===ids[0]).every(t=>t.power===known));
   assert.equal(x.outdatedPowers(s).length,0);
   x.simulateSeason(s); assert.ok(x.advanceSeason(s));
+});
+
+// ---------- Embaralhar as forças (0.20.0) ----------
+const sorted=list=>[...list].sort((a,b)=>a-b).join();
+test("embaralhar: as mesmas forças trocam de dono, e voltar desfaz depois de vários sorteios e temporadas",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.inglaterra,number:1}).season, all=Object.values(s.teams), start=Object.fromEntries(all.map(t=>[t.id,t.base])), guests=JSON.stringify(s.guests);
+  x.simulateSeason(s); x.advanceSeason(s); x.playSeasonRound(s); x.setSeasonStyle(s,all[0].id,"attack",all[0].power+4);
+  const before=sorted(all.map(t=>t.power)), style=all[0].style, drift=JSON.stringify(s.guests), rest=()=>JSON.stringify([s.history,s.divisions,s.tournaments.flatMap(t=>[...x.allTournamentMatches(t)].map(m=>[m.home.id,m.homeGoals,m.awayGoals]))]), old=rest();
+  assert.equal(x.powersShuffled(s),false);
+  x.shufflePowers(s); x.shufflePowers(s);
+  assert.equal(sorted(all.map(t=>t.power)),before); assert.ok(all.some(t=>t.power!==start[t.id])); assert.ok(all.every(t=>t.base===t.power && t.original===start[t.id]));
+  assert.equal(rest(),old); assert.equal(all[0].style,style); assert.equal(JSON.stringify(s.guests),drift);
+  const same=()=>s.tournaments.flatMap(t=>[...x.allTournamentMatches(t)]).flatMap(m=>[m.home,m.away]).every(t=>!s.teams[t.id] || t.power===s.teams[t.id].power);
+  assert.ok(same()); assert.ok(s.tournaments.flatMap(t=>[...t.teams]).every(t=>!("original" in t)));
+  x.simulateSeason(s); x.advanceSeason(s); x.save();
+  assert.ok(s.tournaments.flatMap(t=>[...t.teams]).every(t=>!("original" in t)));
+  const y=brocket(Object.fromEntries(x.store)), again=y.data.seasons[0];
+  assert.ok(y.powersShuffled(again)); y.restorePowers(again);
+  assert.equal(y.powersShuffled(again),false); Object.values(again.teams).forEach(t=>assert.deepEqual([t.power,t.base],[start[t.id],start[t.id]]));
+});
+test("embaralhar ao criar: divisões pelas forças de verdade, forças sorteadas entre as duas",()=>{
+  const x=brocket(), spec=plain(x.SEASON_PRESETS.europa), normal=brocket().createSeasons(structuredClone(spec)).season, s=x.createSeasons({...spec,shuffle:true}).season;
+  s.divisions.forEach((d,i)=>assert.deepEqual([...d.ids],[...normal.divisions[i].ids]));
+  assert.equal(sorted(Object.values(s.teams).map(t=>t.power)),sorted(Object.values(normal.teams).map(t=>t.power)));
+  assert.ok(Object.values(s.teams).some(t=>t.power!==normal.teams[t.id].power)); assert.ok(s.tournaments.every(t=>t.teams.every(z=>z.power===s.teams[z.id].power)));
+  const c=x.pauseSeasons(s), back=x.resumeSeasons(c); assert.ok(x.powersShuffled(back)); x.restorePowers(back);
+  Object.values(back.teams).forEach(t=>assert.equal(t.power,normal.teams[t.id].power));
+  for(let y=0;y<5;y++){ x.simulateSeason(back); assert.ok(x.advanceSeason(back)); }
 });

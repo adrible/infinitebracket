@@ -141,7 +141,7 @@ function sanitizeLoadedData(d){
   const validSeason=s=>isObject(s) && isObject(s.teams) && Array.isArray(s.divisions) && s.divisions.length && s.divisions.every(x=>isObject(x) && Array.isArray(x.ids) && x.ids.length>1 && x.ids.every(id=>isObject(s.teams[id]) && s.teams[id].name));
   const repairSeason=s=>{
     s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history).filter(h=>objects(h.divisions).length && h.divisions.every(x=>isObject(x) && Array.isArray(x.rows)));
-    Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
+    Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; if("original" in x) x.original=Number(x.original)||x.base; });
     // As copas dependem das listas de classificados: sem elas, a liga continua sem copas.
     s.divisions.forEach(x=>{ if(![4,8].includes(x.qualifiers) || x.qualifiers>x.ids.length) delete x.qualifiers; });
     s.guests=isObject(s.guests) ? s.guests : {};
