@@ -1,7 +1,7 @@
 // Telas das temporadas: criar, acompanhar o ano e virar para o próximo.
 
 let currentSeasonId=null;   // liga aberta na tela
-let seasonTab="year";       // "year", "champions" ou "teams"
+let seasonTab="year";       // "year", "champions", "records" ou "teams"
 let seasonYear=null;        // temporada encerrada em consulta; null: a atual
 let insideSeason=false;     // o torneio na tela foi aberto pela temporada, e não pelo menu Torneio
 let seasonDraft=null;       // formulário de criação
@@ -21,7 +21,7 @@ function renderSeasons(){
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
 }
-function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; shownGames=new Set(); go("season"); }
+function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; recordsPart=0; openRecord=""; shownGames=new Set(); go("season"); }
 // part: posição da divisão ou copa; -1 é a tela Geral. A aba escolhida (tabela, jogos) vale para a próxima parte.
 function openSeasonPart(part,{keepTab=true}={}){
   const tab=keepTab?tournamentTab:null, s=currentSeason();
@@ -171,7 +171,7 @@ function renderSeason(){
   showContext($("#seasonContext"),seasonContext(s,-1));
   const tab=(id,name)=>`<button class="tab ${seasonTab===id?"active":""}" data-season-tab="${id}" aria-pressed="${seasonTab===id}">${name}</button>`;
   $("#seasonBody").innerHTML=past ? `${pastYearMarkup(s)}<div class="dock">${contextDock()}</div>`
-    : `<h2 class="headline ${done?"":"steady"}">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
+    : `<h2 class="headline ${done?"":"steady"}">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("records","Recordes")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,records:recordsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
       : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima rodada das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
   $("#menuButton").hidden=past;

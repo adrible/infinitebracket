@@ -387,6 +387,67 @@ function titleTables(s){
     return {name,parts:parts.map(i=>names[i]),rows};
   });
 }
+// ---------- Recordes ----------
+// Os torneios de uma competição da liga, do mais antigo para o mais novo: [{ t, label, number }].
+// Entram as edições de antes das temporadas e a do ano atual, mesmo em andamento.
+function recordEditions(s,part){
+  const c=data.competitions.find(x=>x.id===[...s.divisions,...s.cups][part]?.competitionId), labels=new Map(c?editionLabels(c):[]);
+  const list=(c?.editions||[]).map(e=>{ const own=e.season?.id===s.id; return {t:editionTournament(c,e),label:own?`${e.season.number}`:labels.get(e.id),number:own?e.season.number:null}; });
+  const now=s.tournaments[part];
+  if(now.status!=="finished") list.push({t:now,label:`${s.number}`,number:s.number});
+  return list;
+}
+const RECORDS_LIMIT=5;
+// Os recordes de uma competição, só com os que já existem: [{ id, rows: [{ team, value, games, when, open, place, game, stage, leg }], tied }].
+// Pontos, ataque e defesa de uma divisão valem na fase de pontos corridos já completa e comparam a média por jogo,
+// porque uma edição antiga pode ter outro número de rodadas. Nas copas o ataque é o total de gols.
+// As sequências passam de uma temporada para a outra. open: a sequência ainda não acabou.
+function competitionRecords(s,part){
+  const list=recordEditions(s,part), out={points:[],attack:[],defense:[],wins:[],unbeaten:[],winning:[],titles:[],rout:[],goals:[]};
+  const runs={unbeaten:new Map(),winning:new Map()}; let reign=null, before=null;
+  const close=(kind,id)=>{ const r=runs[kind].get(id); if(r) out[kind].push(r); runs[kind].delete(id); };
+  const closeAll=()=>["unbeaten","winning"].forEach(k=>[...runs[k].keys()].forEach(id=>close(k,id)));
+  const step=(kind,team,goes,label)=>{
+    if(!goes) return close(kind,team.id);
+    const r=runs[kind].get(team.id)||{team,value:0,from:label}; r.value++; r.to=label; runs[kind].set(team.id,r);
+  };
+  for(const {t,label,number} of list){
+    // Sem a edição de um ano, que foi apagada, não dá para saber se a sequência continuou.
+    if(before!==null && number!==null && number>before+1){ closeAll(); reign=null; }
+    if(number!==null) before=number;
+    const games=playedGames(t);
+    if(t.league && (t.archived || t.currentStage!=="league")) t.league.table.forEach(x=>{
+      const n=x.w+x.d+x.l, add=(k,value,rate=value/n)=>out[k].push({team:x,value,games:n,when:label,rate}); if(!n) return;
+      add("points",x.pts); add("attack",x.gf); add("defense",x.ga,-x.ga/n); add("wins",x.w);
+    });
+    else if(!t.league && t.status==="finished"){
+      const goals=new Map();
+      games.forEach(g=>[[g.home,g.homeGoals],[g.away,g.awayGoals]].forEach(([team,n])=>{ const r=goals.get(team.id)||{team,value:0,games:0,when:label}; r.value+=n; r.games+=g.sum?2:1; goals.set(team.id,r); }));
+      out.attack.push(...goals.values());
+    }
+    games.forEach(g=>{
+      const gap=g.homeGoals-g.awayGoals;
+      [[g.home,gap],[g.away,-gap]].forEach(([team,x])=>{ step("unbeaten",team,!g.sum && x>=0,label); step("winning",team,!g.sum && x>0,label); });
+      if(g.sum) return;
+      const total=g.homeGoals+g.awayGoals, row={game:g,when:label};
+      if(gap) out.rout.push({...row,value:Math.abs(gap),rate:Math.abs(gap)*100+total});
+      out.goals.push({...row,value:total,rate:total});
+    });
+    if(t.champion){
+      if(reign?.team.name===t.champion){ reign.value++; reign.to=label; }
+      else out.titles.push(reign={team:t.teams.find(x=>x.name===t.champion)||{id:teamId(t.champion),name:t.champion},value:1,from:label,to:label});
+    }
+  }
+  ["unbeaten","winning"].forEach(k=>runs[k].forEach(r=>{ r.open=true; })); closeAll();
+  // Uma sequência de um jogo ou de um título só não é recorde.
+  ["unbeaten","winning","titles"].forEach(k=>{ out[k]=out[k].filter(r=>r.value>1).map(r=>({...r,when:r.from===r.to?r.from:`${r.from} a ${r.to}`})); });
+  return Object.entries(out).filter(([,rows])=>rows.length).map(([id,rows])=>{
+    // Em caso de empate, quem chegou primeiro à marca fica na frente: a lista já está na ordem dos anos.
+    const rate=r=>r.rate ?? r.value; rows.sort((a,b)=>rate(b)-rate(a));
+    const top=rows.slice(0,RECORDS_LIMIT); top.forEach((r,i)=>{ r.place=i && rate(top[i-1])===rate(r) ? top[i-1].place : i+1; });
+    return {id,rows:top,tied:rows.filter(r=>rate(r)===rate(rows[0])).length-1};
+  });
+}
 // Os números de um ano: list são os torneios dele, na ordem das divisões e copas; null onde a edição foi apagada.
 // { games, goals, attack, defense: {team, goals, games}, unbeaten: {team, games, part}, surprise, letdown: {team, place, rank, part}, rout: {game, part} }
 // Os destaques são só dos times das divisões: um adversário de fora joga poucas vezes.
