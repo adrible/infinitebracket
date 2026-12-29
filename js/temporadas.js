@@ -350,14 +350,28 @@ function seasonChronicle(s){
 }
 // Quantas vezes cada time ganhou cada competição da liga: [{ time: títulos }], na ordem das divisões e copas.
 // Conta os anos encerrados, o que já acabou no ano atual e as edições jogadas fora das temporadas.
-function seasonTitles(s){
+// until: conta só até essa temporada.
+function seasonTitles(s,until=s.number){
   const counts=[...s.divisions,...s.cups].map(()=>({})), add=(i,name)=>{ if(name && counts[i]) counts[i][name]=(counts[i][name]||0)+1; };
-  seasonChronicle(s).filter(y=>y.number!==s.number).forEach(y=>y.titles.forEach((t,i)=>add(i,(s.teams[t.champion]||s.guests[t.champion])?.name)));
-  s.tournaments.forEach((t,i)=>{ if(t.status==="finished") add(i,t.champion); });
+  seasonChronicle(s).filter(y=>y.number!==s.number && y.number<=until).forEach(y=>y.titles.forEach((t,i)=>add(i,(s.teams[t.champion]||s.guests[t.champion])?.name)));
+  if(until>=s.number) s.tournaments.forEach((t,i)=>{ if(t.status==="finished") add(i,t.champion); });
   const counted=new Set([...s.history.map(h=>h.number),s.number]);
-  [...s.divisions,...s.cups].forEach((d,i)=>data.competitions.find(c=>c.id===d.competitionId)?.editions.forEach(e=>{ if(!(e.season?.id===s.id && counted.has(e.season.number))) add(i,e.champion); }));
+  [...s.divisions,...s.cups].forEach((d,i)=>{
+    // As edições ficam em ordem: as de fora contam até a posição da primeira temporada depois de "until".
+    const list=data.competitions.find(c=>c.id===d.competitionId)?.editions||[], later=list.findIndex(e=>e.season?.id===s.id && e.season.number>until);
+    list.slice(0,later<0?undefined:later).forEach(e=>{ if(!(e.season?.id===s.id && counted.has(e.season.number))) add(i,e.champion); });
+  });
   return counts;
 }
+// Quantas vezes o campeão deste torneio já ganhou a competição, contando esta. 0: torneio avulso ou sem campeão.
+function titleNumber(t){
+  if(!t.champion || t.cfg.saveMode==="single") return 0;
+  const s=t.cfg.season && data.seasons.find(x=>x.id===t.cfg.season.id);
+  if(s) return seasonTitles(s,t.cfg.season.number)[t.cfg.season.division]?.[t.champion]||0;
+  const list=data.competitions.find(c=>c.id===t.cfg.competitionId)?.editions||[], at=list.findIndex(e=>e.id===t.editionId);
+  return at<0 ? 0 : list.slice(0,at+1).filter(e=>e.champion===t.champion).length;
+}
+function timesText(n){ return n ? `pela ${n}ª vez` : ""; }
 // As tabelas de títulos da liga: cada competição, a primeira divisão somada à supercopa e a soma de tudo.
 // [{ name, parts: [nomes somados], rows: [{ name, counts, total, place }] }]
 function titleTables(s){
