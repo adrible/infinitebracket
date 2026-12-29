@@ -1003,3 +1003,32 @@ test("apagar as edições de uma divisão mantém a liga, e apagar a liga leva t
   assert.deepEqual([...x.data.competitions.map(k=>k.id)],["c1","c2"]);
   assert.ok(x.data.activeTournament);
 });
+
+// ---------- Chave parada (0.24.1) ----------
+test("chave: cada confronto fica no mesmo lugar e do mesmo lado até o fim",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"../js/torneio.js"),"utf8"), from=source.indexOf("const TREE_SIZE"), to=source.indexOf("function treeSide(");
+  const knockoutTree=vm.runInNewContext(`${source.slice(from,to)}\n;knockoutTree`);
+  const cases=[["playoffs",8,{}],["playoffs",12,{legs:"two"}],["groups",16,{}],["league",20,{legs:"two",leagueQualifiers:8}],["playoffs",16,{legs:"two",redraw:true}],["playoffs",40,{redraw:true}]];
+  for(const [format,n,extra] of cases) for(let rep=0;rep<15;rep++){
+    const t=create(format,n,extra), seen=new Map(), slots=new Map();
+    while(t.status!=="finished"){
+      b.playMatches(t,[b.currentRoundMatches(t)[0]]);
+      const tree=t.knockout.length && knockoutTree(t); if(!tree) continue;
+      tree.forEach((level,i)=>level.forEach((node,k)=>{
+        if(!node.m){ node.sides.forEach((s,j)=>{ if(s.team) slots.set(`${i}.${k}.${j}`,s.team.id); }); return; }
+        const place=`${i}.${k} ${node.sides.map(s=>s.team.id)}`;
+        if(!seen.has(node.m.id)) seen.set(node.m.id,place);
+        assert.equal(seen.get(node.m.id),place,format);
+        node.sides.forEach((s,j)=>{
+          assert.equal(node.m[s.key].id,s.team.id);
+          if(slots.has(`${i}.${k}.${j}`)) assert.equal(slots.get(`${i}.${k}.${j}`),s.team.id);
+          if(i && !extra.redraw) assert.equal(tree[i-1][2*k+j].m.winner.id,s.team.id);
+        });
+      }));
+    }
+    assert.ok(seen.size);
+  }
+  // Uma chave salva fora de ordem ainda é arrumada: quem alimenta cada confronto fica atrás dele.
+  const t=create("playoffs",8); b.playAll(t); t.knockout[0].matches.reverse(); [t.knockout[0].matches[0],t.knockout[0].matches[2]]=[t.knockout[0].matches[2],t.knockout[0].matches[0]];
+  knockoutTree(t).forEach((level,i,all)=>{ if(i) level.forEach((node,k)=>node.sides.forEach((s,j)=>assert.equal(all[i-1][2*k+j].m.winner.id,s.team.id))); });
+});

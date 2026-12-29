@@ -183,6 +183,13 @@ function currentTab(t){
   if(tabs.includes(tournamentTab)) return tournamentTab;
   return t.status==="finished" ? "champion" : t.currentStage==="access" ? "access" : t.currentStage==="knockout" ? "bracket" : "table";
 }
+// Com o torneio em andamento, a manchete guarda sempre duas linhas no celular, para a tela não mexer a cada jogo.
+function fitHeadline(t){
+  const h=$("#tournamentHeadline");
+  h.classList.toggle("steady",t.status!=="finished");
+  h.style.fontSize="";
+  if(t.status!=="finished") for(let size=34;size>=22 && h.firstChild.offsetHeight>69;size--) h.style.fontSize=`${size}px`;
+}
 function renderTournament(){
   const t=shownTournament(), active=$("#tournament").classList.contains("active");
   renderHomeCurrent(currentTournament());
@@ -202,6 +209,7 @@ function renderTournament(){
   }
   if(!t){
     $("#tournamentHeadline").hidden=false;
+    $("#tournamentHeadline").className="headline";
     $("#tournamentHeadline").textContent="Nenhum torneio em andamento";
     $("#tournamentTabs").innerHTML="";
     $("#tournamentBody").innerHTML=`<p class="lead">Crie um torneio para simular partida por partida, rodada por rodada ou tudo de uma vez.</p>`;
@@ -211,8 +219,9 @@ function renderTournament(){
   }
   if(active) setHeader(context&&t.cfg.season ? currentSeason().name : t.cfg.championshipName||t.cfg.name,t.archived ? "" : statusLine(t));
   const tab=currentTab(t), tabs=tournamentTabs(t);
-  $("#tournamentHeadline").textContent=headline(t);
+  $("#tournamentHeadline").innerHTML=`<span>${escapeHtml(headline(t))}</span>`;
   $("#tournamentHeadline").hidden=tab==="champion" || !!context;
+  fitHeadline(t);
   $("#tournamentTabs").innerHTML=tabs.map(([id,name])=>`<button class="tab ${id===tab?"active":""}" data-tournament-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("");
   $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,access:accessMarkup,numbers:numbersMarkup,history:x=>historyMarkup(historyOf(x))}[tab](t);
   const open=$("#tournamentTabs .active"), row=$("#tournamentTabs");
@@ -320,7 +329,7 @@ function gameRow(m){
   const tag=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
   return `<div class="game ${m.archived?"closed":""}">${side("home")}${m.played
     ? `<span class="game-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>`
-    : `<button class="game-play" data-sim="${m.id}">Simular</button>`}${side("away")}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag?`<small class="game-tag">${tag}</small>`:""}</div>`;
+    : `<button class="game-play" data-sim="${m.id}">Simular</button>`}${side("away")}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag||(!m.allowDraw&&!m.archived)?`<small class="game-tag">${tag||"&nbsp;"}</small>`:""}</div>`;
 }
 function gamesMarkup(t){
   const total=roundTotal(t);
@@ -344,30 +353,38 @@ function knockoutTree(t){
   // Edições importadas podem ter fases que não fecham uma chave: aí cada fase aparece como lista.
   if(t.archived && !t.knockout.slice(start).every((r,i,all)=>r.matches.length===2**(all.length-1-i))) return null;
   const rounds=t.knockout.slice(start), levels=rounds.map(r=>[...r.matches]);
-  // Quem alimenta cada confronto fica logo atrás dele, seguindo o vencedor de verdade.
-  for(let i=levels.length-2;i>=0;i--){
+  // Cada confronto fica no mesmo lugar do começo ao fim: a ordem dos jogos já é a da chave.
+  // Só as chaves salvas em outra ordem são arrumadas, com quem alimenta cada confronto logo atrás dele.
+  const from=(i,k,side)=>levels[i-1]?.slice(2*k,2*k+2).findIndex(m=>m.winner?.id===levels[i][k][side].id);
+  const inOrder=levels.every((l,i)=>!i || l.every((m,k)=>from(i,k,"home")>=0 && from(i,k,"away")>=0));
+  if(!inOrder && !t.cfg.redraw) for(let i=levels.length-2;i>=0;i--){
     const left=[...levels[i]];
     const take=id=>{ const k=left.findIndex(m=>m.winner?.id===id); return left.splice(k<0?0:k,1)[0]; };
     levels[i]=levels[i+1].flatMap(m=>[take(m.home.id),take(m.away.id)]).filter(Boolean);
   }
-  const tree=levels.map(l=>l.map(m=>({m,sides:[{team:m.home},{team:m.away}]})));
+  // Os lados também seguem a chave, e não o mando: quem vem do confronto da esquerda fica em cima.
+  const keys=(i,k)=>i && !t.cfg.redraw && from(i,k,"home")===1 ? ["away","home"] : ["home","away"];
+  const tree=levels.map((l,i)=>l.map((m,k)=>({m,sides:keys(i,k).map(key=>({key,team:m[key]}))})));
   while(tree.at(-1).length>1){
     const prev=tree.at(-1), next=[];
-    const slot=n=>!n.m || t.cfg.redraw ? {} : n.m.winner ? {team:n.m.winner} : {either:[n.m.home,n.m.away]};
+    const slot=n=>!n.m || t.cfg.redraw ? {} : n.m.winner ? {team:n.m.winner} : {either:n.sides.map(s=>s.team)};
     for(let i=0;i<prev.length;i+=2) next.push({m:null,sides:[slot(prev[i]),slot(prev[i+1])]});
     tree.push(next);
   }
   return tree;
 }
+// Nomes compridos ficam menores, e a vaga usa as siglas quando os dois não cabem, para a caixa não crescer.
+function longName(x){ return x.name.length>16 ? "small-name" : ""; }
+function eitherLabel([a,b]){ return a.name.length+b.name.length>30 ? `${teamShort(a)} ou ${teamShort(b)}` : `${a.name} ou ${b.name}`; }
 function treeSide(node,i){
-  const {m,sides}=node, s=sides[i], key=i?"away":"home";
+  const {m,sides}=node, s=sides[i], key=s.key;
   const names=x=>`<span class="long">${escapeHtml(x.name)}</span><span class="short">${escapeHtml(teamShort(x))}</span>`;
-  if(!s.team) return `<span class="tree-side open"><i class="slot"></i><span class="tree-name">${s.either?`<span class="long">${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span><span class="short">a definir</span>`:"a definir"}</span></span>`;
-  return `<span class="tree-side ${m?sideState(m,key):""}">${teamCrest(s.team,18)}<span class="tree-name">${names(s.team)}</span>${m?`<b class="tile">${shownGoals(m,key)}</b>`:""}</span>`;
+  if(!s.team) return `<span class="tree-side open"><i class="slot"></i><span class="tree-name">${s.either?`<span class="long">${escapeHtml(eitherLabel(s.either))}</span><span class="short">a definir</span>`:"a definir"}</span></span>`;
+  return `<span class="tree-side ${m?sideState(m,key):""}">${teamCrest(s.team,18)}<span class="tree-name ${longName(s.team)}">${names(s.team)}</span>${m?`<b class="tile">${shownGoals(m,key)}</b>`:""}</span>`;
 }
-function shortTag(m){ return m && !m.played && hasScore(m) ? "ida" : m?.played ? [m.pens?`pên. ${m.pens.a} a ${m.pens.b}`:(m.meta||"").includes("A.P.")?"prorrogação":(m.meta||"").includes("gol fora")?"gol fora":""].join("") : ""; }
+function shortTag({m,sides}){ return m && !m.played && hasScore(m) ? "ida" : m?.played ? [m.pens?`pên. ${(sides[0].key==="away"?[m.pens.b,m.pens.a]:[m.pens.a,m.pens.b]).join(" a ")}`:(m.meta||"").includes("A.P.")?"prorrogação":(m.meta||"").includes("gol fora")?"gol fora":""].join("") : ""; }
 function treeBox(node,cls,interactive){
-  const {m}=node, tag=shortTag(m), inner=`${treeSide(node,0)}${treeSide(node,1)}${tag?`<small>${tag}</small>`:""}`;
+  const {m}=node, tag=shortTag(node), inner=`${treeSide(node,0)}${treeSide(node,1)}${tag||interactive?`<small>${tag||"&nbsp;"}</small>`:""}`; // a linha vazia guarda o lugar da decisão, para a chave não mexer
   return m&&interactive ? `<button class="${cls} ${m.played?"":"ready"}" data-open-match="${m.id}">${inner}</button>` : `<div class="${cls} ${m&&!m.played?"ready":""}">${inner}</div>`;
 }
 function treeHalf(levels,interactive,mirror){
@@ -383,16 +400,16 @@ function treeHalf(levels,interactive,mirror){
 }
 function treeFinal(node,interactive){
   const {m,sides}=node;
-  const side=(s,i)=>`<span class="final-side ${m?sideState(m,i?"away":"home"):""}">${s.team?`${teamCrest(s.team,22,true)}<strong>${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span>`:`<span>a definir</span>`}</span>`;
-  const tag=shortTag(m);
-  const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m&&hasScore(m)?`<span class="final-score"><b class="tile">${shownGoals(m,"home")}</b><b class="tile">${shownGoals(m,"away")}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
+  const side=(s,i)=>`<span class="final-side ${m?sideState(m,s.key):""}">${s.team?`${teamCrest(s.team,22,true)}<strong class="${longName(s.team)}">${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(eitherLabel(s.either))}</span>`:`<span>a definir</span>`}</span>`;
+  const tag=shortTag(node);
+  const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m&&hasScore(m)?`<span class="final-score"><b class="tile">${shownGoals(m,sides[0].key)}</b><b class="tile">${shownGoals(m,sides[1].key)}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
   return m&&interactive ? `<button class="tree-final" data-open-match="${m.id}">${inner}</button>` : `<div class="tree-final">${inner}</div>`;
 }
 function treeMarkup(t,interactive=true){
   const tree=knockoutTree(t); if(!tree) return "";
   const final=tree.at(-1)[0], levels=tree.slice(0,-1);
   const half=i=>levels.map(l=>l.slice(i*l.length/2,(i+1)*l.length/2));
-  return `<div class="tree-wrap"><div class="tree">${levels.length?treeHalf(half(0),interactive,false):""}${treeFinal(final,interactive)}${levels.length?treeHalf(half(1),interactive,true):""}</div></div>`;
+  return `<div class="tree-wrap ${t.cfg.redraw?"redraw":""} ${interactive&&t.cfg.legs==="two"&&t.cfg.finalRule!=="single"?"two-leg-final":""}"><div class="tree">${levels.length?treeHalf(half(0),interactive,false):""}${treeFinal(final,interactive)}${levels.length?treeHalf(half(1),interactive,true):""}</div></div>`;
 }
 function phaseList(round,interactive=true){
   const byes=round.byes?.length ? `<p class="lead">Entram direto na fase seguinte: ${round.byes.map(x=>escapeHtml(x.name)).join(", ")}.</p>` : "";

@@ -81,6 +81,8 @@ small{font-size:13px;color:var(--mute)}
 .screen.active{display:flex;flex-direction:column;gap:14px;padding-top:12px}
 #tournament.active{gap:0;padding:10px 0 calc(var(--dock) + 16px)}
 .headline{font-size:35px;line-height:.98;padding-bottom:7px}
+.headline>span{display:block}
+@media (max-width:599px){ .headline.steady{height:76px;align-content:safe end;overflow:hidden} }
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .dock{position:fixed;inset:auto 0 calc(var(--nav) + var(--safe));z-index:10;display:flex;gap:8px;padding:10px 14px;background:var(--field-dark);border-top:2px solid var(--line)}
 .dock .primary{flex:1}
@@ -129,7 +131,7 @@ small{font-size:13px;color:var(--mute)}
 .round-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;padding:8px 0}
 .round-nav .icon-btn{background:var(--field-dark)}
 .round-nav select{text-align:center;text-align-last:center}
-.game{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 40px;align-items:center;gap:0 8px;min-height:50px;padding:3px 0;border-top:1px solid var(--line)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 40px;align-items:center;gap:0 8px;min-height:51px;padding:3px 0;border-top:1px solid var(--line)}
 .game-team{display:flex;align-items:center;gap:7px;min-width:0;font:600 19px/1 var(--display)}
 .game-team.home{flex-direction:row-reverse;text-align:right}
 .game-team>span{min-width:0;overflow-wrap:anywhere}
@@ -163,6 +165,7 @@ small{font-size:13px;color:var(--mute)}
 .tree-box.wide .tree-side{gap:8px;min-height:38px;padding:3px 5px 3px 9px}
 .tree-box.wide .crest{width:22px;height:24px}
 .tree-box.wide .tree-name{font-size:23px;font-weight:700}
+.tree-box.wide .small-name{font-size:16px}
 .tree-box.wide .open .tree-name{font-size:14px;font-weight:400}
 .tree-box.wide .tile{width:28px;height:32px;font-size:28px}
 .tree-box.wide .long{display:inline} .tree-box.wide .short{display:none}
@@ -172,6 +175,7 @@ small{font-size:13px;color:var(--mute)}
 .tree-link i{border:solid var(--mute);border-width:0 0 2px 2px}
 .tree-link i+i{border-width:0 2px 2px 0}
 .tree-link b{grid-column:1/3;justify-self:center;width:2px;background:var(--mute)}
+.redraw .tree-link{visibility:hidden}
 .mirror .tree-link span{grid-template-rows:8px 9px}
 .mirror .tree-link b{order:-1}
 .mirror .tree-link i{border-width:2px 0 0 2px}
@@ -183,6 +187,7 @@ small{font-size:13px;color:var(--mute)}
 .final-side:last-child{flex-direction:row-reverse;text-align:right}
 .final-mid{display:grid;justify-items:center;gap:4px}
 .final-mid>b{font:800 24px/1 var(--display)}
+.tree-wrap.two-leg-final .tree-final{min-height:96px}
 .final-mid small{color:#3B584B;font-size:12px}
 .final-score{display:flex;gap:3px}
 .final-score .tile{color:var(--chalk)}
@@ -201,7 +206,7 @@ small{font-size:13px;color:var(--mute)}
   .tree-play{right:calc(50% - 260px)}
   .tree-link span{grid-template-rows:12px 10px}
   .mirror .tree-link span{grid-template-rows:10px 12px}
-  .tree-final{width:min(100%,680px);margin:8px auto;padding:14px 20px}
+  .tree-final{min-height:66px;width:min(100%,680px);margin:8px auto;padding:14px 20px}
   .final-side strong{font-size:32px} .final-mid>b{font-size:30px}
 }
 
@@ -392,7 +397,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .export-champion header strong{font-size:28px}
 
 /* Celular */
-@media (max-width:480px){ .final-side strong{font-size:22px} .tree-final{padding:8px 10px} .final-side{gap:6px} .tab{padding:0 7px} }
+@media (max-width:480px){ .final-side strong{font-size:22px} .final-side .small-name{font-size:17px} .tree-final{min-height:68px;padding:8px 10px} .final-side{gap:6px} .tab{padding:0 7px} }
 @media (max-width:359px){ .game .crest{max-width:18px;max-height:20px} }
 
 /* Celular estreito */
@@ -412,6 +417,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
   .tree-box:not(.wide) .tile{width:17px;font-size:17px}
   .final-side strong{font-size:18px} .tree-final{gap:6px;padding:8px}
   .tree-play{position:static;margin:0 0 0 6px;align-self:center}
+  .tree-semi{justify-content:flex-start;padding-left:9px}
 }
 
 /* Tela grande */
