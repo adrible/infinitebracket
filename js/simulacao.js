@@ -129,7 +129,7 @@ function setupKnockout(t, orderedTeams){
   const seeded=t.cfg.format!=="playoffs";
   const teams=orderedTeams.filter(Boolean);
   if(teams.length<2) return;
-  const round=(name,pairs)=>({name, matches:pairs.map(([a,b])=>newMatch(a,b,name,false))});
+  const round=(name,pairs)=>({name, matches:pairs.map(([a,b])=>knockoutMatch(t,a,b,name))});
   t.currentStage="knockout";
   if(isPowerOfTwo(teams.length)){
     t.knockout=[round(roundName(teams.length), seeded?seededPairs(teams):sequentialPairs(teams))];
@@ -152,7 +152,7 @@ function setupLeague(t){
 function newMatch(home,away,stage,allowDraw){ return { id:uid(), home, away, stage, allowDraw, played:false, homeGoals:null, awayGoals:null, winner:null, loser:null, meta:"" }; }
 function roundName(size){ return size===2?"Final":size===4?"Semifinal":size===8?"Quartas":size===16?"Oitavas":`Fase ${size}`; }
 
-function allTournamentMatches(t){ return [...(t.league?.rounds||[]).flatMap(r=>r.matches), ...(t.groups||[]).flatMap(g=>g.matches), ...(t.knockout||[]).flatMap(r=>r.matches)]; }
+function allTournamentMatches(t){ return [...(t.league?.rounds||[]).flatMap(r=>r.matches), ...(t.groups||[]).flatMap(g=>g.matches), ...(t.knockout||[]).flatMap(r=>r.matches), ...(t.access||[]).flatMap(r=>r.matches)]; }
 function nextPlayable(t){ return allTournamentMatches(t).find(m=>!m.played); }
 function currentRoundMatches(t){
   if(!t) return [];
@@ -161,7 +161,7 @@ function currentRoundMatches(t){
     const current=Math.min(...open.map(m=>roundNumber(m.stage)));
     return open.filter(m=>roundNumber(m.stage)===current);
   }
-  const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : [];
+  const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : t.currentStage==="access" ? t.access : [];
   return (rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || [];
 }
 // Quantos passam, pelos tamanhos dos grupos: cada grupo cede no máximo uma vaga adicional.
@@ -201,17 +201,68 @@ function advanceIfNeeded(t){
   }
   if(t.currentStage==="knockout"){
     const last=t.knockout.at(-1); if(last && last.matches.every(m=>m.played)){
-      if(last.matches.length===1 && !last.byes?.length){ finishTournament(t,last.matches[0]); return; }
+      if(last.matches.length===1 && !last.byes?.length){ if(!startAccess(t)) finishTournament(t,last.matches[0]); return; }
       const winners=last.matches.map(m=>m.winner).filter(Boolean);
       const teams=[...(last.byes||[]),...winners], name=roundName(teams.length);
       const pairs=!last.byes?.length ? sequentialPairs(teams) : t.cfg.format!=="playoffs" ? seededPairs(teams) : sequentialPairs(shuffle(teams));
-      t.knockout.push({name, matches:pairs.map(([a,b])=>newMatch(a,b,name,false))});
+      t.knockout.push({name, matches:pairs.map(([a,b])=>knockoutMatch(t,a,b,name))});
     }
   }
+  if(t.currentStage==="access") advanceAccess(t);
   if(t.currentStage==="league" && t.league.rounds.every(r=>r.matches.every(m=>m.played))){
     sortLeague(t);
+    if(t.cfg.leagueQualifiers){ setupKnockout(t,leagueQualified(t)); return; }
     finishTournament(t,{winner:t.league.table[0], loser:t.league.table[1]});
   }
+}
+
+// ---------- Pontos corridos com mata-mata e disputa de acesso ----------
+// cfg.leagueQualifiers: quantos passam da tabela para o mata-mata. Sem ele, o líder da tabela é o campeão.
+// Em uma divisão com acesso sobem o líder da tabela, o campeão e quem vencer a disputa (t.access), até completar cfg.promotedCount.
+function leagueQualified(t){ return t.league.table.slice(0,t.cfg.leagueQualifiers).map(x=>t.teams.find(y=>y.id===x.id)); }
+function leaguePlace(t,id){ return t.league.table.findIndex(x=>x.id===id); }
+// Em ida e volta, a melhor campanha da tabela joga a segunda partida em casa.
+function knockoutMatch(t,a,b,stage){
+  if(!t.cfg.leagueQualifiers) return newMatch(a,b,stage,false);
+  const [best,other]=leaguePlace(t,a.id)<leaguePlace(t,b.id) ? [a,b] : [b,a];
+  return t.cfg.legs==="two" && !isFinalStage(stage) ? newMatch(other,best,stage,false) : newMatch(best,other,stage,false);
+}
+function isAccessStage(stage){ return /^Acesso \d+$/.test(stage||""); }
+function playedFinal(t){ const r=t.knockout.at(-1); return r?.matches.length===1 && !r.byes?.length && r.matches[0].played ? r.matches[0] : null; }
+// Quem já tem vaga sem depender da disputa.
+function directAccess(t){
+  const final=playedFinal(t), up=Number(t.cfg.promotedCount)||0;
+  return !up ? [] : [...new Set([up>1&&t.league.table[0]?.id,final?.winner.id].filter(Boolean))];
+}
+function accessSpots(t){ return Math.max(0,(Number(t.cfg.promotedCount)||0)-directAccess(t).length); }
+// Do 2º ao 4º da tabela e do mata-mata, sem quem já subiu. Quem está nas duas listas entra uma vez.
+function accessEntrants(t){
+  const semis=t.knockout.at(-2)?.matches.map(m=>m.loser.id)||[], out=new Set(directAccess(t));
+  return [...new Set([...t.league.table.slice(1,4).map(x=>x.id),playedFinal(t).loser.id,...semis])].filter(id=>!out.has(id));
+}
+function startAccess(t){
+  if(!t.cfg.leagueQualifiers || !accessSpots(t)) return false;
+  t.access=[]; t.currentStage="access";
+  addAccessRound(t,accessEntrants(t));
+  return true;
+}
+// A cada fase, a melhor campanha pega a pior e joga em casa. Se a chave não fecha, os melhores esperam.
+function addAccessRound(t,ids){
+  const teams=[...ids].sort((a,b)=>leaguePlace(t,a)-leaguePlace(t,b)).map(id=>t.teams.find(x=>x.id===id)), {byes,prelim}=splitPreliminary(teams);
+  const stage=`Acesso ${t.access.length+1}`;
+  t.access.push({name:stage,matches:seededPairs(prelim).map(([a,b])=>newMatch(a,b,stage,false)),...(byes.length?{byes}:{})});
+}
+function accessLeft(t){ const r=t.access?.at(-1); return r?.matches.every(m=>m.played) ? [...(r.byes||[]),...r.matches.map(m=>m.winner)].map(x=>x.id) : []; }
+function advanceAccess(t){
+  const left=accessLeft(t); if(!left.length) return;
+  if(left.length<=accessSpots(t)) finishTournament(t,playedFinal(t));
+  else addAccessRound(t,left);
+}
+// Quem já garantiu a subida. Antes do fim, o líder da tabela aparece porque é quem está com a vaga.
+function promotedIds(t){
+  if(t.archived) return t.promoted||[];
+  const left=t.access ? accessLeft(t) : [];
+  return [...directAccess(t),...(left.length && left.length<=accessSpots(t) ? left : [])];
 }
 function finishTournament(t, finalMatch){
   t.status="finished"; t.champion=finalMatch.winner.name; t.runnerUp=finalMatch.loser?.name || "—"; t.finishedAt=new Date().toISOString();
@@ -412,13 +463,19 @@ function groupClassificationInfo(t){
   extras.slice(0,extra).forEach(x=>extraIds.add(x.id));
   return {directIds, extraIds, relegatedIds, per, extra, relegated:releg, isCopa48:Number(t.cfg.teamCount)===48 && Number(t.cfg.groupSize)===4 && t.groups.length===12};
 }
-// Situação do time na liga: "champion", "promoted", "relegated" ou "".
+// Situação do time na liga: "champion", "promoted", "relegated", "playoff" (vai ao mata-mata) ou "".
 function leagueRowTag(t,x,i){
   const cfg=t.cfg||{};
   const n=(t.league?.table||[]).length;
   const tier=cfg.divisionTier||"top";
   const promoted=Number(cfg.promotedCount)||0;
   const relegated=Number(cfg.relegatedCount)||0;
+  if(cfg.leagueQualifiers){
+    if(promotedIds(t).includes(x.id)) return "promoted";
+    if(t.status==="finished" && x.name===t.champion) return "champion";
+    if(tier!=="bottom" && relegated>0 && i>=n-relegated) return "relegated";
+    return i<cfg.leagueQualifiers ? "playoff" : "";
+  }
   // Em divisão com acesso, o campeão conta como promovido.
   if(t.status==="finished" && i===0 && (tier==="top" || !promoted)) return "champion";
   if(tier!=="top" && promoted>0 && i<promoted) return "promoted";
@@ -466,7 +523,7 @@ function roundNumber(stage){ return Number(stage?.match(/Rodada (\d+)/)?.[1]) ||
 // Joga uma partida. Quem chama decide quando avançar de fase, salvar e desenhar.
 function playMatch(t,m,form){
   if(!m || m.played || t.status==="finished") return;
-  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg,form) : playKnockout(m.home,m.away,t.cfg,isFinalStage(m.stage),form);
+  const result=m.allowDraw ? playGroupOrLeague(m.home,m.away,t.cfg,form) : playKnockout(m.home,m.away,isAccessStage(m.stage)?{...t.cfg,legs:"single"}:t.cfg,isFinalStage(m.stage),form);
   Object.assign(m,result,{played:true});
   if(t.currentStage==="league") updateLeagueTable(t,m);
   if(t.currentStage==="groups") updateGroupTable(t,m);
@@ -492,7 +549,7 @@ function playAll(t){
   }
 }
 function isTwoLegged(t,m){
-  if(m.allowDraw) return false;
+  if(m.allowDraw || isAccessStage(m.stage)) return false;
   if(m.played) return m.legs?.length===2;
   return t.cfg.legs==="two" && !(m.stage==="Final" && t.cfg.finalRule==="single");
 }
@@ -542,9 +599,25 @@ function applyManualResult(t,id,input){
   const oldWinnerId=m.winner?.id;
   let discarded=0;
 
-  if(t.league){
+  const dropAccess=()=>{ discarded+=playedLater(t.access||[]); delete t.access; };
+  if(t.league?.rounds.some(r=>r.matches.includes(m))){
+    const qualified=()=>t.knockout.length ? leagueQualified(t).map(x=>x.id).join() : "", old=qualified();
     Object.assign(m,result,{played:true});
     recalcLeague(t);
+    if(qualified()!==old){
+      discarded=playedLater(t.knockout);
+      dropAccess();
+      reopenTournament(t);
+      setupKnockout(t,leagueQualified(t));
+    }
+  }else if(t.access?.some(r=>r.matches.includes(m))){
+    Object.assign(m,result,{played:true});
+    if(oldWinnerId && m.winner.id!==oldWinnerId){
+      const idx=t.access.findIndex(r=>r.matches.includes(m));
+      discarded=playedLater(t.access.slice(idx+1));
+      t.access.length=idx+1;
+      reopenTournament(t); t.currentStage="access";
+    }
   }else if(t.groups.some(g=>g.matches.includes(m))){
     const g=t.groups.find(x=>x.matches.includes(m));
     const adjustment=t.autoAdjustment;
@@ -568,10 +641,11 @@ function applyManualResult(t,id,input){
       const side=next.home.id===oldWinnerId ? "home" : "away";
       const home=side==="home"?m.winner:next.home, away=side==="away"?m.winner:next.away;
       const rounds=t.knockout[idx+1].matches;
-      rounds[rounds.indexOf(next)]=newMatch(home,away,next.stage,false);
+      rounds[rounds.indexOf(next)]=knockoutMatch(t,home,away,next.stage);
       t.knockout.length=idx+2;
       reopenTournament(t);
     }
+    if(t.access && m.winner.id!==oldWinnerId){ dropAccess(); reopenTournament(t); }
   }
   advanceIfNeeded(t);
   applyPositionDeltas(t,before);

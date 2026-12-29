@@ -143,6 +143,7 @@ function sanitizeLoadedData(d){
     s.id ||= uid(); s.name=`${s.name||"Temporadas"}`; s.number=Number(s.number)||1; s.history=objects(s.history).filter(h=>objects(h.divisions).length && h.divisions.every(x=>isObject(x) && Array.isArray(x.rows)));
     Object.entries(s.teams).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
     // As copas dependem das listas de classificados: sem elas, a liga continua sem copas.
+    s.divisions.forEach(x=>{ if(![4,8].includes(x.qualifiers) || x.qualifiers>x.ids.length) delete x.qualifiers; });
     s.guests=isObject(s.guests) ? s.guests : {};
     Object.entries(s.guests).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
     s.cups=objects(s.cups).filter(c=>["national","continental"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
@@ -480,13 +481,15 @@ function teamHistory(name){
       const winner=m.winner || (own===other?null:own>other?name:rival);
       out.gf+=own; out.ga+=other; out[!winner?"d":winner===name?"w":"l"]++;
       rivals[rival]=(rivals[rival]||0)+1;
-      campaign.stage=/^Grupo /.test(m.stage||"")?"Grupos":m.stage||"";
+      if(!isAccessStage(m.stage)) campaign.stage=/^Grupo /.test(m.stage||"")?"Grupos":m.stage||"";
       // Em ida e volta o placar salvo é a soma dos dois jogos: não serve de maior goleada.
-      if(e.legs==="two" && !isFinalStage(m.stage) && campaign.stage!=="Grupos") return;
+      if(e.legs==="two" && !isFinalStage(m.stage) && campaign.stage!=="Grupos" && !/^Rodada \d/.test(m.stage) && !isAccessStage(m.stage)) return;
       const game={own,other,rival}, gap=own-other, better=x=>!x || Math.abs(gap)>Math.abs(x.own-x.other) || Math.abs(gap)===Math.abs(x.own-x.other) && own+other>x.own+x.other;
       if(gap>0 && better(out.bestWin)) out.bestWin=game;
       if(gap<0 && better(out.worstLoss)) out.worstLoss=game;
     });
+    // Quem passou da tabela para o mata-mata fica com a fase a que chegou.
+    if(e.leagueQualifiers && !/^Rodada \d/.test(campaign.stage)) campaign.position=null;
     out.campaigns.push(campaign);
   }));
   const top=rankEntries(rivals)[0];
@@ -515,11 +518,11 @@ function editionMatches(e){
 function packTournament(t){
   const at=new Map(t.teams.map((x,i)=>[x.id,i])), i=x=>at.get(x.id);
   const game=m=>trimEnd([i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:[])]);
-  const byes=list=>list?.map(b=>[b.stage,i(b.team)]);
+  const byes=list=>list?.map(b=>[b.stage,i(b.team)]), phase=r=>({name:r.name,byes:r.byes?.map(i),matches:r.matches.map(game)});
   return {...t,packed:1,
     league:t.league && {teams:t.league.teams,table:t.league.table.map(i),rounds:t.league.rounds.map(r=>[r.name,r.matches.map(game)])},
     groups:t.groups.map(g=>({name:g.name,teams:g.teams,table:g.table.map(i),byes:byes(g.byes),matches:g.matches.map(m=>[m.stage,game(m)])})),
-    knockout:t.knockout.map(r=>({name:r.name,byes:r.byes?.map(i),matches:r.matches.map(game)}))};
+    knockout:t.knockout.map(phase),...(t.access?{access:t.access.map(phase)}:{})};
 }
 function unpackTournament(t){
   if(!t.packed) return t;
@@ -537,7 +540,9 @@ function unpackTournament(t){
   const rows=(g)=>{ const byId=new Map(g.teams.map(x=>[x.id,x])); return g.table.map(i=>byId.get(team(i).id)); };
   out.league=t.league && {teams:t.league.teams,table:rows(t.league),rounds:t.league.rounds.map(([name,matches])=>({name,matches:matches.map(game(name,true,team))}))};
   out.groups=t.groups.map(g=>({name:g.name,teams:g.teams,table:rows(g),byes:g.byes?.map(([stage,i])=>({stage,team:team(i)})),matches:g.matches.map(([stage,m])=>game(stage,true,team)(m))}));
-  out.knockout=t.knockout.map(r=>{ const x={name:r.name,matches:r.matches.map(game(r.name,false,seeded))}; if(r.byes) x.byes=r.byes.map(seeded); return x; });
+  const phase=r=>{ const x={name:r.name,matches:r.matches.map(game(r.name,false,seeded))}; if(r.byes) x.byes=r.byes.map(seeded); return x; };
+  out.knockout=t.knockout.map(phase);
+  if(t.access) out.access=t.access.map(phase);
   return out;
 }
 function storedData(){ return {...data,seasons:data.seasons.map(s=>({...s,tournaments:s.tournaments?.map(packTournament)}))}; }
@@ -583,10 +588,10 @@ function readBackup(text){
   return {data:sanitizeLoadedData({...input,footballDataToken:data.footballDataToken || input.footballDataToken})};
 }
 function buildEdition(t){
-  const table=t.league?.table;
+  const table=t.league?.table, playoff=t.cfg.leagueQualifiers;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
   const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format), ...(t.league?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {rules:rulesOf(t.cfg),matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format)+(playoff?" e mata-mata":""), ...(playoff?{leagueQualifiers:playoff}:{}), ...(t.league&&!playoff?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {rules:rulesOf(t.cfg),matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;

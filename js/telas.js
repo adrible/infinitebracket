@@ -109,7 +109,7 @@ function competitionCard(attribute,id,crest,name,text){
 }
 function leagueCard(s){
   const t=s.tournaments[0], leader=t.league.table[0], round=seasonRound(s);
-  const text=seasonFinished(s) ? `terminada, campeão: ${t.champion}` : !seasonStarted(s) ? "por começar" : round===null ? "faltam as copas" : `rodada ${round} de ${seasonRounds(s)}${tournamentStarted(t)?`, líder: ${leader.name}`:""}`;
+  const text=seasonFinished(s) ? `terminada, campeão: ${t.champion}` : !seasonStarted(s) ? "por começar" : round===null ? "faltam as copas" : `${round>leagueRounds(s) ? seasonStepName(s) : `rodada ${round} de ${leagueRounds(s)}`}${tournamentStarted(t)?`, líder: ${leader.name}`:""}`;
   return competitionCard("data-season",s.id,leader,s.name,`Temporada ${s.number}, ${text}`);
 }
 function normalCard(c){
@@ -517,7 +517,7 @@ function simulateRound(){ const t=currentTournament(); simulateMatches(t,current
 function simulateAll(){
   const t=currentTournament(); if(!t || t.status==="finished") return;
   const left=allTournamentMatches(t).filter(m=>!m.played).length;
-  if(!confirm(t.currentStage==="knockout"||t.groups.length ? "Simular todos os jogos até o campeão?" : `Simular ${left===1?"o jogo que falta":`os ${left} jogos que faltam`} até o campeão?`)) return;
+  if(!confirm(t.currentStage==="knockout"||t.groups.length||t.cfg.leagueQualifiers ? "Simular todos os jogos até o campeão?" : `Simular ${left===1?"o jogo que falta":`os ${left} jogos que faltam`} até o campeão?`)) return;
   playAll(t);
   resetTournamentView();
   commitTournament(t);
@@ -607,7 +607,8 @@ function saveManualResult(){
     if(!confirm(`Este resultado muda quem avança. ${redo}${history} Continuar?`)) return;
   }
   setCurrentTournament(draft);
-  if(draft.league) selectedRound=draft.league.rounds.findIndex(r=>r.matches.some(x=>x.id===m.id));
+  const round=draft.league?.rounds.findIndex(r=>r.matches.some(x=>x.id===m.id));
+  if(round>=0) selectedRound=round;
   closeManualResult();
   commitTournament(draft);
 }
@@ -739,11 +740,11 @@ function commitTournament(t){
 // Joga as partidas e deixa o seletor da liga na rodada que acabou de ser jogada.
 function simulateMatches(t,matches){
   if(!t || t.status==="finished" || !matches.length) return;
-  const before=[t.currentStage,t.status,t.knockout.length].join();
+  const phase=()=>[t.currentStage,t.status,t.knockout.length,t.access?.length].join(), before=phase();
   playMatches(t,matches);
   // Quando a fase muda, a tela volta a acompanhar o torneio.
-  if(before!==[t.currentStage,t.status,t.knockout.length].join()) resetTournamentView();
-  else if(t.league) selectedRound=t.league.rounds.findIndex(r=>r.matches.includes(matches.at(-1)));
+  if(before!==phase()) resetTournamentView();
+  else if(t.currentStage==="league") selectedRound=t.league.rounds.findIndex(r=>r.matches.includes(matches.at(-1)));
   else if(t.currentStage==="groups") selectedRound=roundNumber(matches.at(-1).stage)-1;
   commitTournament(t);
 }

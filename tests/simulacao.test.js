@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","promotedIds","accessEntrants","seasonRounds","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -568,7 +568,7 @@ test("edições normais e importadas reabrem, mesmo incompletas",()=>{
   assert.equal(x.editionTournament({id:"i",name:"Importado"},{id:"2"}).teams.length,0);
 });
 test("rodada da temporada: todas as divisões andam juntas e as copas terminam na última rodada",()=>{
-  for(const preset of Object.values(b.SEASON_PRESETS)){
+  for(const preset of Object.values(b.SEASON_PRESETS).filter(p=>!p.divisions[0].qualifiers)){
     const x=brocket(), s=x.createSeasons({...preset,number:1}).season, total=Math.max(...x.leagueTournaments(s).map(t=>t.league.rounds.length));
     for(let r=1;r<=total;r++){
       assert.equal(x.seasonRound(s),r);
@@ -686,6 +686,120 @@ test("nome da próxima edição",()=>{
   assert.equal(next(["2025","2026"]),"2027");
   assert.equal(next(["Temporada 1","Temporada 1"]),"Edição 3");
   assert.equal(next(["Verão"]),"Edição 2");
+});
+
+// ---------- Liga com mata-mata e disputa de acesso (0.19.0) ----------
+const newEuropa=()=>{ const x=brocket(), out=x.createSeasons(structuredClone(plain(x.SEASON_PRESETS.europa))); assert.equal(out.error,undefined); return {x,s:out.season}; };
+const until=(x,t,stage)=>{ while(t.status!=="finished" && t.currentStage!==stage) x.playMatches(t,x.currentRoundMatches(t)); };
+const ids=list=>Array.from(list,x=>x.id);
+
+test("liga europeia: 40 times, turno único, 8 no mata-mata, final única, por 25 temporadas",()=>{
+  const {x,s}=newEuropa(), all=Object.keys(s.teams).sort();
+  assert.equal(all.length,40); assert.equal(s.number,2027);
+  for(let year=0;year<25;year++){
+    assert.equal(s.number,2027+year);
+    x.simulateSeason(s);
+    const before=s.divisions.map(d=>[...d.ids]);
+    s.tournaments.forEach((t,i)=>{
+      const table=ids(t.league.table), top=table.slice(0,8), place=id=>table.indexOf(id);
+      assert.equal(t.league.rounds.length,19);
+      assert.deepEqual(Array.from(t.knockout,r=>[r.name,r.matches.length]),[["Quartas",4],["Semifinal",2],["Final",1]]);
+      const pairs=t.knockout[0].matches.map(m=>[place(m.home.id),place(m.away.id)].sort((a,b)=>a-b).join());
+      assert.deepEqual([...pairs].sort(),["0,7","1,6","2,5","3,4"]);
+      t.knockout.slice(0,2).flatMap(r=>[...r.matches]).forEach(m=>{ assert.equal(m.legs.length,2); assert.ok(place(m.legs[1].home.id)<place(m.legs[1].away.id),"a volta é na casa da melhor campanha"); assert.ok(!(m.meta||"").includes("A.P.")); });
+      const final=t.knockout[2].matches[0]; assert.equal(final.legs,undefined); assert.equal(t.champion,final.winner.name); assert.ok(top.includes(final.winner.id));
+      if(!i){ assert.equal(t.access,undefined); return; }
+      const up=[...x.promotedIds(t)], direct=new Set([table[0],final.winner.id]), semis=t.knockout[1].matches.map(m=>m.loser.id);
+      const pool=new Set([...table.slice(1,4),final.loser.id,...semis].filter(id=>!direct.has(id)));
+      assert.equal(new Set(up).size,3); direct.forEach(id=>assert.ok(up.includes(id)));
+      up.filter(id=>!direct.has(id)).forEach(id=>assert.ok(pool.has(id)));
+      assert.deepEqual([...x.accessEntrants(t)].sort(),[...pool].sort());
+      assert.ok(pool.size>3-direct.size && pool.size<=6);
+      t.access.flatMap(r=>[...r.matches]).forEach(m=>{ assert.ok(!m.legs?.length); assert.ok(place(m.home.id)<place(m.away.id)); });
+    });
+    const up=[...x.promotedIds(s.tournaments[1])], down=ids(s.tournaments[0].league.table.slice(-3));
+    x.advanceSeason(s);
+    assert.deepEqual([...s.divisions[0].ids].sort(),[...before[0].filter(id=>!down.includes(id)),...up].sort());
+    assert.deepEqual([...s.divisions.flatMap(d=>[...d.ids])].sort(),all);
+  }
+});
+test("liga europeia: líder que também é campeão sobe uma vez, e a disputa vale duas vagas",()=>{
+  for(let n=0;n<400;n++){
+    const {x,s}=newEuropa(), t=s.tournaments[1]; x.playAll(t);
+    if(t.league.table[0].name!==t.champion) continue;
+    assert.equal(new Set(x.promotedIds(t)).size,3);
+    const last=t.access.at(-1); assert.equal(last.matches.length+(last.byes?.length||0),2);
+    return;
+  }
+  assert.fail("não aconteceu em 400 temporadas");
+});
+test("liga europeia: histórico, edições e tela de consulta contam o campeão da final e os três que subiram",()=>{
+  const {x,s}=newEuropa(), kept=[];
+  for(let y=0;y<12;y++){ x.simulateSeason(s); kept.push(s.tournaments.map(t=>({champion:t.champion,runnerUp:t.runnerUp,up:t.teams.filter(z=>[...x.promotedIds(t)].includes(z.id)).map(z=>z.name).sort(),access:(t.access||[]).map(r=>[r.name,r.matches.length,(r.byes||[]).map(z=>z.name).sort().join()].join("|")).join()}))); x.advanceSeason(s); }
+  const years=[...x.seasonChronicle(s)].reverse();
+  kept.forEach((k,y)=>{
+    assert.equal(s.teams[years[y].titles[0].champion].name,k[0].champion); assert.equal(s.teams[years[y].titles[1].runnerUp].name,k[1].runnerUp);
+    assert.deepEqual(Array.from(years[y].moves.filter(m=>m.to===0),m=>s.teams[m.id].name).sort(),[...k[1].up]);
+    [0,1].forEach(i=>{
+      const {c,e}=x.seasonEdition(s,2027+y,i), t=x.editionTournament(c,e);
+      assert.equal(e.champion,k[i].champion); assert.deepEqual([...e.promoted].sort(),[...k[i].up]); assert.equal(e.relegated.length,i?0:3);
+      assert.deepEqual(Array.from(t.knockout,r=>r.name),["Quartas","Semifinal","Final"]);
+      const tags=t.league.table.map((z,n)=>x.leagueRowTag(t,z,n));
+      assert.equal(tags.filter(g=>g==="promoted").length,i?3:0); assert.equal(tags.filter(g=>g==="champion").length,i?0:1);
+      assert.equal((t.access||[]).map(r=>[r.name,r.matches.length,(r.byes||[]).map(z=>z.name).sort().join()].join("|")).join(),k[i].access);
+    });
+    const champ=x.teamHistory(k[0].champion).campaigns.find(c=>c.season.number===2027+y);
+    assert.ok(champ.champion && champ.position===null && champ.stage==="Final");
+  });
+});
+test("liga europeia: salva e recarrega em qualquer fase",()=>{
+  for(const stage of ["league","knockout","access"]){
+    const {x,s}=newEuropa(), t=s.tournaments[1];
+    until(x,t,stage); x.playMatches(t,[x.currentRoundMatches(t)[0]]); x.save();
+    const y=brocket(Object.fromEntries(x.store)), again=y.data.seasons[0].tournaments[1];
+    assert.equal(JSON.stringify(y.packTournament(again)),JSON.stringify(x.packTournament(t)),stage);
+    const back=y.readBackup(y.backupText()).data.seasons[0];
+    assert.equal(back.divisions[0].qualifiers,8); assert.equal(back.divisions[1].turns,"single");
+    y.simulateSeason(y.data.seasons[0]); assert.equal([...y.promotedIds(y.data.seasons[0].tournaments[1])].length,3);
+  }
+});
+test("liga europeia: placar corrigido refaz só o que depende dele",()=>{
+  for(let n=0;n<8;n++){
+    const {x,s}=newEuropa(), t=s.tournaments[1]; x.playAll(t); x.saveEdition(t);
+    const flip=(m,home)=>x.applyManualResult(t,m.id,m.legs?.length===2 ? {legs:[{homeGoals:home?5:0,awayGoals:home?0:5},{homeGoals:0,awayGoals:0}],decision:"normal"} : {homeGoals:home?5:0,awayGoals:home?0:5,decision:"normal"});
+    const table=()=>ids(t.league.table).slice(0,8).join();
+    // Mesmo resultado: nada é refeito.
+    const final=t.knockout[2].matches[0]; assert.equal(flip(final,final.winner.id===final.home.id).discarded,0); assert.equal(t.status,"finished");
+    // Outro campeão: a disputa de acesso recomeça.
+    const games=t.access.flatMap(r=>[...r.matches]).length; assert.equal(flip(final,final.winner.id!==final.home.id).discarded,games);
+    assert.equal(t.currentStage,"access"); assert.equal(t.status,"running"); x.playAll(t); assert.equal([...x.promotedIds(t)].length,3);
+    // Na disputa: só as fases seguintes dela.
+    const a=t.access[0].matches[0], later=t.access.slice(1).flatMap(r=>[...r.matches]).length;
+    assert.equal(flip(a,a.winner.id!==a.home.id).discarded,later); assert.equal(t.knockout.length,3); x.playAll(t); assert.equal([...x.promotedIds(t)].length,3);
+    // Nas quartas: semifinal, final e disputa.
+    const q=t.knockout[0].matches[0]; flip(q,q.winner.id!==q.home.id); assert.equal(t.access,undefined); assert.equal(t.status,"running"); x.playAll(t);
+    t.knockout[1].matches.forEach(m=>assert.ok(x.leaguePlace(t,m.away.id)<x.leaguePlace(t,m.home.id)));
+    // Na tabela: refaz o mata-mata só se os oito mudarem de time ou de ordem.
+    const old=table(), m=t.league.rounds[0].matches.find(m=>m.home.id===t.league.table[7].id||m.away.id===t.league.table[7].id), before=t.knockout[0].matches[0].id;
+    flip(m,m.home.id!==t.league.table[7].id);
+    assert.equal(t.knockout[0].matches[0].id===before,table()===old);
+    if(table()!==old){ assert.equal(t.status,"running"); assert.equal(t.knockout.length,1); }
+    x.playAll(t); x.saveEdition(t); const e=x.seasonEdition(s,2027,1).e; assert.equal(e.champion,t.champion); assert.equal(e.promoted.length,3);
+  }
+});
+test("liga europeia: as duas divisões andam juntas, fase a fase",()=>{
+  const {x,s}=newEuropa(); let steps=0;
+  while(!x.seasonFinished(s)){ const n=x.seasonRound(s); s.tournaments.filter(t=>t.status!=="finished").forEach(t=>assert.equal(x.divisionStep(t)+1,n)); assert.equal(n,++steps); x.playSeasonRound(s); assert.ok(steps<30); }
+  assert.ok(steps>=23 && steps<=25); assert.equal(x.seasonRounds(s),22);
+});
+test("liga própria com mata-mata: recusa o que não fecha e aceita 1, 2 ou 3 vagas, com 4 ou 8 no mata-mata",()=>{
+  const spec=(up,qualifiers,count=12)=>({name:"Teste",number:1,divisions:[{name:"A",source:"europeus",count,up:0},{name:"B",source:"europaAlternativos",count,up,qualifiers}],national:{on:false},continental:{on:false}});
+  assert.match(brocket().createSeasons(spec(4,8)).error,/no máximo 3/);
+  assert.match(brocket().createSeasons(spec(2,8,6)).error,/mata-mata/);
+  for(const up of [1,2,3]) for(const q of [4,8]){
+    const x=brocket(), {season:s}=x.createSeasons({...spec(up,q),national:{on:true,name:"Copa"}});
+    for(let y=0;y<15;y++){ x.simulateSeason(s); const won=[...x.promotedIds(s.tournaments[1])]; assert.equal(won.length,up); assert.ok(won.includes(s.tournaments[1].teams.find(t=>t.name===s.tournaments[1].champion).id)); x.advanceSeason(s); assert.deepEqual(s.divisions.map(d=>d.ids.length),[12,12]); }
+  }
 });
 
 test("forças das listas: o mesmo time tem a mesma força em todas; o que está salvo não muda",()=>{

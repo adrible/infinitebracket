@@ -93,6 +93,7 @@ small{font-size:13px;color:var(--mute)}
 .pos{display:inline-block;width:24px;height:20px;border-radius:3px;background:var(--board);font:700 17px/20px var(--display);text-align:center;vertical-align:middle}
 .is-champion .pos,.is-cup .pos,.is-promoted .pos,.is-qualified .pos{background:var(--amber);color:var(--board)}
 .is-relegated .pos{background:var(--red);color:#fff}
+.is-playoff .pos{box-sizing:border-box;border:2px solid var(--amber);color:var(--amber);line-height:16px}
 .delta{flex:none;font-size:11px;font-weight:700;white-space:nowrap}
 .delta.up{color:var(--leaf)} .delta.down{color:var(--rust)}
 .phase{flex:none;padding:0 4px;border:1px solid currentColor;border-radius:2px;font-size:11px;font-weight:700;line-height:14px}
@@ -282,6 +283,7 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .standings.campaigns thead th:last-child{width:14%}
 .standings.campaigns th,.standings.campaigns td{height:34px}
 .standings.campaigns .pos{width:auto;min-width:32px;padding:0 6px}
+.standings.campaigns .team-name{display:block;white-space:normal;line-height:1.1;padding-right:6px}
 .rank-row:has(>.grow){padding-block:6px}
 .rank-row .grow small{display:block}
 .year+.year{margin-top:18px}
