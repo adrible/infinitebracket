@@ -47,6 +47,8 @@ function orderForBracket(teams,c){
     while(prelim.length){ out.push(prelim.shift()); if(prelim.length) out.push(prelim.pop()); }
     return out;
   }
+  // A lista chega da melhor para a pior campanha: só as piores jogam a preliminar.
+  if(c.bracketShuffle==="ranking"){ const {byes,prelim}=splitPreliminary(teams); return [...shuffle(byes),...shuffle(prelim)]; }
   return shuffle(teams);
 }
 // Devolve a lista na ordem dos grupos; splitIntoGroups recorta cada grupo depois.
@@ -207,7 +209,8 @@ function advanceIfNeeded(t){
       if(last.matches.length===1 && !last.byes?.length){ if(!startAccess(t)) finishTournament(t,last.matches[0]); return; }
       const winners=last.matches.map(m=>m.winner).filter(Boolean);
       const teams=[...(last.byes||[]),...winners], name=roundName(teams.length);
-      const pairs=!last.byes?.length ? sequentialPairs(teams) : t.cfg.format!=="playoffs" ? seededPairs(teams) : sequentialPairs(shuffle(teams));
+      // cfg.redraw: cada fase tem um sorteio novo, sem chave definida antes.
+      const pairs=t.cfg.redraw ? sequentialPairs(shuffle(teams)) : !last.byes?.length ? sequentialPairs(teams) : t.cfg.format!=="playoffs" ? seededPairs(teams) : sequentialPairs(shuffle(teams));
       t.knockout.push({name, matches:pairs.map(([a,b])=>knockoutMatch(t,a,b,name))});
     }
   }

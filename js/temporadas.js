@@ -27,7 +27,7 @@ const SEASON_PRESETS={
   franca:europeanLeague("França","Liga francesa","Ligue 1","franca",18,"Copa da França"),
   europa:{label:"Europa, 2 divisões",name:"Liga Europeia",number:2027,
     divisions:[{name:"Primeira divisão",source:"championsLeague",count:20,up:0,turns:"single",qualifiers:8},{name:"Segunda divisão",source:"championsLeague",count:20,up:3,turns:"single",qualifiers:8}],
-    national:{on:false,name:"Copa da Liga"},continental:{on:false,name:"Copa Mundial",source:"globais",spots:4}}
+    national:{on:false,name:"Copa da Liga"},continental:{on:false,name:"Copa Mundial",source:"globais",spots:4},super:{on:true,name:"Supercopa"}}
 };
 const MAX_PLAYOFF_ACCESS=3; // líder, campeão e uma vaga em disputa
 
@@ -94,12 +94,13 @@ function createSeasons(spec){
 // ---------- Copas ----------
 // Nacional: mata-mata com toda a primeira divisão e os melhores das outras.
 // Continental: os primeiros da primeira divisão, o campeão da copa nacional e times de fora.
+// Super: mata-mata com todos os times da liga. Se eles não fecham a chave, os últimos da temporada anterior jogam uma preliminar.
 const CUP_SIZES=[32,16,8,4];
 function cupSize(available,min){ return CUP_SIZES.find(n=>n<=available && n>=min) || 0; }
-// spec: { national: {on, name}, continental: {on, name, source, spots} }. Devolve { cups, guests } ou { error }.
+// spec: { national: {on, name}, continental: {on, name, source, spots}, super: {on, name} }. Devolve { cups, guests } ou { error }.
 function buildCups(s,spec){
-  const cups=[], guests={}, n=spec.national, c=spec.continental, top=s.divisions[0].ids.length;
-  if([n,c].some(x=>x?.on && !x.name.trim())) return {error:"Dê um nome para cada copa."};
+  const cups=[], guests={}, n=spec.national, c=spec.continental, all=spec.super, top=s.divisions[0].ids.length;
+  if([n,c,all].some(x=>x?.on && !x.name.trim())) return {error:"Dê um nome para cada copa."};
   if(n?.on) cups.push({kind:"national",name:n.name.trim(),size:cupSize(Object.keys(s.teams).length,4)});
   if(c?.on){
     const spots=Math.max(1,Number(c.spots)||0), ours=spots+(n?.on?1:0);
@@ -109,15 +110,18 @@ function buildCups(s,spec){
     outside.slice(0,size-ours).forEach(t=>{ guests[t.id]=compactCrests({id:t.id,name:t.name,short:t.short||"",crest:t.crest||"",source:t.source||"",power:t.power,base:t.power},data.crests); });
     cups.push({kind:"continental",name:c.name.trim(),spots});
   }
+  if(all?.on) cups.push({kind:"super",name:all.name.trim()});
+  if(new Set(cups.map(x=>normalizeCompetitionName(x.name))).size<cups.length) return {error:"Cada copa precisa de um nome diferente."};
   // Sem classificação anterior, a força decide. Em uma liga que já tem história, vale a última temporada.
   const last=s.history.at(-1)?.divisions.map(d=>d.rows.map(r=>r[0]));
   const tables=last?.length===s.divisions.length ? last : s.divisions.map(d=>[...d.ids].sort((a,b)=>s.teams[b].power-s.teams[a].power));
   fillCups({...s,cups,guests},tables,null);
+  if(tables!==last) cups.filter(x=>x.kind==="super").forEach(x=>x.ids.sort((a,b)=>s.teams[b].power-s.teams[a].power));
   return {cups,guests};
 }
 // Escreve os classificados de cada copa a partir das tabelas finais, da primeira divisão para a última.
 function fillCups(s,tables,nationalChampion){
-  s.cups.forEach(c=>{ c.ids=c.kind==="national" ? tables.flat().slice(0,c.size) : [...continentalBerths(s,tables[0],nationalChampion),...Object.keys(s.guests)]; });
+  s.cups.forEach(c=>{ c.ids=c.kind==="super" ? tables.flat() : c.kind==="national" ? tables.flat().slice(0,c.size) : [...continentalBerths(s,tables[0],nationalChampion),...Object.keys(s.guests)]; });
 }
 // Se o campeão da copa nacional já tem vaga pela tabela, ou ainda não existe, a vaga passa para o próximo colocado.
 function continentalBerths(s,table,nationalChampion){
@@ -142,23 +146,27 @@ function pastBerths(s,c,t){
   if(!h || !was(c.name) || t.cfg.season.division) return null;
   return {name:c.name,ids:new Set(continentalBerths(s,h.divisions[0].rows.map(r=>r[0]),cup && was(cup.name)?.champion))};
 }
+function canAddSuper(s){ return !s.cups.some(c=>c.kind==="super"); }
 function addCups(s,spec){
-  const out=buildCups(s,spec);
+  // Quem já tem copas só pode ganhar a supercopa. Ela entra no fim da lista: a posição das outras está nas edições salvas.
+  const from=s.cups.length;
+  const out=from && !canAddSuper(s) ? {error:"Esta liga já tem supercopa."} : buildCups(s,from ? {super:spec.super} : spec);
   if(out.error || !out.cups.length) return out.error ? out : {error:"Escolha pelo menos uma copa."};
-  s.cups=out.cups; s.guests=out.guests;
-  s.cups.forEach((c,i)=>s.tournaments.push(startCup(s,i)));
+  if(out.cups.some(x=>s.cups.some(y=>normalizeCompetitionName(x.name)===normalizeCompetitionName(y.name)))) return {error:"Já existe uma copa com esse nome."};
+  s.cups.push(...out.cups); if(!from) s.guests=out.guests;
+  out.cups.forEach((_,i)=>s.tournaments.push(startCup(s,from+i)));
   return {season:s};
 }
 function startCup(s,i){
-  const cup=s.cups[i], c=seasonCompetition(cup,cup.name,s), n=cup.ids.length, national=cup.kind==="national";
+  const cup=s.cups[i], c=seasonCompetition(cup,cup.name,s), n=cup.ids.length, knockout=cup.kind!=="continental";
   const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",saveMode:"history",competitionId:c.id,teamCount:n,
     upset:"medium",realism:"realistic",legs:"two",finalRule:"single",extraTime:false,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:s.divisions.length+i,cup:cup.kind},
-    ...(national ? {format:"playoffs",bracketShuffle:"shuffle",tiePreset:"brasileirao"}
+    ...(knockout ? {format:"playoffs",tiePreset:"brasileirao",...(cup.kind==="super"?{bracketShuffle:"ranking",redraw:true}:{bracketShuffle:"shuffle"})}
       : {format:"groups",groupCount:n/4,groupSize:4,qualifiersPerGroup:2,bestExtraQualifiers:0,groupRelegatedCount:0,groupTurns:"double",groupShuffle:"pots",tiePreset:"grupos"})};
   cfg.name=autoEditionName(cfg);
-  const list=cup.ids.map(id=>seasonTeam(s.teams[id]||s.guests[id])), teams=national ? orderForBracket(list,cfg) : orderForGroups(list,cfg);
+  const list=cup.ids.map(id=>seasonTeam(s.teams[id]||s.guests[id])), teams=knockout ? orderForBracket(list,cfg) : orderForGroups(list,cfg);
   const t=newSeasonTournament(cfg,teams);
-  if(national) setupKnockout(t,teams); else setupGroups(t);
+  if(knockout) setupKnockout(t,teams); else setupGroups(t);
   return t;
 }
 
