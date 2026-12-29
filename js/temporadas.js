@@ -10,7 +10,7 @@
 //   history    [{number, divisions: [{name, rows: [[id, força], ...]}]}], na ordem da classificação final
 
 const MAX_POWER_CHANGE=3;
-const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:20,up:4}],
+const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:24,up:4}],
   national:{on:true,name:"Copa do Brasil"},continental:{on:true,name:"Libertadores",source:"sulamericanos",spots:6}};
 
 // Na Europa há só a primeira divisão, sem rebaixamento. Os quatro primeiros vão à Champions League.
@@ -303,6 +303,17 @@ function setSeasonPower(s,id,value){
   t.power=t.base=clamp(Math.round(Number(value))||t.power,1,100);
   updateSeasonTeam(s,id,{power:t.power});
 }
+// Forças que vêm no Brocket. Times clássicos e Blue Lock repetem nomes de seleções e clubes, por isso ficam de fora.
+const POWER_YEAR=2027;
+function packPowers(){ return new Map(Object.entries(packs).filter(([k])=>!["classicos","bluelock"].includes(k)).flatMap(([,p])=>p.teams.map(([name,power])=>[teamId(name),power]))); }
+// Times da liga, e adversários de fora, que estão com outra força. Os times criados pela pessoa não entram. [{t, now}]
+function outdatedPowers(s){
+  const known=packPowers(), own=new Set(data.customTeams.map(t=>t.id));
+  return [...Object.values(s.teams),...Object.values(s.guests)].map(t=>({t,now:known.get(t.id)})).filter(x=>x.now && !own.has(x.t.id) && (x.now!==x.t.power || x.now!==x.t.base || "original" in x.t));
+}
+// `original` é a força guardada quando a liga está embaralhada: com as forças da lista, ela deixa de valer.
+// Vale para os jogos que faltam. Resultados, divisões, histórico e estilo ficam como estão.
+function usePackPowers(s){ outdatedPowers(s).forEach(({t,now})=>{ t.power=t.base=now; delete t.original; updateSeasonTeam(s,t.id,{power:now}); }); }
 // side: "attack" ou "defense". O estilo novo acompanha o time nas próximas temporadas.
 function setSeasonStyle(s,id,side,value){
   const t=s.teams[id]; if(!t) return;
