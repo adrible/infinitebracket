@@ -1,4 +1,11 @@
-# Brocket 0.29.0
+# Brocket 0.30.0
+
+## 0.30.0
+
+- Motor de partidas: a força pesa mais. Em casa, um time 10 pontos mais forte vence 72% dos jogos (antes, 64%). As opções de zebra mudam na mesma proporção.
+- O "ano do time" agora muda aos poucos de uma temporada para a outra, em vez de ser sorteado do zero. Um campeão ou vice quase nunca vai direto para o fim da tabela.
+- Conferido com a Premier League (1995 a 2025) e com o Brasileirão (2006 a 2026).
+- Dados: nenhum resultado já jogado muda. Os jogos que faltam usam as regras novas. A chave continua `brocket-0-7`.
 
 ## 0.29.0
 
