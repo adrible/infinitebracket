@@ -1,4 +1,12 @@
-# Brocket 0.30.0
+# Brocket 0.31.0
+
+## 0.31.0
+
+- A Liga Europeia agora tem 3 divisões e 60 times, 20 em cada. A terceira divisão funciona como a segunda: turno único, mata-mata com 8 e 3 acessos.
+- Entram 16 times: Como, Betis, Freiburg, Bournemouth, Brentford, Leeds United, Nottingham Forest, Bologna, Monaco, Everton, Hoffenheim, Stuttgart, Fulham, Eintracht Frankfurt, Lens e Rennes.
+- A supercopa da liga nova tem os 60 times, e 56 jogam a preliminar.
+- A lista "Liga Europeia", com os 60 times, também pode ser escolhida em outros campeonatos.
+- Dados: as ligas já criadas continuam como estão, com as mesmas divisões e os mesmos times. A chave continua `brocket-0-7`.
 
 ## 0.30.0
 

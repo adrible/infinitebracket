@@ -25,8 +25,9 @@ const SEASON_PRESETS={
   italia:europeanLeague("Itália","Liga italiana","Serie A Italiana","italia",20,"Copa da Itália"),
   alemanha:europeanLeague("Alemanha","Liga alemã","Bundesliga","alemanha",18,"Copa da Alemanha"),
   franca:europeanLeague("França","Liga francesa","Ligue 1","franca",18,"Copa da França"),
-  europa:{label:"Europa, 2 divisões",name:"Liga Europeia",number:2027,
-    divisions:[{name:"Primeira divisão",source:"championsLeague",count:20,up:0,turns:"single",qualifiers:8},{name:"Segunda divisão",source:"championsLeague",count:20,up:3,turns:"single",qualifiers:8}],
+  europa:{label:"Europa, 3 divisões",name:"Liga Europeia",number:2027,
+    divisions:[{name:"Primeira divisão",source:"ligaEuropeia",count:20,up:0,turns:"single",qualifiers:8},{name:"Segunda divisão",source:"ligaEuropeia",count:20,up:3,turns:"single",qualifiers:8},
+      {name:"Terceira divisão",source:"ligaEuropeia",count:20,up:3,turns:"single",qualifiers:8}],
     national:{on:false,name:"Copa da Liga"},continental:{on:false,name:"Copa Mundial",source:"globais",spots:4},super:{on:true,name:"Supercopa"}}
 };
 const MAX_PLAYOFF_ACCESS=3; // líder, campeão e uma vaga em disputa
