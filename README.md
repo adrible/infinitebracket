@@ -1,4 +1,11 @@
-# Brocket 0.27.0
+# Brocket 0.29.0
+
+## 0.29.0
+
+- A manchete avisa quando um time garante o título, a liderança ou o acesso antes do fim: "Flamengo é campeão com 3 rodadas de antecedência".
+- O título e a liderança ficam na manchete até a última rodada; o acesso aparece na rodada em que sai. Na tela Geral isso vale para a primeira divisão, e as outras entram na manchete na rodada em que algo se decide. Se duas divisões decidem na mesma rodada, aparece a de cima.
+- A conta testa os resultados possíveis dos jogos que faltam, inclusive os jogos entre os perseguidores, e só anuncia quando ninguém mais alcança.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.27.0
 
