@@ -1,4 +1,12 @@
-# Brocket 0.33.0
+# Brocket 0.34.0
+
+## 0.34.0
+
+- Disputa de acesso: a melhor campanha agora é a média do aproveitamento na primeira fase e no mata-mata, e não só a posição na tabela. Ela decide quem joga em casa, quem pega quem e quem espera a fase seguinte. Na média igual, vale a posição na tabela.
+- Ida e volta contam como dois jogos, e decisão nos pênaltis conta como empate.
+- A aba da disputa mostra a campanha de cada time nas duas fases.
+- O mata-mata não muda: a segunda partida continua na casa de quem ficou na frente na tabela.
+- Dados: nada do que está salvo muda, e uma disputa já montada mantém os jogos. A chave continua `brocket-0-7`.
 
 ## 0.33.0
 

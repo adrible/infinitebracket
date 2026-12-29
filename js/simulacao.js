@@ -252,9 +252,22 @@ function startAccess(t){
   addAccessRound(t,accessEntrants(t));
   return true;
 }
+// Parte dos pontos possíveis que o time ganhou nas partidas, de 0 a 1. Ida e volta são dois jogos, e decisão nos pênaltis é empate. null: não jogou.
+function pointsShare(t,matches,id){
+  const games=matches.filter(m=>hasScore(m) && (m.home.id===id || m.away.id===id)).flatMap(m=>gamesOf(t,m));
+  const won=games.reduce((sum,g)=>{ const gap=(g.homeGoals-g.awayGoals)*(g.home.id===id?1:-1); return sum+(gap>0?3:gap?0:1); },0);
+  return games.length ? won/(3*games.length) : null;
+}
+// Campanha para a disputa de acesso: média do aproveitamento na primeira fase e no mata-mata.
+function accessCampaign(t,id){
+  const league=pointsShare(t,t.league.rounds.flatMap(r=>r.matches),id)||0, knockout=pointsShare(t,t.knockout.flatMap(r=>r.matches),id);
+  return {id,league,knockout,average:knockout===null ? league : (league+knockout)/2};
+}
+// Da melhor para a pior. Na média igual, vale a posição na tabela.
+function rankAccess(t,ids){ return ids.map(id=>accessCampaign(t,id)).sort((a,b)=>Math.abs(b.average-a.average)>1e-9 ? b.average-a.average : leaguePlace(t,a.id)-leaguePlace(t,b.id)); }
 // A cada fase, a melhor campanha pega a pior e joga em casa. Se a chave não fecha, os melhores esperam.
 function addAccessRound(t,ids){
-  const teams=[...ids].sort((a,b)=>leaguePlace(t,a)-leaguePlace(t,b)).map(id=>t.teams.find(x=>x.id===id)), {byes,prelim}=splitPreliminary(teams);
+  const teams=rankAccess(t,[...ids]).map(c=>t.teams.find(x=>x.id===c.id)), {byes,prelim}=splitPreliminary(teams);
   const stage=`Acesso ${t.access.length+1}`;
   t.access.push({name:stage,matches:seededPairs(prelim).map(([a,b])=>newMatch(a,b,stage,false)),...(byes.length?{byes}:{})});
 }
@@ -730,6 +743,8 @@ function applyManualResult(t,id,input){
       reopenTournament(t);
     }
     if(t.access && m.winner.id!==oldWinnerId){ dropAccess(); reopenTournament(t); }
+    // O placar muda a média: a disputa que ainda não começou é montada de novo.
+    else if(t.access && !playedLater(t.access)) startAccess(t);
   }
   advanceIfNeeded(t);
   applyPositionDeltas(t,before);
