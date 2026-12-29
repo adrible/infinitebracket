@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1031,4 +1031,39 @@ test("chave: cada confronto fica no mesmo lugar e do mesmo lado até o fim",()=>
   // Uma chave salva fora de ordem ainda é arrumada: quem alimenta cada confronto fica atrás dele.
   const t=create("playoffs",8); b.playAll(t); t.knockout[0].matches.reverse(); [t.knockout[0].matches[0],t.knockout[0].matches[2]]=[t.knockout[0].matches[2],t.knockout[0].matches[0]];
   knockoutTree(t).forEach((level,i,all)=>{ if(i) level.forEach((node,k)=>node.sides.forEach((s,j)=>assert.equal(all[i-1][2*k+j].m.winner.id,s.team.id))); });
+});
+
+// ---------- Tabela de títulos (0.25.0) ----------
+test("títulos: divisões, supercopa e somas batem com os campeões de cada ano",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa}).season, won=[{},{},{}];
+  const total=o=>Object.values(o).reduce((a,b)=>a+b,0), table=(name)=>x.titleTables(s).find(t=>t.name===name);
+  assert.ok(x.titleTables(s).every(t=>!t.rows.length));
+  for(let y=0;y<5;y++){
+    x.simulateSeason(s);
+    s.tournaments.forEach((t,i)=>{ won[i][t.champion]=(won[i][t.champion]||0)+1; });
+    // O ano que acabou conta uma vez só, antes e depois da virada.
+    for(let k=0;k<2;k++){
+      const tables=x.titleTables(s);
+      assert.deepEqual([...tables.map(t=>t.name)],["Primeira divisão","Segunda divisão","Supercopa","Primeira divisão + Supercopa","Tudo"]);
+      [[0],[1],[2],[0,2],[0,1,2]].forEach((parts,i)=>{
+        const rows=tables[i].rows;
+        assert.equal(rows.reduce((n,r)=>n+r.total,0),parts.reduce((n,p)=>n+total(won[p]),0));
+        rows.forEach((r,j)=>{
+          assert.deepEqual([...r.counts],parts.map(p=>won[p][r.name]||0));
+          if(j){ assert.ok(rows[j-1].total>=r.total); assert.equal(r.place===rows[j-1].place,r.total===rows[j-1].total); }
+        });
+      });
+      if(!k) x.advanceSeason(s);
+    }
+  }
+  // Uma edição de fora das temporadas entra, e apagar a edição de um ano encerrado não tira o título do histórico.
+  const c=x.data.competitions.find(k=>k.id===s.divisions[0].competitionId);
+  c.editions.unshift({id:"antes",name:"Antes",champion:"Time Antigo",teams:["Time Antigo"]});
+  assert.equal(table("Primeira divisão").rows.find(r=>r.name==="Time Antigo").total,1);
+  c.editions.splice(1,1);
+  assert.equal(table("Primeira divisão").rows.reduce((n,r)=>n+r.total,0),6);
+});
+test("títulos: sem supercopa não há soma com ela",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESET,number:1}).season;
+  assert.ok(!x.titleTables(s).some(t=>t.name.includes(" + ")));
 });

@@ -348,6 +348,31 @@ function seasonChronicle(s){
   })});
   return years.reverse();
 }
+// Quantas vezes cada time ganhou cada competição da liga: [{ time: títulos }], na ordem das divisões e copas.
+// Conta os anos encerrados, o que já acabou no ano atual e as edições jogadas fora das temporadas.
+function seasonTitles(s){
+  const counts=[...s.divisions,...s.cups].map(()=>({})), add=(i,name)=>{ if(name && counts[i]) counts[i][name]=(counts[i][name]||0)+1; };
+  seasonChronicle(s).filter(y=>y.number!==s.number).forEach(y=>y.titles.forEach((t,i)=>add(i,(s.teams[t.champion]||s.guests[t.champion])?.name)));
+  s.tournaments.forEach((t,i)=>{ if(t.status==="finished") add(i,t.champion); });
+  const counted=new Set([...s.history.map(h=>h.number),s.number]);
+  [...s.divisions,...s.cups].forEach((d,i)=>data.competitions.find(c=>c.id===d.competitionId)?.editions.forEach(e=>{ if(!(e.season?.id===s.id && counted.has(e.season.number))) add(i,e.champion); }));
+  return counts;
+}
+// As tabelas de títulos da liga: cada competição, a primeira divisão somada à supercopa e a soma de tudo.
+// [{ name, parts: [nomes somados], rows: [{ name, counts, total, place }] }]
+function titleTables(s){
+  const counts=seasonTitles(s), names=[...s.divisions,...s.cups].map(d=>d.name), all=names.map((_,i)=>i), top=s.divisions.length+s.cups.findIndex(c=>c.kind==="super");
+  const sums=all.map(i=>[names[i],[i]]);
+  if(top>=s.divisions.length) sums.push([`${names[0]} + ${names[top]}`,[0,top]]);
+  if(all.length>1) sums.push(["Tudo",all]);
+  return sums.map(([name,parts])=>{
+    const teams=[...new Set(parts.flatMap(i=>Object.keys(counts[i])))];
+    const rows=teams.map(team=>{ const own=parts.map(i=>counts[i][team]||0); return {name:team,counts:own,total:own.reduce((a,b)=>a+b,0)}; })
+      .sort((a,b)=>b.total-a.total || a.name.localeCompare(b.name));
+    rows.forEach((r,i)=>{ r.place=i && rows[i-1].total===r.total ? rows[i-1].place : i+1; });
+    return {name,parts:parts.map(i=>names[i]),rows};
+  });
+}
 // Força do time em cada temporada de uma liga: { número: força }.
 function powerByYear(s,id){
   const out={[s.number]:s.teams[id]?.power ?? s.guests[id]?.power};

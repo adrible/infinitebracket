@@ -12,13 +12,24 @@ function openTeam(name){
 }
 
 // ---------- Campeões ----------
+const TITLES_LIMIT=10;
+let titlesTable=0, titlesAll=false;
+function titlesMarkup(s){
+  const tables=titleTables(s), t=tables[titlesTable] || tables[0];
+  if(!tables.some(x=>x.rows.length)) return "";
+  const chips=tables.length>1?`<div class="chips" id="titleChips">${tables.map((x,i)=>`<button class="chip ${x===t?"active":""}" data-titles="${i}" aria-pressed="${x===t}">${escapeHtml(x.name)}</button>`).join("")}</div>`:"";
+  // Com três ou mais competições as colunas não cabem no celular: fica só o total.
+  const split=t.parts.length===2, known=new Map([...Object.values(s.guests),...Object.values(s.teams)].map(x=>[x.name,x]));
+  const rows=titlesAll?t.rows:t.rows.slice(0,TITLES_LIMIT);
+  const table=t.rows.length?`<table class="standings titles"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th>${split?t.parts.map(p=>`<th scope="col" class="part-name">${escapeHtml(p)}</th>`).join(""):""}<th scope="col">${split?"Total":"Títulos"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.place}</td><th scope="row">${teamLink(known.get(r.name)||namedTeam(r.name))}</th>${split?r.counts.map(n=>`<td>${n}</td>`).join(""):""}<td class="pts">${r.total}</td></tr>`).join("")}</tbody></table>`
+    : `<small class="muted">Ninguém ganhou ainda.</small>`;
+  return `<section class="group tall"><h3>Tabela de títulos</h3>${chips}${table}${rows.length<t.rows.length?`<button class="secondary wide" data-titles-all>Ver os ${t.rows.length} times</button>`:""}</section>`;
+}
 function championsMarkup(s){
   const years=seasonChronicle(s), who=id=>s.teams[id] || s.guests[id];
-  if(!years.length) return `<div class="empty-card"><strong>Nenhuma temporada encerrada</strong><small>Os campeões aparecem aqui quando todas as competições do ano terminarem.</small></div>`;
-  const titles={};
-  years.forEach(y=>y.titles.forEach(t=>{ const x=who(t.champion); if(x) titles[x.name]=(titles[x.name]||0)+1; }));
+  if(!years.length) return `${titlesMarkup(s)}<div class="empty-card"><strong>Nenhuma temporada encerrada</strong><small>Os campeões aparecem aqui quando todas as competições do ano terminarem.</small></div>`;
   const names=list=>list.map(m=>escapeHtml(who(m.id)?.name||"")).filter(Boolean).join(", ");
-  return `${years.length>1?rankCard("Mais títulos, somando tudo",titles,"título","títulos"):""}<div class="groups">${years.map(y=>`<section class="group year"><div class="group-head"><h3>Temporada ${y.number}</h3><button class="link" data-season-year="${y.number}">Ver tudo</button></div>${y.titles.map(t=>{
+  return `${titlesMarkup(s)}<div class="groups">${years.map(y=>`<section class="group year"><div class="group-head"><h3>Temporada ${y.number}</h3><button class="link" data-season-year="${y.number}">Ver tudo</button></div>${y.titles.map(t=>{
     const x=who(t.champion), vice=who(t.runnerUp);
     return x?`<div class="list-card"><div class="grow">${teamLink(x,30)}<small>${escapeHtml(t.name)}${vice?`, vice: ${escapeHtml(vice.name)}`:""}</small></div></div>`:"";
   }).join("")}${s.divisions.slice(0,-1).map((d,i)=>{
@@ -114,6 +125,8 @@ function renderTeamPage(){
 
 document.addEventListener("click",e=>{
   const history=e.target.closest("[data-history-tab]"); if(history){ historyTab=history.dataset.historyTab; const x=history.parentElement.scrollLeft; renderTournament(); $("#tournamentBody .chips").scrollLeft=x; return; }
+  const titles=e.target.closest("[data-titles]"); if(titles){ titlesTable=Number(titles.dataset.titles); titlesAll=false; const x=titles.parentElement.scrollLeft; renderSeason(); $("#titleChips").scrollLeft=x; return; }
+  if(e.target.closest("[data-titles-all]")){ titlesAll=true; renderSeason(); return; }
   if(e.target.closest("[data-team-all]")){ teamPageAll=true; renderTeamPage(); return; }
   const el=e.target.closest("[data-team]");
   if(el && !e.target.closest("button,a,label,input")) openTeam(el.dataset.team);
