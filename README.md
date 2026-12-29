@@ -171,12 +171,18 @@ O antigo script.js não é mais usado e pode ser apagado.
 
 ## Organização do código
 
+Os scripts são carregados pelo index.html nesta ordem:
+
 - `js/dados.js`: pacotes de times, modelos, gravação no navegador, backup, importação e histórico.
 - `js/simulacao.js`: sorteio, tabelas, mata-mata e resultados. Não acessa a tela.
+- `js/temporadas.js`: divisões, copas, calendário e virada de ano.
+- `js/edicoes.js`: reabre edições encerradas e guarda as regras da próxima.
 - `js/torneio.js`: tela do torneio (tabela, jogos, mata-mata, campeão), escudos e imagens exportadas.
+- `js/telas-temporada.js`: telas das temporadas.
+- `js/telas-historico.js`: aba Histórico e página do time.
 - `js/telas.js`: as outras telas, os formulários e os botões.
 
-Os quatro são carregados nessa ordem pelo index.html. Para rodar os testes: `node --test`.
+Para rodar os testes: `node --test`.
 
 
 ## Brocket 0.8.4
