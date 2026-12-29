@@ -12,7 +12,7 @@ function editionTournament(c,e){
   const label=e.season ? `Temporada ${e.season.number}` : `${e.name||""}`.split(" — ").at(-1), up=(e.promoted||[]).length, down=(e.relegated||[]).length;
   const cfg={name:e.name||c.name,championshipName:c.name,divisionName:e.divisionName||"",seasonName:label,saveMode:"history",competitionId:c.id,season:e.season,legs:e.legs||"single",
     divisionTier:up?(down?"middle":"bottom"):"top",promotedCount:up,relegatedCount:down,...(e.leagueQualifiers?{leagueQualifiers:e.leagueQualifiers}:{}),tiePreset:e.tiePreset||"brasileirao"};
-  const t={archived:true,cfg,teams,status:"finished",champion:e.champion||"",runnerUp:e.runnerUp||"",groups:[],knockout:[],league:null,currentStage:""};
+  const t={archived:true,editionId:e.id,cfg,teams,status:"finished",champion:e.champion||"",runnerUp:e.runnerUp||"",groups:[],knockout:[],league:null,currentStage:""};
   const matches=editionMatches(e).filter(m=>byName.has(m.home) && byName.has(m.away)).map(m=>{
     const home=byName.get(m.home), away=byName.get(m.away), stage=`${m.stage||"Jogos"}`;
     const out={id:uid(),archived:true,home,away,stage,allowDraw:/Rodada \d/.test(stage),played:true,homeGoals:Number(m.homeGoals)||0,awayGoals:Number(m.awayGoals)||0,winner:byName.get(m.winner)||null,loser:byName.get(m.loser)||null,meta:m.meta||"",pens:m.pens||null};

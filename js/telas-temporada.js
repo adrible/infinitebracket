@@ -116,7 +116,7 @@ function showContext(box,html){
 // ---------- A temporada ----------
 function seasonHeadline(s){
   if(!seasonStarted(s)) return `A temporada ${s.number} vai começar`;
-  if(seasonFinished(s)) return `${s.tournaments[0].champion} é campeão da ${s.divisions[0].name}`;
+  if(seasonFinished(s)) return `${s.tournaments[0].champion} é campeão da ${s.divisions[0].name} ${timesText(titleNumber(s.tournaments[0]))}`;
   return tournamentStarted(s.tournaments[0]) ? headline(s.tournaments[0]) : headline(s.tournaments.find(tournamentStarted));
 }
 function moveRow(s,m){
@@ -223,7 +223,7 @@ function seasonYearMarkup(s){
 function pastYearMarkup(s){
   const names=seasonParts(s,seasonYear), y=seasonChronicle(s).find(x=>x.number===seasonYear);
   const top=y.titles[0], champion=s.teams[top?.champion] || s.guests[top?.champion];
-  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name}`:`Temporada ${seasonYear}`)}</h2><div class="groups">${names.map((name,i)=>{
+  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><div class="groups">${names.map((name,i)=>{
     const x=seasonEdition(s,seasonYear,i);
     if(!x) return partMarkup(i,name,"","<small>Esta edição foi apagada de Campeonatos.</small>");
     const t=editionTournament(x.c,x.e);
@@ -258,7 +258,7 @@ function renderSeasonEnd(){
   if(!s || !seasonFinished(s)){ go(s?"season":"competitions"); return; }
   setHeader(s.name,`Fim da temporada ${s.number}`);
   const out=seasonOutcome(s), top=out.moves.filter(m=>m.to===0)[0], down=out.moves.filter(m=>m.from===0).at(-1), name=m=>s.teams[m.id].name;
-  const title=top&&down ? `${name(top)} sobe, ${name(down)} cai` : `${s.tournaments[0].champion} é campeão`;
+  const title=top&&down ? `${name(top)} sobe, ${name(down)} cai` : headline(s.tournaments[0]);
   const changes=Object.values(s.teams).map(t=>({t,now:out.powers[t.id] ?? t.power})).filter(x=>x.now!==x.t.power).sort((a,b)=>(b.now-b.t.power)-(a.now-a.t.power) || b.now-a.now);
   const row=x=>`<div class="rank-row">${crestName(x.t)}<small>${x.t.power} para <b class="delta ${x.now>x.t.power?"up":"down"} move-to">${x.now}</b></small></div>`;
   const some=(title,list)=>list.length?`<section class="group"><h3>${title}</h3>${list.slice(0,5).map(row).join("")}</section>`:"";

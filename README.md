@@ -1,4 +1,10 @@
-# Brocket 0.25.0
+# Brocket 0.26.0
+
+## 0.26.0
+
+- A manchete e a tela do campeão dizem quantas vezes o time já ganhou aquela competição: "pela 3ª vez". Vale para divisões, copas, supercopa e campeonatos sem temporadas. Torneio avulso não tem contagem.
+- Em uma temporada ou edição antiga, a conta vai só até aquele título.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.25.0
 

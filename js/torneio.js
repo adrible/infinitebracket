@@ -152,7 +152,7 @@ function statusLine(t){
   return `Rodada ${currentRoundIndex(t)+1} de ${roundTotal(t)}`;
 }
 function headline(t){
-  if(t.status==="finished") return `${t.champion} é campeão`;
+  if(t.status==="finished") return `${t.champion} é campeão ${timesText(titleNumber(t))}`.trim();
   if(t.currentStage==="access") return `${playedFinal(t).winner.name} é campeão e ${accessSpots(t)===1?"falta uma vaga":`faltam ${accessSpots(t)} vagas`}`;
   if(t.league && t.currentStage!=="knockout"){
     const [a,b]=t.league.table;
@@ -484,7 +484,7 @@ function championMarkup(t){
     text=b?(gap?`Terminou ${plural(gap,"ponto","pontos")} à frente de ${b.name}.`:`Empatou em pontos com ${b.name} e levou no desempate.`):"";
   }
   if(rec.played && !allTournamentMatches(t).some(m=>onlyAggregate(t,m))) text+=rec.lost?` ${plural(rec.lost,"derrota","derrotas")} em ${plural(rec.played,"jogo","jogos")}.`:` Nenhuma derrota em ${plural(rec.played,"jogo","jogos")}.`;
-  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div></div><div class="champion-body"><div class="champion-cup">${trophyMarkup()}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}</div>`;
+  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div>${titleNumber(t)?`<p class="champion-times">${timesText(titleNumber(t))}</p>`:""}</div><div class="champion-body"><div class="champion-cup">${trophyMarkup()}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}</div>`;
 }
 // O nome ocupa a largura da tela, seja curto ou comprido.
 function fitChampionName(root){
