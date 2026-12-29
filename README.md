@@ -1,4 +1,12 @@
-# Brocket 0.17.0
+# Brocket 0.18.0
+
+## 0.18.0
+
+- Liga Europeia: modelo pronto com 40 times em duas divisões de 20, a partir da temporada 2027. Pontos corridos em um turno, os 8 primeiros no mata-mata em ida e volta e final em jogo único.
+- Acesso na segunda divisão: sobem o líder da primeira fase, o campeão e o vencedor de uma disputa entre o 2º e o 4º lugar das duas fases. Se o líder também for o campeão, a disputa vale duas vagas. Caem os 3 últimos da primeira divisão.
+- Ao criar uma liga, cada divisão pode ter um ou dois turnos, e o campeão pode sair da tabela ou de um mata-mata com 4 ou 8 times.
+- Placar corrigido na primeira fase, no mata-mata ou na disputa refaz só as fases que dependem dele, com aviso.
+- Dados: ligas, campeonatos e edições salvos continuam com as regras deles. A chave continua `brocket-0-7`.
 
 ## 0.17.0
 

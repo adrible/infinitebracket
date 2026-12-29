@@ -125,11 +125,11 @@ function shownTournament(){
   return rebuilt.tournament;
 }
 // Edições antigas guardaram só a soma dos dois jogos de um confronto de ida e volta.
-function onlyAggregate(t,m){ return !!t.archived && t.cfg.legs==="two" && !m.legs && !m.allowDraw && !isFinalStage(m.stage); }
+function onlyAggregate(t,m){ return !!t.archived && t.cfg.legs==="two" && !m.legs && !m.allowDraw && !isFinalStage(m.stage) && !isAccessStage(m.stage); }
 function plural(n,one,many){ return `${n} ${n===1?one:many}`; }
 function signed(n){ return n>0?`+${n}`:n<0?`−${-n}`:"0"; }
 const PHASES={"Rodada preliminar":["preliminar","na preliminar","A preliminar vai começar"],Oitavas:["oitavas","nas oitavas","As oitavas vão começar"],Quartas:["quartas","nas quartas","As quartas vão começar"],Semifinal:["semifinais","na semifinal","As semifinais vão começar"],Final:["final","na final","Chegou a hora da final"]};
-function phaseLabel(name){ return name==="Rodada preliminar" ? "Preliminar" : `${name}`.replace(/^Fase (\d+)$/,"Fase de $1"); }
+function phaseLabel(name){ return isAccessStage(name) ? `Disputa de acesso, fase ${`${name}`.match(/\d+/)[0]}` : name==="Rodada preliminar" ? "Preliminar" : `${name}`.replace(/^Fase (\d+)$/,"Fase de $1"); }
 function phaseText(name,i){ const low=phaseLabel(name).toLowerCase(); return PHASES[name]?.[i] ?? [low,`na ${low}`,`A ${low} vai começar`][i]; }
 
 function roundTotal(t){ return t.league ? t.league.rounds.length : Math.max(1,...t.groups.flatMap(g=>g.matches.map(m=>roundNumber(m.stage)))); }
@@ -140,12 +140,14 @@ function currentRoundIndex(t){
 }
 function statusLine(t){
   if(t.status==="finished") return [t.cfg.divisionName,t.cfg.seasonName].filter(Boolean).join(", ") || "Encerrado";
+  if(t.currentStage==="access") return "Disputa de acesso";
   if(t.currentStage==="knockout") return phaseLabel(t.knockout.at(-1).name);
   return `Rodada ${currentRoundIndex(t)+1} de ${roundTotal(t)}`;
 }
 function headline(t){
   if(t.status==="finished") return `${t.champion} é campeão`;
-  if(t.league){
+  if(t.currentStage==="access") return `${playedFinal(t).winner.name} é campeão e ${accessSpots(t)===1?"falta uma vaga":`faltam ${accessSpots(t)} vagas`}`;
+  if(t.league && t.currentStage!=="knockout"){
     const [a,b]=t.league.table;
     if(!t.league.rounds.some(r=>r.matches.some(m=>m.played))) return "Tudo pronto para a rodada 1";
     const gap=a.pts-b.pts;
@@ -165,12 +167,12 @@ function headline(t){
 // O campeonato em que o torneio guarda as edições; um torneio avulso não tem.
 function historyOf(t){ return t.cfg.saveMode==="single" ? null : data.competitions.find(c=>c.id===t.cfg.competitionId) || null; }
 function tournamentTabs(t){
-  return [t.status==="finished"&&["champion","Campeão"],t.league&&["table","Tabela"],t.groups.length&&["table","Grupos"],(t.league?.rounds.length||t.groups.length)&&["games","Jogos"],t.knockout.length&&["bracket","Mata-mata"],(!t.archived||allTournamentMatches(t).length)&&["numbers","Números"],historyOf(t)&&["history","Histórico"]].filter(Boolean);
+  return [t.status==="finished"&&["champion","Campeão"],t.league&&["table","Tabela"],t.groups.length&&["table","Grupos"],(t.league?.rounds.length||t.groups.length)&&["games","Jogos"],t.knockout.length&&["bracket","Mata-mata"],t.access?.length&&["access","Acesso"],(!t.archived||allTournamentMatches(t).length)&&["numbers","Números"],historyOf(t)&&["history","Histórico"]].filter(Boolean);
 }
 function currentTab(t){
   const tabs=tournamentTabs(t).map(x=>x[0]);
   if(tabs.includes(tournamentTab)) return tournamentTab;
-  return t.status==="finished" ? "champion" : t.currentStage==="knockout" ? "bracket" : "table";
+  return t.status==="finished" ? "champion" : t.currentStage==="access" ? "access" : t.currentStage==="knockout" ? "bracket" : "table";
 }
 function renderTournament(){
   const t=shownTournament(), active=$("#tournament").classList.contains("active");
@@ -203,7 +205,7 @@ function renderTournament(){
   $("#tournamentHeadline").textContent=headline(t);
   $("#tournamentHeadline").hidden=tab==="champion" || !!context;
   $("#tournamentTabs").innerHTML=tabs.map(([id,name])=>`<button class="tab ${id===tab?"active":""}" data-tournament-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("");
-  $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,numbers:numbersMarkup,history:x=>historyMarkup(historyOf(x))}[tab](t);
+  $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,access:accessMarkup,numbers:numbersMarkup,history:x=>historyMarkup(historyOf(x))}[tab](t);
   const open=$("#tournamentTabs .active"), row=$("#tournamentTabs");
   if(open) row.scrollLeft=open.offsetLeft-row.offsetLeft-(row.clientWidth-open.offsetWidth)/2;
   $("#tournamentDock").innerHTML=dockMarkup(t,tab);
@@ -211,7 +213,7 @@ function renderTournament(){
   if(tab==="champion") fitChampionName($("#tournamentBody"));
   if(openMatchId) renderMatchSheet();
 }
-function simulateLabel(t){ return t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
+function simulateLabel(t){ return t.currentStage==="access" ? "Simular disputa de acesso" : t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
 function dockMarkup(t,tab){
   if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="simulate-next">Só um jogo</button>`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
@@ -261,7 +263,7 @@ function standings(rows,tagOf,{delta=true,forms=null}={}){
     return `<tr class="${tag?`is-${tag}`:""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
-const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",relegated:"Rebaixamento"};
+const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
 function legend(tags,names={},forms=null){
   const used=[...new Set(tags)].filter(Boolean);
   return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms&&[...forms.values()].some(formMark)?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}</div>`;
@@ -392,6 +394,16 @@ function bracketMarkup(t){
   const active=ids.includes(selectedPhase)?selectedPhase:ids.at(-1);
   const chips=ids.length>1 ? `<div class="chips">${ids.map(id=>`<button class="chip ${id===active?"active":""}" data-phase="${escapeAttr(id)}" aria-pressed="${id===active}">${id==="tree"?"Chave":phaseLabel(id)}</button>`).join("")}</div>` : "";
   return chips+(active==="tree" ? tree : phaseList(early.find(r=>r.name===active)));
+}
+
+// ---------- Disputa de acesso ----------
+function accessMarkup(t){
+  const up=promotedIds(t), who=id=>t.teams.find(x=>x.id===id), leader=t.league.table[0].id, champion=championTeam({...t,champion:playedFinal(t)?.winner.name||t.champion}).id;
+  const why=id=>id===champion && id===leader ? "Campeão e líder da primeira fase" : id===champion ? "Campeão" : id===leader ? "Líder da primeira fase" : "Venceu a disputa";
+  const total=t.archived ? up.length : Number(t.cfg.promotedCount), left=total-up.length;
+  return `<div class="groups"><section class="group"><h3>${t.status==="finished"?"Subiram":"Já garantidos"}</h3>${up.map(id=>`<div class="rank-row">${teamLink(who(id))}<small>${why(id)}</small></div>`).join("")}${left?`<p class="lead">${left===1?"Falta 1 vaga":`Faltam ${left} vagas`}: ${left===1?"sobe quem vencer":"sobem os dois últimos que restarem na"} ${left===1?"a disputa":"disputa"}.</p>`:""}</section>
+  ${[...t.access].reverse().map(r=>`<section class="group"><h3>${phaseLabel(r.name)}</h3>${r.byes?.length?`<p class="lead">${r===t.access.at(-1)&&t.status==="finished"?"Subiu sem precisar jogar esta fase":"Esperam a próxima fase"}: ${r.byes.map(x=>escapeHtml(x.name)).join(", ")}.</p>`:""}<div class="games columns">${r.matches.map(gameRow).join("")}</div></section>`).join("")}</div>
+  <p class="lead">Jogam a disputa os times do 2º ao 4º lugar da primeira fase e do mata-mata, menos quem já subiu. Jogo único, na casa da melhor campanha.</p>`;
 }
 
 // ---------- Ficha da partida ----------

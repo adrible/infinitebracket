@@ -84,7 +84,9 @@ function renderTeamPage(){
     const rows=h.campaigns.filter(c=>c.season?.id===s.id).sort((a,b)=>b.season.number-a.season.number || order(a)-order(b)).map(c=>({year:c.season.number,competition:c.competition,champion:c.champion,result:campaignResult(c),power:powers[c.season.number]}));
     const now=s.tournaments.map((t,i)=>({t,i})).filter(({t})=>t.status!=="finished" && t.teams.some(x=>x.id===id)).map(({t})=>{
       const alive=!t.knockout.length || t.knockout.at(-1).matches.some(m=>(m.home.id===id||m.away.id===id) && (!m.played || m.winner?.id===id)) || t.knockout.at(-1).byes?.some(x=>x.id===id);
-      const place=t.league && tournamentStarted(t) ? `${t.league.table.findIndex(x=>x.id===id)+1}º` : t.league ? "A jogar" : !tournamentStarted(t) ? "A jogar" : alive ? "Na disputa" : "Eliminado";
+      const inPlayoff=t.league && t.knockout.some(r=>r.matches.some(m=>m.home.id===id||m.away.id===id)), inAccess=t.access?.at(-1);
+      const waiting=inAccess && (inAccess.byes?.some(x=>x.id===id) || inAccess.matches.some(m=>(m.home.id===id||m.away.id===id) && !m.played));
+      const place=waiting ? "Disputa de acesso" : t.access && t.champion===null && playedFinal(t)?.winner.id===id ? "Campeão" : inPlayoff ? alive && !t.access ? "Na disputa" : `${t.league.table.findIndex(x=>x.id===id)+1}º` : t.league && tournamentStarted(t) ? `${t.league.table.findIndex(x=>x.id===id)+1}º` : t.league ? "A jogar" : !tournamentStarted(t) ? "A jogar" : alive ? "Na disputa" : "Eliminado";
       return {year:s.number,competition:t.cfg.championshipName,result:place,power:powers[s.number]};
     });
     return {title:s.name,rows:[...now,...rows]};

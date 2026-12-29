@@ -11,7 +11,7 @@ function editionTournament(c,e){
   const s=e.season && data.seasons.find(x=>x.id===e.season.id), teams=editionTeams(e,s), byName=new Map(teams.map(t=>[t.name,t]));
   const label=e.season ? `Temporada ${e.season.number}` : `${e.name||""}`.split(" — ").at(-1), up=(e.promoted||[]).length, down=(e.relegated||[]).length;
   const cfg={name:e.name||c.name,championshipName:c.name,divisionName:e.divisionName||"",seasonName:label,saveMode:"history",competitionId:c.id,season:e.season,legs:e.legs||"single",
-    divisionTier:up?(down?"middle":"bottom"):"top",promotedCount:up,relegatedCount:down,tiePreset:e.tiePreset||"brasileirao"};
+    divisionTier:up?(down?"middle":"bottom"):"top",promotedCount:up,relegatedCount:down,...(e.leagueQualifiers?{leagueQualifiers:e.leagueQualifiers}:{}),tiePreset:e.tiePreset||"brasileirao"};
   const t={archived:true,cfg,teams,status:"finished",champion:e.champion||"",runnerUp:e.runnerUp||"",groups:[],knockout:[],league:null,currentStage:""};
   const matches=editionMatches(e).filter(m=>byName.has(m.home) && byName.has(m.away)).map(m=>{
     const home=byName.get(m.home), away=byName.get(m.away), stage=`${m.stage||"Jogos"}`;
@@ -21,11 +21,20 @@ function editionTournament(c,e){
   });
   const stages=list=>[...list.reduce((map,m)=>map.set(m.stage,[...(map.get(m.stage)||[]),m]),new Map())].map(([name,games])=>({name,matches:games}));
   const inGroup=m=>/^Grupo .+ - Rodada \d+$/.test(m.stage), inLeague=m=>/^Rodada \d+$/.test(m.stage);
-  t.knockout=stages(matches.filter(m=>!inGroup(m) && !inLeague(m)));
+  t.knockout=stages(matches.filter(m=>!inGroup(m) && !inLeague(m) && !isAccessStage(m.stage)));
   t.knockout.forEach((r,i)=>{
     const next=t.knockout[i+1]; if(r.name!=="Rodada preliminar" || !next) return;
     const played=new Set(r.matches.flatMap(m=>[m.home.id,m.away.id]));
     r.byes=next.matches.flatMap(m=>[m.home,m.away]).filter(x=>!played.has(x.id));
+  });
+  t.promoted=(e.promoted||[]).map(n=>byName.get(n)?.id).filter(Boolean);
+  const access=stages(matches.filter(m=>isAccessStage(m.stage)));
+  if(access.length) t.access=access.map((r,i)=>{
+    // Quem esperou uma fase aparece na seguinte, ou subiu direto se não houve outra.
+    const direct=new Set([(e.leagueTable||[])[0]?.team,e.champion]), played=new Set(r.matches.flatMap(m=>[m.home.id,m.away.id]));
+    const next=access[i+1]?.matches.flatMap(m=>[m.home,m.away]) || teams.filter(x=>t.promoted.includes(x.id) && !direct.has(x.name));
+    const earlier=new Set(access.slice(0,i).flatMap(x=>x.matches.map(m=>m.loser?.id))), byes=next.filter(x=>!played.has(x.id) && !earlier.has(x.id));
+    return {...r,...(byes.length?{byes}:{})};
   });
   editionGroups(t,e,matches.filter(inGroup));
   const rounds=stages(matches.filter(inLeague));

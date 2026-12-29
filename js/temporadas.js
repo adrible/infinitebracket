@@ -3,11 +3,13 @@
 // Uma liga com temporadas guarda:
 //   teams      {id: {id, name, short, crest, source, base, power, style}}, base é a força para onde o time tende a voltar;
 //              style só existe se o ataque ou a defesa foram corrigidos à mão
-//   divisions  [{name, competitionId, ids, up}], da primeira para a última; up é quantos sobem para a divisão de cima
+//   divisions  [{name, competitionId, ids, up, turns, qualifiers}], da primeira para a última; up é quantos sobem para a divisão de cima;
+//              turns "single" é um turno só; qualifiers é quantos vão da tabela para o mata-mata que decide o campeão
 //   cups       [{kind, name, competitionId, ids, ...}], ids são os classificados para a copa desta temporada
 //   guests     {id: time}, adversários de fora que completam a copa continental
 //   tournaments primeiro um por divisão, depois um por copa, só da temporada atual
-//   history    [{number, divisions: [{name, rows: [[id, força], ...]}]}], na ordem da classificação final
+//   history    [{number, divisions: [{name, rows: [[id, força], ...], champion, runnerUp}]}], na ordem da classificação final;
+//              champion e runnerUp só existem quando o mata-mata decidiu
 
 const MAX_POWER_CHANGE=3;
 const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:20,up:4}],
@@ -21,8 +23,12 @@ const SEASON_PRESETS={
   espanha:europeanLeague("Espanha","Liga espanhola","La Liga","espanha",20,"Copa do Rei"),
   italia:europeanLeague("Itália","Liga italiana","Serie A Italiana","italia",20,"Copa da Itália"),
   alemanha:europeanLeague("Alemanha","Liga alemã","Bundesliga","alemanha",18,"Copa da Alemanha"),
-  franca:europeanLeague("França","Liga francesa","Ligue 1","franca",18,"Copa da França")
+  franca:europeanLeague("França","Liga francesa","Ligue 1","franca",18,"Copa da França"),
+  europa:{label:"Europa, 2 divisões",name:"Liga Europeia",number:2027,
+    divisions:[{name:"Primeira divisão",source:"championsLeague",count:20,up:0,turns:"single",qualifiers:8},{name:"Segunda divisão",source:"championsLeague",count:20,up:3,turns:"single",qualifiers:8}],
+    national:{on:false,name:"Copa da Liga"},continental:{on:false,name:"Copa Mundial",source:"globais",spots:4}}
 };
+const MAX_PLAYOFF_ACCESS=3; // líder, campeão e uma vaga em disputa
 
 // De onde saem os times de uma divisão: um pacote ou a última edição de um campeonato de pontos corridos.
 function leagueCompetitions(){ return freeCompetitions().filter(c=>c.editions.some(e=>e.leagueTable?.length)); }
@@ -57,21 +63,24 @@ function pickSeasonTeams(rows){
   }
   return {divisions};
 }
-// spec: { name, number, fixedPower, divisions: [{ name, source, count, up }] }. Devolve { season } ou { error }.
+// spec: { name, number, fixedPower, divisions: [{ name, source, count, up, turns, qualifiers }] }. Devolve { season } ou { error }.
 function createSeasons(spec){
-  const rows=spec.divisions.map(r=>({...r,name:r.name.trim(),count:Number(r.count),up:Number(r.up)||0}));
+  const rows=spec.divisions.map(r=>({...r,name:r.name.trim(),count:Number(r.count),up:Number(r.up)||0,qualifiers:Number(r.qualifiers)||0}));
   if(!spec.name.trim() || rows.some(r=>!r.name)) return {error:"Dê um nome para a liga e para cada divisão."};
   if(new Set(rows.map(r=>normalizeCompetitionName(r.name))).size<rows.length) return {error:"Cada divisão precisa de um nome diferente."};
   if(new Set(rows.map(r=>r.source).filter(x=>x.startsWith("comp:"))).size<rows.filter(r=>r.source.startsWith("comp:")).length) return {error:"Duas divisões não podem continuar o mesmo campeonato."};
   for(const [i,r] of rows.entries()){
     const moves=(i?r.up:0)+(rows[i+1]?.up||0);
     if(moves>=r.count) return {error:`${r.name}: sobem e caem ${moves} times, mas a divisão tem ${r.count}. Diminua o acesso ou aumente a divisão.`};
+    const down=rows[i+1]?.up||0;
+    if(r.qualifiers && r.qualifiers+down>r.count) return {error:`${r.name}: ${r.qualifiers} vão ao mata-mata${down?` e ${down} caem`:""}, mas a divisão tem ${r.count} times. Aumente a divisão ou diminua o mata-mata.`};
+    if(i && r.qualifiers && r.up>MAX_PLAYOFF_ACCESS) return {error:`${r.name}: com mata-mata, sobem no máximo ${MAX_PLAYOFF_ACCESS}: o líder, o campeão e o vencedor da disputa de acesso.`};
   }
   const picked=pickSeasonTeams(rows);
   if(picked.error) return picked;
   const s={id:uid(),name:spec.name.trim(),number:Math.max(1,Math.floor(Number(spec.number)||1)),fixedPower:!!spec.fixedPower,teams:{},guests:{},divisions:[],cups:[],tournaments:null,history:[],createdAt:new Date().toISOString()};
   picked.divisions.flat().forEach(t=>{ s.teams[t.id]=compactCrests({id:t.id,name:t.name,short:t.short||"",crest:t.crest||"",source:t.source||"",power:t.power,base:t.power},data.crests); });
-  s.divisions=rows.map((r,i)=>({name:r.name,up:i?r.up:0,ids:picked.divisions[i].map(t=>t.id),competitionId:r.source.startsWith("comp:")?r.source.slice(5):""}));
+  s.divisions=rows.map((r,i)=>({name:r.name,up:i?r.up:0,...(r.turns==="single"?{turns:"single"}:{}),...(r.qualifiers?{qualifiers:r.qualifiers}:{}),ids:picked.divisions[i].map(t=>t.id),competitionId:r.source.startsWith("comp:")?r.source.slice(5):""}));
   const cups=buildCups(s,spec);
   if(cups.error) return cups;
   s.cups=cups.cups; s.guests=cups.guests;
@@ -191,8 +200,9 @@ function newSeasonTournament(cfg,teams){
 function seasonDivisionCfg(s,i){
   const d=s.divisions[i], last=s.divisions.length-1, c=seasonCompetition(d,last?`${s.name} ${d.name}`:d.name,s);
   const cfg={id:uid(),championshipName:c.name,seasonName:`Temporada ${s.number}`,divisionName:"",divisionTier:i===0?"top":i===last?"bottom":"middle",
-    promotedCount:d.up,relegatedCount:s.divisions[i+1]?.up||0,saveMode:"history",competitionId:c.id,format:"league",teamCount:d.ids.length,leagueTurns:"double",
-    tiePreset:"brasileirao",upset:"medium",realism:"realistic",legs:"single",finalRule:"single",extraTime:true,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:i}};
+    promotedCount:d.up,relegatedCount:s.divisions[i+1]?.up||0,saveMode:"history",competitionId:c.id,format:"league",teamCount:d.ids.length,leagueTurns:d.turns==="single"?"single":"double",
+    tiePreset:"brasileirao",upset:"medium",realism:"realistic",legs:"single",finalRule:"single",extraTime:true,penalties:true,awayGoals:false,season:{id:s.id,number:s.number,division:i},
+    ...(d.qualifiers?{leagueQualifiers:d.qualifiers,legs:"two",extraTime:false}:{})};
   return {...cfg,name:autoEditionName(cfg)};
 }
 function startSeason(s){
@@ -220,17 +230,24 @@ function cupSteps(t){
   const done=(t.currentStage==="groups" ? openRound-1 : groupRounds)+t.knockout.filter(r=>r.matches.every(m=>m.played)).length;
   return {done,total:groupRounds+Math.ceil(Math.log2(entrants))};
 }
-function seasonRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length)); }
+function leagueRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length)); }
+// Rodadas do ano, com as fases do mata-mata das divisões. A disputa de acesso fica depois, porque o tamanho dela varia.
+function seasonRounds(s){ return Math.max(...leagueTournaments(s).map(t=>t.league.rounds.length+(t.cfg.leagueQualifiers?Math.log2(t.cfg.leagueQualifiers):0))); }
+// A posição da próxima rodada ou fase de uma divisão, começando em 0.
+function divisionStep(t){
+  if(t.currentStage==="league") return currentLeagueRoundIndex(t);
+  return t.league.rounds.length+t.knockout.length-1+(t.access?.length||0);
+}
 // A próxima rodada da temporada, começando em 1. null: as divisões acabaram e só restam copas, ou nada.
 function seasonRound(s){
   const open=leagueTournaments(s).filter(t=>t.status!=="finished");
-  return open.length ? Math.min(...open.map(currentLeagueRoundIndex))+1 : null;
+  return open.length ? Math.min(...open.map(divisionStep))+1 : null;
 }
 // Em que rodada da temporada uma copa joga a próxima fase.
 function cupNextRound(s,t){ const {done,total}=cupSteps(t); return Math.min(seasonRounds(s),Math.ceil((done+1)*seasonRounds(s)/total)); }
 function playSeasonRound(s){
   const round=seasonRound(s);
-  const due=s.tournaments.filter(t=>t.status!=="finished" && (t.league ? currentLeagueRoundIndex(t)+1===round : round===null || cupNextRound(s,t)<=round));
+  const due=s.tournaments.filter(t=>t.status!=="finished" && (t.league ? divisionStep(t)+1===round : round===null || cupNextRound(s,t)<=round));
   due.forEach(t=>{ playMatches(t,currentRoundMatches(t)); saveEdition(t); });
   return due;
 }
@@ -252,9 +269,9 @@ function seasonOutcome(s){
   const tables=leagueTournaments(s).map(t=>t.league.table), last=tables.length-1;
   const divisions=tables.map(()=>[]), moves=[];
   tables.forEach((table,i)=>{
-    const up=i?s.divisions[i].up:0, down=i<last?s.divisions[i+1].up:0;
+    const t=s.tournaments[i], up=new Set(!i ? [] : t.cfg.leagueQualifiers ? promotedIds(t) : table.slice(0,s.divisions[i].up).map(x=>x.id)), down=i<last?s.divisions[i+1].up:0;
     table.forEach((x,pos)=>{
-      const to=pos<up ? i-1 : pos>=table.length-down ? i+1 : i;
+      const to=up.has(x.id) ? i-1 : pos>=table.length-down ? i+1 : i;
       divisions[to].push(x.id);
       if(to!==i) moves.push({id:x.id,from:i,to});
     });
@@ -268,7 +285,7 @@ function advanceSeason(s){
   const out=seasonOutcome(s);
   const id=(t,name)=>t.teams.find(x=>x.name===name)?.id;
   fillCups(s,leagueTournaments(s).map(t=>t.league.table.map(x=>x.id)),nationalChampionId(s));
-  s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power])}))});
+  s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power]),...(t.cfg.leagueQualifiers?{champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}:{})}))});
   s.divisions.forEach((d,i)=>{ d.ids=out.divisions[i]; });
   Object.entries(out.powers).forEach(([id,p])=>{ s.teams[id].power=p; });
   // Os adversários de fora não jogam a liga: a força deles só oscila perto da original.
@@ -282,7 +299,7 @@ function advanceSeason(s){
 function seasonChronicle(s){
   const years=s.history.map((h,k)=>{
     const next=(s.history[k+1]?.divisions.map(d=>d.rows.map(r=>r[0])) || s.divisions.map(d=>d.ids)).map(ids=>new Set(ids));
-    return {number:h.number,titles:[...h.divisions.map(d=>({name:d.name,champion:d.rows[0]?.[0],runnerUp:d.rows[1]?.[0]})),...(h.cups||[])],
+    return {number:h.number,titles:[...h.divisions.map(d=>({name:d.name,champion:d.champion||d.rows[0]?.[0],runnerUp:d.runnerUp||d.rows[1]?.[0]})),...(h.cups||[])],
       moves:h.divisions.flatMap((d,from)=>d.rows.map(r=>({id:r[0],from,to:next.findIndex(x=>x.has(r[0]))})).filter(m=>m.to>=0 && m.to!==from))};
   });
   if(seasonFinished(s)) years.push({number:s.number,moves:seasonOutcome(s).moves,titles:[...s.divisions,...s.cups].map((d,i)=>{

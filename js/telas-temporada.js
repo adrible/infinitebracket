@@ -133,6 +133,15 @@ function movesMarkup(s,moves,when="end"){
       +block(`${down} para a ${escapeHtml(s.divisions[i+1].name)}`,moves.filter(m=>m.from===i && m.to===i+1));
   }).join("");
 }
+// O nome da próxima rodada ou fase da temporada: "rodada 5", "quartas", "disputa de acesso".
+function seasonStepName(s){
+  const n=seasonRound(s), t=leagueTournaments(s).find(x=>x.status!=="finished" && divisionStep(x)+1===n);
+  return t.currentStage==="league" ? `rodada ${n}` : t.currentStage==="access" ? "disputa de acesso" : phaseText(t.knockout.at(-1).name,0);
+}
+// Como cada divisão com mata-mata funciona, em uma frase.
+function playoffRules(s){
+  return s.divisions.filter(d=>d.qualifiers).map(d=>`${d.name}: os ${d.qualifiers} primeiros vão ao mata-mata, e quem vence a final é o campeão.${d.up>1?` Sobem o líder da primeira fase${d.up>2?", o campeão e o vencedor da disputa de acesso":" e o campeão"}.`:d.up?" Sobe o campeão.":""}`).join(" ");
+}
 function cupRules(s){
   const n=s.cups.find(c=>c.kind==="national"), c=s.cups.find(x=>x.kind==="continental"), text=[];
   if(n) text.push(`${n.name}: os ${n.size} melhores da temporada anterior.`);
@@ -158,7 +167,7 @@ function renderSeason(){
   $("#seasonBody").innerHTML=past ? `${pastYearMarkup(s)}<div class="dock">${contextDock()}</div>`
     : `<h2 class="headline">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
-      : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima fase das copas":`Jogar rodada ${round}`}</button>`}</div>`;
+      : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima fase das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
   $("#menuButton").hidden=past;
   $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button>`;
 }
@@ -172,7 +181,9 @@ function championLine(t){ return `<div class="list-card">${teamCrest(championTea
 function finalGame(t){ const last=t.knockout.at(-1); return last?.matches.length===1 ? gamesList(last.matches) : ""; }
 // Os jogos da última rodada completa ou começada de uma competição: { name, matches }, ou null.
 function lastResults(t){
-  if(t.league){ const r=t.league.rounds.filter(x=>x.matches.some(m=>m.played)).at(-1); return r && {name:r.name,matches:r.matches.filter(m=>m.played)}; }
+  const access=t.access?.filter(r=>r.matches.some(m=>m.played)).at(-1);
+  if(access) return {name:phaseLabel(access.name),matches:access.matches.filter(m=>m.played)};
+  if(t.league && !t.knockout.some(r=>r.matches.some(m=>m.played))){ const r=t.league.rounds.filter(x=>x.matches.some(m=>m.played)).at(-1); return r && {name:r.name,matches:r.matches.filter(m=>m.played)}; }
   const phase=t.knockout.filter(r=>r.matches.some(m=>m.played)).at(-1);
   if(phase) return {name:phaseLabel(phase.name),matches:phase.matches.filter(m=>m.played)};
   const played=t.groups.flatMap(g=>g.matches.filter(m=>m.played)), last=Math.max(0,...played.map(m=>roundNumber(m.stage)));
@@ -180,25 +191,28 @@ function lastResults(t){
 }
 function divisionPart(s,i){
   const t=s.tournaments[i], d=s.divisions[i], last=lastResults(t);
-  if(t.status==="finished") return partMarkup(i,d.name,"",championLine(t)+topTable(t));
+  if(t.status==="finished") return partMarkup(i,d.name,"",championLine(t)+(t.knockout.length?finalGame(t):"")+topTable(t));
   if(!last) return partMarkup(i,d.name,`${t.teams.length} times. Primeira rodada:`,gamesList(t.league.rounds[0].matches,i?3:10));
+  if(t.currentStage!=="league") return last.matches[0].allowDraw
+    ? partMarkup(i,d.name,"Fim da primeira fase",(i?"":gamesList(last.matches,12))+topTable(t))
+    : partMarkup(i,d.name,`Resultados: ${last.name.toLowerCase()}`,gamesList(last.matches)+topTable(t));
   // Só a primeira divisão mostra todos os jogos: as outras abrem em "Ver tudo".
   return partMarkup(i,d.name,i?`${last.name} de ${t.league.rounds.length}`:`Resultados da ${last.name.toLowerCase()}`,(i?"":gamesList(last.matches,12))+topTable(t));
 }
 function cupPart(s,i){
   const t=s.tournaments[i], last=lastResults(t), name=s.cups[i-s.divisions.length].name;
   if(t.status==="finished") return partMarkup(i,name,"",championLine(t)+finalGame(t));
-  const when=seasonRound(s)===null ? "" : ` na rodada ${cupNextRound(s,t)}`;
+  const at=cupNextRound(s,t), when=seasonRound(s)===null ? "" : at>leagueRounds(s) ? " na fase final das divisões" : ` na rodada ${at}`;
   if(!last) return partMarkup(i,name,`${t.teams.length} times. Começa${when||" agora"}.`,"");
   return partMarkup(i,name,`Resultados: ${last.name.toLowerCase()}.${when?` Volta${when}.`:""}`,gamesList(last.matches));
 }
 function seasonYearMarkup(s){
   const parts=`<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${s.cups.length?"":`<button class="secondary wide" data-season-cups>Adicionar copas</button>`}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
-  if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${cupRules(s)}</p>`;
+  if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
   const out=seasonOutcome(s);
-  return `${parts}<h2>${seasonFinished(s)?"Como terminou":"Se acabasse hoje"}</h2>${berthsMarkup(s,out)}<div class="groups">${movesMarkup(s,out.moves,seasonFinished(s)?"end":"today")}</div>`;
+  return `${parts}<h2>${seasonFinished(s)?"Como terminou":"Se acabasse hoje"}</h2>${!seasonFinished(s) && s.divisions.some(d=>d.qualifiers&&d.up) ? `<p class="lead">As vagas de acesso que faltam saem do mata-mata e da disputa.</p>` : ""}${berthsMarkup(s,out)}<div class="groups">${movesMarkup(s,out.moves,seasonFinished(s)?"end":"today")}</div>`;
 }
 // Uma temporada encerrada: campeões, primeiros colocados, finais e quem mudou de divisão.
 function pastYearMarkup(s){
@@ -208,7 +222,7 @@ function pastYearMarkup(s){
     const x=seasonEdition(s,seasonYear,i);
     if(!x) return partMarkup(i,name,"","<small>Esta edição foi apagada de Campeonatos.</small>");
     const t=editionTournament(x.c,x.e);
-    return partMarkup(i,name,"",championLine(t)+(t.league?topTable(t):finalGame(t)));
+    return partMarkup(i,name,"",championLine(t)+(t.knockout.length?finalGame(t):"")+(t.league?topTable(t):""));
   }).join("")}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
 }
 function seasonTeamsMarkup(s){
@@ -271,7 +285,7 @@ function cupsPanel(d,first){
 function presetOfLeague(s){ return presetOfTeams(s.divisions[0].ids); }
 function presetOfTeams(list){
   const ids=new Set(list);
-  return Object.keys(SEASON_PRESETS).find(k=>seasonSourceTeams(SEASON_PRESETS[k].divisions[0].source).filter(t=>ids.has(t.id)).length>ids.size/2) || "";
+  return Object.keys(SEASON_PRESETS).filter(k=>!SEASON_PRESETS[k].divisions[0].qualifiers).find(k=>seasonSourceTeams(SEASON_PRESETS[k].divisions[0].source).filter(t=>ids.has(t.id)).length>ids.size/2) || "";
 }
 // Ligar temporadas em um campeonato: a primeira divisão continua a última edição dele.
 function newLinkDraft(c){
@@ -312,10 +326,10 @@ function renderSeasonCreate(){
   <div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div></div>
   ${d.divisions.map((x,i)=>`<div class="panel"><div class="group-head"><h3>${escapeHtml(x.name||`Divisão ${i+1}`)}</h3>${d.divisions.length>1&&i===d.divisions.length-1?`<button class="link" data-season-remove>Tirar</button>`:""}</div>
     <div class="form-grid"><label>Nome<input data-draft-row="${i}" data-field="name" value="${escapeAttr(x.name)}" /></label><label>Quantidade de times<select data-draft-row="${i}" data-field="count">${options(Array.from({length:21},(_,k)=>[k+4,k+4]),x.count)}</select></label>
-    <label class="full">Times<select data-draft-row="${i}" data-field="source">${source(x.source)}</select></label>${i?`<label class="full">Sobem para a ${escapeHtml(d.divisions[i-1].name)}, e o mesmo número cai de lá<select data-draft-row="${i}" data-field="up">${options([1,2,3,4,5,6].map(n=>[n,n]),x.up)}</select></label>`:""}</div></div>`).join("")}
+    <label class="full">Times<select data-draft-row="${i}" data-field="source">${source(x.source)}</select></label><label>Turnos<select data-draft-row="${i}" data-field="turns">${options([["double","Turno e returno"],["single","Um turno"]],x.turns||"double")}</select></label><label>Campeão<select data-draft-row="${i}" data-field="qualifiers">${options([[0,"Líder da tabela"],[4,"Mata-mata com 4"],[8,"Mata-mata com 8"]],x.qualifiers||0)}</select></label>${i?`<label class="full">Sobem para a ${escapeHtml(d.divisions[i-1].name)}, e o mesmo número cai de lá<select data-draft-row="${i}" data-field="up">${options([1,2,3,4,5,6].map(n=>[n,n]),x.up)}</select></label>`:""}</div></div>`).join("")}
   ${d.divisions.length<4?`<button class="secondary wide" data-season-add>Adicionar divisão</button>`:""}
   ${cupsPanel(d,d.divisions[0].name)}
-  <p class="lead">Cada divisão joga em turno e returno e guarda as edições em Campeonatos. Para usar times seus, crie um pacote em Times.</p>
+  <p class="lead">No mata-mata, os confrontos são em ida e volta e a final é em jogo único. Com ele sobem até 3: o líder da tabela, o campeão e o vencedor de uma disputa entre o 2º e o 4º lugar das duas fases. Cada divisão guarda as edições em Campeonatos. Para usar times seus, crie um pacote em Times.</p>
   <button class="big-action" data-season-action="create">${d.linked?`Ligar e começar temporada ${escapeHtml(d.number)}`:"Criar campeonato"}</button>`;
 }
 
@@ -431,5 +445,5 @@ document.addEventListener("change",e=>{
     return;
   }
   // Não redesenha: o toque que tira o foco do campo pode ser no botão de criar, e ele sumiria antes do clique.
-  if(el.dataset.draftRow) seasonDraft.divisions[el.dataset.draftRow][el.dataset.field]=["count","up"].includes(el.dataset.field)?Number(el.value):el.value;
+  if(el.dataset.draftRow) seasonDraft.divisions[el.dataset.draftRow][el.dataset.field]=["count","up","qualifiers"].includes(el.dataset.field)?Number(el.value):el.value;
 });
