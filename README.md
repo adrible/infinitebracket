@@ -1,4 +1,11 @@
-# Brocket 0.19.0
+# Brocket 0.20.0
+
+## 0.20.0
+
+- Embaralhar as forças: na aba Times de uma liga com temporadas, um botão sorteia as forças de agora entre os times. "Voltar às forças originais" desfaz, mesmo depois de vários sorteios ou temporadas.
+- Ao criar uma liga, dá para começar com as forças embaralhadas. As divisões são montadas antes do sorteio, pelas forças de verdade.
+- O sorteio vale para os jogos que faltam. Resultados, divisões, histórico e estilo dos times ficam como estão.
+- Dados: só as ligas embaralhadas ganham um campo novo, com a força original de cada time. A chave continua `brocket-0-7`.
 
 ## 0.19.0
 

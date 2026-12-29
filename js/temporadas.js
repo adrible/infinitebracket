@@ -1,7 +1,8 @@
 // Temporadas: divisões ligadas, acesso, rebaixamento e força que muda de um ano para o outro. Sem tela aqui.
 //
 // Uma liga com temporadas guarda:
-//   teams      {id: {id, name, short, crest, source, base, power, style}}, base é a força para onde o time tende a voltar;
+//   teams      {id: {id, name, short, crest, source, base, power, style, original}}, base é a força para onde o time tende a voltar;
+//              original só existe com as forças embaralhadas: é a base de antes do primeiro sorteio;
 //              style só existe se o ataque ou a defesa foram corrigidos à mão
 //   divisions  [{name, competitionId, ids, up, turns, qualifiers}], da primeira para a última; up é quantos sobem para a divisão de cima;
 //              turns "single" é um turno só; qualifiers é quantos vão da tabela para o mata-mata que decide o campeão
@@ -63,7 +64,7 @@ function pickSeasonTeams(rows){
   }
   return {divisions};
 }
-// spec: { name, number, fixedPower, divisions: [{ name, source, count, up, turns, qualifiers }] }. Devolve { season } ou { error }.
+// spec: { name, number, fixedPower, shuffle, divisions: [{ name, source, count, up, turns, qualifiers }] }. Devolve { season } ou { error }.
 function createSeasons(spec){
   const rows=spec.divisions.map(r=>({...r,name:r.name.trim(),count:Number(r.count),up:Number(r.up)||0,qualifiers:Number(r.qualifiers)||0}));
   if(!spec.name.trim() || rows.some(r=>!r.name)) return {error:"Dê um nome para a liga e para cada divisão."};
@@ -81,6 +82,7 @@ function createSeasons(spec){
   const s={id:uid(),name:spec.name.trim(),number:Math.max(1,Math.floor(Number(spec.number)||1)),fixedPower:!!spec.fixedPower,teams:{},guests:{},divisions:[],cups:[],tournaments:null,history:[],createdAt:new Date().toISOString()};
   picked.divisions.flat().forEach(t=>{ s.teams[t.id]=compactCrests({id:t.id,name:t.name,short:t.short||"",crest:t.crest||"",source:t.source||"",power:t.power,base:t.power},data.crests); });
   s.divisions=rows.map((r,i)=>({name:r.name,up:i?r.up:0,...(r.turns==="single"?{turns:"single"}:{}),...(r.qualifiers?{qualifiers:r.qualifiers}:{}),ids:picked.divisions[i].map(t=>t.id),competitionId:r.source.startsWith("comp:")?r.source.slice(5):""}));
+  if(spec.shuffle) shufflePowers(s);
   const cups=buildCups(s,spec);
   if(cups.error) return cups;
   s.cups=cups.cups; s.guests=cups.guests;
@@ -193,7 +195,7 @@ function resumeSeasons(c){
   data.seasons.push(s);
   return s;
 }
-function seasonTeam({base,...t}){ return t; }
+function seasonTeam({base,original,...t}){ return t; }
 function newSeasonTournament(cfg,teams){
   return {id:uid(),cfg,teams,status:"running",saved:false,champion:null,runnerUp:null,groups:[],knockout:[],league:null,currentStage:"",createdAt:new Date().toISOString()};
 }
@@ -331,6 +333,14 @@ function outdatedPowers(s){
 // `original` é a força guardada quando a liga está embaralhada: com as forças da lista, ela deixa de valer.
 // Vale para os jogos que faltam. Resultados, divisões, histórico e estilo ficam como estão.
 function usePackPowers(s){ outdatedPowers(s).forEach(({t,now})=>{ t.power=t.base=now; delete t.original; updateSeasonTeam(s,t.id,{power:now}); }); }
+// Sorteia as forças de agora entre os times da liga: o conjunto é o mesmo, só muda de dono. Os adversários de fora não entram.
+// Vale para os jogos que faltam. Ninguém troca de divisão, e o estilo fica com o time.
+function shufflePowers(s){
+  const teams=Object.values(s.teams), powers=shuffle(teams.map(t=>t.power));
+  teams.forEach((t,i)=>{ t.original??=t.base; t.power=t.base=powers[i]; updateSeasonTeam(s,t.id,{power:t.power}); });
+}
+function powersShuffled(s){ return Object.values(s.teams).some(t=>"original" in t); }
+function restorePowers(s){ Object.values(s.teams).filter(t=>"original" in t).forEach(t=>{ t.power=t.base=t.original; delete t.original; updateSeasonTeam(s,t.id,{power:t.power}); }); }
 // side: "attack" ou "defense". O estilo novo acompanha o time nas próximas temporadas.
 function setSeasonStyle(s,id,side,value){
   const t=s.teams[id]; if(!t) return;
@@ -338,5 +348,5 @@ function setSeasonStyle(s,id,side,value){
   updateSeasonTeam(s,id,{style:t.style});
 }
 function updateSeasonTeam(s,id,changes){
-  s.tournaments.forEach(x=>[...x.teams,...(x.league?.teams||[]),...x.groups.flatMap(g=>[...g.teams,...g.table]),...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) Object.assign(y,changes); }));
+  s.tournaments?.forEach(x=>[...x.teams,...(x.league?.teams||[]),...x.groups.flatMap(g=>[...g.teams,...g.table]),...allTournamentMatches(x).flatMap(m=>[m.home,m.away])].forEach(y=>{ if(y.id===id) Object.assign(y,changes); }));
 }

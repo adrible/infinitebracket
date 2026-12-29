@@ -232,6 +232,7 @@ function seasonTeamsMarkup(s){
   return `${chips}<div class="switches"><label><input type="checkbox" id="seasonAutoPower" ${s.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div>
   <p class="lead">A força é a média do ataque e da defesa: subir um baixa o outro.</p>
   <div class="team-list">${teams.map(t=>`<div class="team-row style-row">${crestName(t)}<div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${t.power}" data-season-power="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-season-style")}</div></div>`).join("")}</div>
+  <div class="panel"><strong>Embaralhar as forças</strong><small>${powersShuffled(s)?"As forças estão embaralhadas. ":""}Sorteia as forças de agora entre os ${Object.keys(s.teams).length} times da liga. Ninguém troca de divisão.</small><button class="secondary" data-season-action="shuffle">${powersShuffled(s)?"Embaralhar de novo":"Embaralhar forças"}</button>${powersShuffled(s)?`<button class="secondary" data-season-action="restore">Voltar às forças originais</button>`:""}</div>
   <div class="panel"><strong>Forças de ${POWER_YEAR}</strong><small>${outdated?`${plural(outdated,"time está","times estão")} com força diferente da lista atual do Brocket.`:"Os times já estão com as forças da lista atual do Brocket."}</small><button class="secondary" data-season-action="packPowers" ${outdated?"":"disabled"}>Usar as forças de ${POWER_YEAR}</button></div>
   <div class="panel"><label>Nome do campeonato<input data-season-name value="${escapeAttr(s.name)}" /></label></div>
   <div class="panel"><strong>Desligar temporadas</strong><small>O campeonato volta ao normal e guarda as edições encerradas. Dá para ligar de novo depois.</small><button class="secondary" data-season-action="off">Desligar temporadas</button></div>
@@ -325,7 +326,7 @@ function renderSeasonCreate(){
   if(d.linked) setHeader(d.name,"Temporadas");
   $("#seasonCreate").innerHTML=`<div class="chips" ${d.linked?"hidden":""}>${[...Object.entries(SEASON_PRESETS).map(([k,p])=>[k,p.label]),["","Montar a minha"]].map(([k,label])=>`<button class="chip ${d.preset===k?"active":""}" data-season-preset="${k}" aria-pressed="${d.preset===k}">${label}</button>`).join("")}</div>
   <div class="panel"><div class="form-grid"><label>Nome do campeonato<input data-draft="name" value="${escapeAttr(d.name)}" /></label><label>Primeira temporada<input data-draft="number" type="number" min="1" inputmode="numeric" value="${escapeAttr(d.number)}" placeholder="1 ou 2027" /></label></div>
-  <div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label></div></div>
+  <div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label><label><input type="checkbox" data-draft="shuffle" ${d.shuffle?"checked":""} /> Começar com as forças embaralhadas</label></div></div>
   ${d.divisions.map((x,i)=>`<div class="panel"><div class="group-head"><h3>${escapeHtml(x.name||`Divisão ${i+1}`)}</h3>${d.divisions.length>1&&i===d.divisions.length-1?`<button class="link" data-season-remove>Tirar</button>`:""}</div>
     <div class="form-grid"><label>Nome<input data-draft-row="${i}" data-field="name" value="${escapeAttr(x.name)}" /></label><label>Quantidade de times<select data-draft-row="${i}" data-field="count">${options(Array.from({length:21},(_,k)=>[k+4,k+4]),x.count)}</select></label>
     <label class="full">Times<select data-draft-row="${i}" data-field="source">${source(x.source)}</select></label><label>Turnos<select data-draft-row="${i}" data-field="turns">${options([["double","Turno e returno"],["single","Um turno"]],x.turns||"double")}</select></label><label>Campeão<select data-draft-row="${i}" data-field="qualifiers">${options([[0,"Líder da tabela"],[4,"Mata-mata com 4"],[8,"Mata-mata com 8"]],x.qualifiers||0)}</select></label>${i?`<label class="full">Sobem para a ${escapeHtml(d.divisions[i-1].name)}, e o mesmo número cai de lá<select data-draft-row="${i}" data-field="up">${options([1,2,3,4,5,6].map(n=>[n,n]),x.up)}</select></label>`:""}</div></div>`).join("")}
@@ -354,6 +355,14 @@ const SEASON_ACTIONS={
   packPowers(s){
     if(!confirm(`Usar as forças de ${POWER_YEAR} em "${s.name}"?\n\nElas valem para os jogos que faltam e substituem as forças de agora, também as que você corrigiu à mão. Resultados, divisões e histórico ficam como estão.`)) return;
     usePackPowers(s); save(); renderSeason(); toast(`Forças de ${POWER_YEAR} em uso.`);
+  },
+  shuffle(s){
+    if(!confirm(`Embaralhar as forças de "${s.name}"?\n\nCada time recebe a força de outro, por sorteio. Vale para os jogos que faltam. Resultados, divisões e histórico ficam como estão, e dá para voltar às forças originais.`)) return;
+    shufflePowers(s); save(); renderSeason(); toast("Forças embaralhadas.");
+  },
+  restore(s){
+    if(!confirm(`Voltar às forças originais em "${s.name}"?\n\nCada time volta à força que tinha antes do primeiro sorteio. Vale para os jogos que faltam.`)) return;
+    restorePowers(s); save(); renderSeason(); toast("Forças originais de volta.");
   },
   off(s){
     const others=s.divisions.length+s.cups.length>1 ? " As outras competições continuam na lista, cada uma com as suas edições." : "";
@@ -443,7 +452,7 @@ document.addEventListener("change",e=>{
     return;
   }
   if(el.id==="seasonAutoPower"){ currentSeason().fixedPower=!el.checked; save(); return; }
-  if(el.dataset.draft){ seasonDraft[el.dataset.draft]=el.type==="checkbox" ? !el.checked : el.value; return; }
+  if(el.dataset.draft){ seasonDraft[el.dataset.draft]=el.dataset.draft==="fixedPower" ? !el.checked : el.type==="checkbox" ? el.checked : el.value; return; }
   if(el.dataset.cup){
     const field=el.dataset.field;
     seasonDraft[el.dataset.cup][field]=field==="on" ? el.checked : field==="spots" ? Number(el.value) : el.value;
