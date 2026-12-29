@@ -1,4 +1,11 @@
-# Brocket 0.24.0
+# Brocket 0.24.1
+
+## 0.24.1
+
+- Mata-mata: cada confronto fica no mesmo lugar da chave do começo ao fim. Antes, a chave se rearrumava quando a fase seguinte era montada.
+- A tela não sobe nem desce mais ao simular: a manchete e os confrontos já guardam o espaço de "ida", pênaltis e prorrogação.
+- Supercopa: como cada fase tem um sorteio novo, a chave não mostra mais as linhas entre as fases.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.24.0
 
