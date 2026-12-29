@@ -438,7 +438,15 @@ function extraGoals(a,b,c,context){
   const x=expectedGoals(a,b,c,context), score=goals=>clamp(poisson(goals*.2),0,3);
   return {homeGoals:score(x.home),awayGoals:score(x.away)};
 }
-function pens(a,b){ const bias=((a.power||70)-(b.power||70))/220, winA=Math.random()+bias>.5, base=4+Math.floor(Math.random()*2); return winA?{a:base+1,b:base,winA:true}:{a:base,b:base+1,winA:false}; }
+// Disputa de pênaltis cobrança a cobrança: cinco para cada lado, parando quando não dá mais para alcançar,
+// e depois alternadas. A força decide só quem vence; a cobrança entra três vezes em quatro.
+function pens(a,b){
+  const bias=((a.power||70)-(b.power||70))/220, winA=Math.random()+bias>.5, goals=[0,0], kicks=[0,0];
+  const left=i=>Math.max(0,5-kicks[i]), decided=()=>goals[0]>goals[1]+left(1) || goals[1]>goals[0]+left(0);
+  for(let i=0;!(decided() && (kicks[0]<=5 && kicks[1]<=5 || kicks[0]===kicks[1]));i=1-i){ kicks[i]++; if(Math.random()<.75) goals[i]++; }
+  const hi=Math.max(...goals), lo=Math.min(...goals);
+  return winA?{a:hi,b:lo,winA}:{a:lo,b:hi,winA};
+}
 function updateLeagueTable(t,m){ applyStats(t.league.teams,m); sortLeague(t); }
 function sortLeague(t){ t.league.teams.forEach(x=>x.gd=x.gf-x.ga); t.league.table=[...t.league.teams].sort((a,b)=>compareRows(a,b,t.cfg)); }
 function updateGroupTable(t,m){ const g=t.groups.find(x=>x.matches.some(mm=>mm.id===m.id)); if(!g) return; applyStats(g.teams,m); sortGroup(g,t.cfg); }

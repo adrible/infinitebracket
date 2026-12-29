@@ -1,4 +1,10 @@
-# Brocket 0.24.1
+# Brocket 0.24.2
+
+## 0.24.2
+
+- Pênaltis: a disputa agora é simulada cobrança a cobrança, com cinco para cada lado e depois as alternadas. Saem placares como 4 a 3, 4 a 2, 5 a 4 e 3 a 1. Antes só existiam 5 a 4 e 6 a 5.
+- A chance de cada time vencer nos pênaltis continua a mesma.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.24.1
 

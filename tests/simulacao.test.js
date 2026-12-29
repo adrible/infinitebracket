@@ -1032,3 +1032,21 @@ test("chave: cada confronto fica no mesmo lugar e do mesmo lado até o fim",()=>
   const t=create("playoffs",8); b.playAll(t); t.knockout[0].matches.reverse(); [t.knockout[0].matches[0],t.knockout[0].matches[2]]=[t.knockout[0].matches[2],t.knockout[0].matches[0]];
   knockoutTree(t).forEach((level,i,all)=>{ if(i) level.forEach((node,k)=>node.sides.forEach((s,j)=>assert.equal(all[i-1][2*k+j].m.winner.id,s.team.id))); });
 });
+
+// ---------- Pênaltis variados (0.24.2) ----------
+test("pênaltis: placares variados, possíveis e com a mesma vantagem do mais forte",()=>{
+  const cfg={legs:"single",finalRule:"single",extraTime:false,penalties:true,upset:"medium",realism:"realistic"}, seen={}, possible=/^(1-0|2-[01]|3-[012]|4-[123]|5-[34])$/;
+  const play=(a,b2)=>{ const r=b.playKnockout({id:"a",name:"A",power:a},{id:"b",name:"B",power:b2},cfg,"Final"); return r.pens && r; };
+  let total=0;
+  while(total<3000){
+    const r=play(80,80); if(!r) continue; total++;
+    const hi=Math.max(r.pens.a,r.pens.b), lo=Math.min(r.pens.a,r.pens.b), key=`${hi}-${lo}`;
+    assert.equal(r.winner.id,r.pens.a>r.pens.b?"a":"b");
+    assert.ok(possible.test(key) || (hi>5 && hi-lo===1),key);
+    seen[key]=(seen[key]||0)+1;
+  }
+  for(const key of ["3-1","3-2","4-2","4-3","5-3","5-4"]) assert.ok(seen[key]>total*.03,`${key}: ${seen[key]||0}`);
+  assert.ok(Math.max(...Object.values(seen))<total*.35);
+  let wins=0, games=0; while(games<3000){ const r=play(90,70); if(r){ games++; wins+=r.winner.id==="a"; } }
+  assert.ok(Math.abs(wins/games-.591)<.05,String(wins/games));
+});
