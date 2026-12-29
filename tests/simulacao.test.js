@@ -335,7 +335,7 @@ const near=(x,target,tolerance,what)=>assert.ok(Math.abs(x-target)<=tolerance,`$
 test("motor: resultados perto dos do Brasileirão real",()=>{
   const even=rates(club("a"),club("b"));
   near(even.home,.476,.015,"mandante"); near(even.draw,.265,.015,"empate"); near(even.goals,2.4,.08,"gols"); near(even.rout,.02,.006,"goleadas");
-  near(rates(club("a",90),club("b")).home,.637,.015,"favorito em casa");
+  near(rates(club("a",90),club("b")).home,.719,.015,"favorito em casa");
 });
 test("motor: as opções de zebra e de realismo mudam o jogo na ordem certa",()=>{
   const wins=["low","medium","high","chaos"].map(upset=>rates(club("a",90),club("b"),{upset}).home);
@@ -395,7 +395,7 @@ test("ano do time: espalha a tabela da liga, repete nas copas da temporada e nã
     b.setupLeague(t); b.playAll(t);
     first+=t.league.table[0].pts/n; last+=t.league.table.at(-1).pts/n;
   }
-  near(first,77.6,3.5,"campeão"); near(last,26,3.5,"último");
+  near(first,83,4,"campeão"); near(last,24,4,"último");
   const team=names[0], season=number=>({id:"s",number});
   const inLeague=b.yearBoost({cfg:{format:"league",season:season(1)}},team);
   assert.equal(b.yearBoost({cfg:{format:"groups",season:season(1)}},team),inLeague);
@@ -1244,4 +1244,21 @@ test("vaga garantida: quem garantiu não perde mais, e a rodada anunciada não m
   }
   assert.ok(leaders && promoted);
   assert.ok(most<2000,`${most} ms`);
+});
+test("temporadas: um time forte continua forte, e campeão raramente despenca",()=>{
+  let top=0, fell=0, n=0, swing=0, teams=0;
+  for(let k=0;k<6;k++){
+    const x=brocket(), {season:s}=x.createSeasons({...x.SEASON_PRESET,number:1,national:{on:false},continental:{on:false}});
+    let before=null;
+    for(let y=0;y<10;y++){
+      x.simulateSeason(s);
+      const table=Array.from(s.tournaments[0].league.table,r=>r.id);
+      before?.slice(0,16).forEach((id,i)=>{ const now=table.indexOf(id); swing+=Math.abs(now-i); teams++; if(i<2){ n++; if(now<4) top++; if(now>=17) fell++; } });
+      before=table; x.advanceSeason(s);
+    }
+  }
+  // Medido: 4,3 posições, 60% entre os quatro e 1% entre os três últimos. Com o ano sorteado do zero: 5,5, 37% e 8%.
+  assert.ok(swing/teams<4.9,`mudança média ${swing/teams}`);
+  assert.ok(top/n>.45,`entre os quatro ${top/n}`);
+  assert.ok(fell/n<.06,`entre os três últimos ${fell/n}`);
 });

@@ -411,9 +411,9 @@ function playKnockout(a,b,c,isFinal,form,first){
 }
 
 // ---------- Motor de placares ----------
-// Os números foram ajustados com os jogos do Brasileirão de 2017 a 2026: "Média" e "Realista" ficam perto deles.
+// Os números foram ajustados com o Brasileirão e conferidos com a Premier League: "Média" e "Realista" ficam perto deles.
 // weight: quanto pesa cada ponto de diferença de força. luck: quanto o dia do time muda os gols esperados.
-const UPSET_LEVELS={low:{weight:.034,luck:0},medium:{weight:.026,luck:.05},high:{weight:.018,luck:.15},chaos:{weight:.009,luck:.25}};
+const UPSET_LEVELS={low:{weight:.052,luck:0},medium:{weight:.04,luck:.05},high:{weight:.028,luck:.15},chaos:{weight:.014,luck:.25}};
 const SCORE_LEVELS={realistic:{goals:1.19,luck:0},normal:{goals:1.32,luck:.05},chaotic:{goals:1.55,luck:.2}};
 const HOME_EDGE=.19, MAX_GOALS=9, AUTO_STYLE=4, MAX_STYLE=15;
 function upsetLevel(c){ return UPSET_LEVELS[c?.upset] || UPSET_LEVELS.medium; }
@@ -451,14 +451,26 @@ function teamForms(t){
 }
 // Ano do time: nas ligas e temporadas, cada time rende um pouco acima ou abaixo da força durante o ano todo.
 // Sai do ano e do nome, então é igual nas copas da mesma temporada e não é gravado.
+// Nas temporadas, um ano carrega boa parte do anterior: um campeão perde o embalo aos poucos, não de uma vez.
 // Um ano ruim pesa mais do que um ano bom: nas ligas de verdade, o último fica mais longe do meio do que o campeão.
-const GOOD_YEAR=4, BAD_YEAR=6.5;
+const GOOD_YEAR=3, BAD_YEAR=5, YEAR_CARRY=.85, YEAR_MEMORY=12;
+const yearBoosts=new Map(); // contas já feitas: a mesma temporada pergunta por cada time em toda rodada
+function yearLuck(key){
+  const luck=i=>(crestHash(`ano:${i}:${key}`)%10007+.5)/10007;
+  return Math.sqrt(-2*Math.log(luck(1)))*Math.cos(2*Math.PI*luck(2));
+}
 function yearBoost(t,team){
   const s=t.cfg.season;
   if(!s && t.cfg.format!=="league") return 0;
-  const luck=i=>(crestHash(`ano:${i}:${s?`${s.id}:${s.number}`:t.id||""}:${team.id}`)%10007+.5)/10007;
-  const year=clamp(Math.sqrt(-2*Math.log(luck(1)))*Math.cos(2*Math.PI*luck(2)),-2.5,2);
-  return year*(year>0?GOOD_YEAR:BAD_YEAR);
+  const key=`${s?`${s.id}:${s.number}`:t.id||""}:${team.id}`;
+  if(yearBoosts.has(key)) return yearBoosts.get(key);
+  let year=0, total=0;
+  if(s) for(let k=0;k<YEAR_MEMORY;k++){ const part=YEAR_CARRY**k; year+=part*yearLuck(`${s.id}:${s.number-k}:${team.id}`); total+=part*part; }
+  else{ year=yearLuck(key); total=1; }
+  year=clamp(year/Math.sqrt(total),-2.5,2);
+  const boost=year*(year>0?GOOD_YEAR:BAD_YEAR);
+  yearBoosts.set(key,boost);
+  return boost;
 }
 // O que soma na força de cada time nesta partida: a fase e o ano.
 function matchBoosts(t){
