@@ -6,6 +6,7 @@ let seasonYear=null;        // temporada encerrada em consulta; null: a atual
 let insideSeason=false;     // o torneio na tela foi aberto pela temporada, e não pelo menu Torneio
 let seasonDraft=null;       // formulário de criação
 let seasonDivision=0;       // divisão mostrada na aba Times
+let pickingTeam=false;      // trocando o time da pessoa na tela Geral
 let shownGames=new Set();   // divisões com os jogos da rodada abertos na tela Geral
 
 function currentSeason(){ return data.seasons.find(s=>s.id===currentSeasonId) || null; }
@@ -22,7 +23,7 @@ function renderSeasons(){
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
 }
-function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; recordsPart=0; openRecord=""; shownGames=new Set(); go("season"); }
+function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; recordsPart=0; openRecord=""; pickingTeam=false; shownGames=new Set(); go("season"); }
 // part: posição da divisão ou copa; -1 é a tela Geral. A aba escolhida (tabela, jogos) vale para a próxima parte.
 function openSeasonPart(part,{keepTab=true}={}){
   const tab=keepTab?tournamentTab:null, s=currentSeason();
@@ -191,7 +192,7 @@ function partMarkup(i,name,sub,inner){
 }
 const gamesList=(matches,limit=8)=>`<div class="games">${matches.slice(0,limit).map(gameRow).join("")}</div>${matches.length>limit?`<small>E mais ${plural(matches.length-limit,"jogo","jogos")} em "Ver tudo".</small>`:""}`;
 // Os primeiros colocados, ou todos os que vão ao mata-mata.
-function topTable(t){ return standings(leagueRows(t).slice(0,t.cfg.leagueQualifiers||4),leagueTags(t).tag,{delta:!t.archived}); }
+function topTable(t){ return standings(leagueRows(t).slice(0,t.cfg.leagueQualifiers||4),leagueTags(t).tag,{delta:!t.archived,mine:myTeamOf(t)}); }
 function championLine(t){
   const times=timesText(titleNumber(t)), campaign=campaignText(t);
   return `<div class="list-card">${teamCrest(championTeam(t),40)}<div class="grow"><strong>${escapeHtml(t.champion)}</strong><small>Campeão${times?` ${times}`:""}${t.runnerUp?`, vice: ${escapeHtml(t.runnerUp)}`:""}</small></div></div>${campaign?`<p class="campaign">${campaign}</p>`:""}`;
@@ -212,7 +213,32 @@ function bigGameMarkup(s){
   const {t,m,part,byTable}=x, place=y=>`${leaguePlace(t,y.id)+1}º`, name=seasonParts(s,s.number)[part];
   const text=byTable ? `${place(m.home)} contra ${place(m.away)} da ${name}` : t.league ? `O jogo mais forte da abertura da ${name}` : `${stageText(m.stage)}, ${name}`;
   const first=m.legs?.length ? `, ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
-  return `<section class="group"><h3>Jogo da próxima rodada</h3><div class="big-game">${gameRow(m)}<p>${escapeHtml(text+first)}</p></div></section>`;
+  return `<section class="group" data-part="${part}"><h3>Jogo da próxima rodada</h3><div class="big-game">${gameRow(m)}<p>${escapeHtml(text+first)}</p></div></section>`;
+}
+// ---------- O seu time ----------
+function goalText(s,g){
+  const cup=s.cups.find(c=>c.kind==="continental")?.name;
+  return {title:"ser campeão",up:`subir para a ${s.divisions[g.division-1]?.name}`,playoff:"chegar ao mata-mata",berth:`ganhar vaga na ${cup}`,half:`terminar entre os ${g.limit} primeiros`,safe:"não cair"}[g.kind];
+}
+const GOAL_STATES={waiting:["","Vai começar"],on:["up","No caminho"],off:["down","Fora da meta"],open:["","Em aberto"],met:["up","Cumprida"],missed:["down","Não cumprida"]};
+function goalMarkup(s,id){
+  const g=seasonGoal(s,id), [cls,text]=GOAL_STATES[goalState(s,id)];
+  return `<div class="rank-row my-goal"><span>Meta: ${escapeHtml(goalText(s,g))}</span><b class="delta ${cls} move-to">${text}</b></div>`;
+}
+function myTeamPicker(s){
+  const groups=s.divisions.map(d=>`<optgroup label="${escapeAttr(d.name)}">${options(d.ids.map(id=>[id,s.teams[id].name]).sort((a,b)=>a[1].localeCompare(b[1])),s.myTeam)}</optgroup>`).join("");
+  return `<select data-my-team aria-label="O seu time"><option value="">${s.teams[s.myTeam]?"Nenhum time":"Escolher o meu time"}</option>${groups}</select>`;
+}
+function myTeamMarkup(s){
+  const x=s.teams[s.myTeam];
+  if(!x) return `<section class="group my-team">${myTeamPicker(s)}</section>`;
+  const i=s.divisions.findIndex(d=>d.ids.includes(x.id)), t=s.tournaments[i], row=t.league.table.find(r=>r.id===x.id), name=s.divisions[i].name;
+  const now=t.champion===x.name ? `Campeão da ${name}` : tournamentStarted(t) ? `${leaguePlace(t,x.id)+1}º na ${name}, ${plural(row.pts,"ponto","pontos")}` : name;
+  const next=nextGameOf(s,x.id), parts=seasonParts(s,s.number), where=n=>`${parts[n.part]}, ${stageText(n.m.stage).toLowerCase()}`;
+  const game=next ? `${gameRow(next.m)}<p>${escapeHtml(`${where(next)}${next.m.legs?.length?`, volta. Ida: ${next.m.legs[0].homeGoals} a ${next.m.legs[0].awayGoals}`:""}${next.also?`. Na mesma rodada: ${where(next.also)}`:""}`)}</p>`
+    : `<p>${seasonFinished(s)?"A temporada acabou.":"Nenhum jogo marcado por enquanto."}</p>`;
+  return `<section class="group my-team"><div class="my-head">${teamCrest(x,44)}<div class="grow" data-team="${escapeAttr(x.name)}" tabindex="0" role="link"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(now)}</small></div><button class="link" data-pick-team aria-expanded="${pickingTeam}">${pickingTeam?"Fechar":"Trocar"}</button></div>
+  ${pickingTeam?myTeamPicker(s):""}${goalMarkup(s,x.id)}<small>Próximo jogo</small><div class="big-game" ${next?`data-part="${next.part}"`:""}>${game}</div></section>`;
 }
 function stageText(stage,leg){ return (/^Grupo /.test(stage) ? `Grupos, rodada ${roundNumber(stage)}` : phaseLabel(stage))+(leg?leg===1?", ida":", volta":""); }
 function highlightsMarkup(s,y,names){
@@ -258,7 +284,7 @@ function cupPart(s,i){
 }
 function seasonYearMarkup(s){
   const y=yearNumbers(s,s.tournaments);
-  const parts=`${yearFigures(y)}${bigGameMarkup(s)}<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,seasonParts(s,s.number))}`;
+  const parts=`${myTeamMarkup(s)}${yearFigures(y)}${bigGameMarkup(s)}<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,seasonParts(s,s.number))}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -310,6 +336,7 @@ function renderSeasonEnd(){
   const some=(title,list)=>list.length?`<section class="group"><h3>${title}</h3>${list.slice(0,5).map(row).join("")}</section>`:"";
   $("#seasonEnd").innerHTML=`<h2 class="headline">${escapeHtml(title)}</h2>
   <div class="list">${[...s.divisions,...s.cups].map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small></div></div>`).join("")}</div>
+  ${s.teams[s.myTeam]?`<section class="group my-team"><h3>${escapeHtml(s.teams[s.myTeam].name)}</h3>${goalMarkup(s,s.myTeam)}</section>`:""}
   ${berthsMarkup(s,out)}
   <div class="groups">${movesMarkup(s,out.moves)}${s.fixedPower?"":some("Mais ganharam força",changes.filter(x=>x.now>x.t.power))+some("Mais perderam força",changes.filter(x=>x.now<x.t.power).reverse())}</div>
   <p class="lead">Ainda dá para voltar e corrigir um resultado. Depois de começar a próxima, a temporada ${s.number} fica fechada.</p>
@@ -478,6 +505,7 @@ document.addEventListener("click",e=>{
   const preset=hit("[data-season-preset]"); if(preset){ const old=SEASON_PRESETS[seasonDraft.preset]?.name, typed=seasonDraft.name; seasonDraft=newSeasonDraft(preset.dataset.seasonPreset); if(typed.trim() && old && typed!==old) seasonDraft.name=typed; const x=$("#seasonCreate .chips").scrollLeft; renderSeasonCreate(); $("#seasonCreate .chips").scrollLeft=x; return; }
   if(hit("[data-season-add]")){ const n=seasonDraft.divisions.length; seasonDraft.divisions.push({...seasonDraft.divisions[n-1],name:`${n+1}ª divisão`,up:seasonDraft.divisions[n-1].up||2}); renderSeasonCreate(); return; }
   if(hit("[data-season-remove]")){ seasonDraft.divisions.pop(); renderSeasonCreate(); return; }
+  if(hit("[data-pick-team]")){ pickingTeam=!pickingTeam; renderSeason(); $(pickingTeam?"[data-my-team]":"[data-pick-team]")?.focus({preventScroll:true}); return; }
   if(hit("[data-season-cups]")){ seasonDraft=null; go("seasonCups"); return; }
   const card=hit("[data-season]"); if(card){ openSeason(card.dataset.season); return; }
   const part=hit("[data-season-part]"); if(part){ openSeasonPart(Number(part.dataset.seasonPart),{keepTab:document.body.dataset.screen==="tournament"}); return; }
@@ -496,6 +524,7 @@ document.addEventListener("change",e=>{
   const el=e.target;
   if(el.matches("[data-season-year-select]")){ chooseYear(el.value); return; }
   if(el.matches("[data-edition-select]")){ switchEdition(el.value); return; }
+  if(el.matches("[data-my-team]")){ const s=currentSeason(); setMyTeam(s,el.value); pickingTeam=false; save(); renderSeason(); return; }
   if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.matches("[data-season-style]")){ const s=currentSeason(), id=el.dataset.seasonStyle; setSeasonStyle(s,id,el.dataset.side,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.matches("[data-season-name]")){ const s=currentSeason(); s.name=el.value.trim()||s.name; save(); setHeader(s.name,""); return; }

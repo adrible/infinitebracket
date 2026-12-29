@@ -1,4 +1,13 @@
-# Brocket 0.32.0
+# Brocket 0.33.0
+
+## 0.33.0
+
+- O seu time: no alto da tela Geral de uma liga com temporadas, escolha um time para acompanhar. Aparecem a posição dele, a meta do ano e o próximo jogo, que dá para simular ali mesmo.
+- A meta sai da força do time dentro da divisão: ser campeão, subir, chegar ao mata-mata, ganhar vaga na copa, ficar na metade de cima ou não cair. O fim da temporada diz se ela foi cumprida.
+- O time fica em destaque nas tabelas da liga, também nas temporadas encerradas, e entra no gráfico de posições.
+- Histórico: quem caiu aparece sempre na linha de baixo de quem subiu. O pé de letras como o "g" não fica mais cortado nos nomes.
+- Corrigido: o botão Simular do "Jogo da próxima rodada" só funcionava com a divisão daquele jogo já aberta antes.
+- Dados: a liga ganha só o campo do time escolhido, e nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.32.0
 

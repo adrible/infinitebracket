@@ -44,7 +44,7 @@ small{font-size:13px;color:var(--mute)}
 .tile{display:inline-flex;align-items:center;justify-content:center;width:26px;height:28px;border-radius:3px;background:var(--board);font:700 21px/1 var(--display);flex:none}
 .tile.big{width:42px;height:54px;font-size:44px;border-radius:4px}
 .team{display:flex;align-items:center;gap:6px;min-width:0}
-.team-name{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.05;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team-name{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.05;min-width:0;padding-bottom:.14em;margin-bottom:-.14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .muted,.lead{color:var(--mute);font-size:14px}
 
 /* Botões */
@@ -334,6 +334,19 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .rank-row:has(>.grow){padding-block:6px}
 .rank-row .grow small{display:block}
 .year+.year{margin-top:18px}
+.moved{display:block}
+
+/* O seu time */
+.is-mine th,.is-mine td{background:var(--field-dark)}
+.is-mine .team-name{color:var(--amber);font-weight:700}
+.my-team{margin-bottom:16px}
+.my-team select{width:100%}
+.my-head{display:flex;align-items:center;gap:12px;min-height:52px}
+.my-head .grow{flex:1;min-width:0}
+.my-head strong{display:block;font:700 24px/1.05 var(--display);color:var(--amber)}
+.my-team>small{display:block;padding:4px 0 6px}
+.my-team .big-game{min-height:112px;display:grid;align-content:center}
+.my-team .big-game p{min-height:40px}
 
 /* Confronto entre dois times */
 .duel-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:16px 0 4px;text-align:center}
