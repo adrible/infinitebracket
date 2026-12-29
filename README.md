@@ -1,4 +1,14 @@
-# Brocket 0.20.0
+# Brocket 0.21.0
+
+## 0.21.0
+
+- Uso sem internet: depois de abrir uma vez com internet, o Brocket fica guardado no aparelho e abre sem conexão, inclusive pela Tela de Início. Dá para jogar, criar torneios e baixar imagens.
+- Os escudos reais são guardados aos poucos, em segundo plano. Os que faltarem aparecem desenhados.
+- Com internet, abrir o Brocket continua trazendo a versão mais nova. Se a conexão demorar mais de 4 segundos, abre a versão guardada e baixa a nova para a próxima vez.
+- Ajustes mostra se o aparelho já está pronto para o uso sem internet.
+- As fontes e o gerador de imagens passam a vir do próprio site.
+- Para programar: `sw.js` descobre sozinho os arquivos pelo `index.html` e pelo `style.css`. Em `fontes/` e `libs/`, arquivo que mudar precisa mudar de nome.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.20.0
 

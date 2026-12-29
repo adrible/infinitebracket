@@ -494,7 +494,7 @@ const EXPORTS={
 };
 async function exportImage(kind){
   const t=shownTournament(); if(!t) return;
-  if(typeof html2canvas!=="function"){ toast("Para baixar imagens é preciso estar com internet."); return; }
+  if(typeof html2canvas!=="function"){ toast("Não consegui abrir o gerador de imagens. Feche e abra o Brocket."); return; }
   const spec=EXPORTS[kind], width=spec.width(t);
   const sheet=document.createElement("div");
   sheet.className=`export-sheet export-${kind}`;
@@ -505,8 +505,9 @@ async function exportImage(kind){
     await document.fonts.ready;
     if(kind==="champion") fitChampionName(sheet);
     sheet.querySelectorAll("img[data-drawn]").forEach(x=>{ x.src=x.dataset.drawn; });
+    await embedCrests(sheet);
     await Promise.all([...sheet.querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));
-    const canvas=await html2canvas(sheet,{backgroundColor:"#0D4A33",scale:width<500?3:2,useCORS:true,logging:false,windowWidth:Math.max(width,window.innerWidth)});
+    const canvas=await html2canvas(sheet,{backgroundColor:"#0D4A33",scale:width<500?3:2,useCORS:true,logging:false,onclone:embedStyles,windowWidth:Math.max(width,window.innerWidth)});
     const a=document.createElement("a");
     a.href=canvas.toDataURL("image/png");
     a.download=`${slug([t.cfg.championshipName||t.cfg.name,t.cfg.divisionName,spec.name].filter(Boolean).join("-"))}.png`;
