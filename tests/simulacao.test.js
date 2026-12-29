@@ -689,7 +689,9 @@ test("nome da próxima edição",()=>{
 });
 
 // ---------- Liga com mata-mata e disputa de acesso (0.19.0) ----------
-const newEuropa=()=>{ const x=brocket(), out=x.createSeasons(structuredClone(plain(x.SEASON_PRESETS.europa))); assert.equal(out.error,undefined); return {x,s:out.season}; };
+// Até a 0.30.0 a liga tinha 2 divisões e 40 times. As ligas criadas assim continuam valendo.
+const europa2=()=>{ const spec=structuredClone(plain(b.SEASON_PRESETS.europa)); spec.divisions.length=2; spec.divisions.forEach(d=>{ d.source="championsLeague"; }); return spec; };
+const newEuropa=(spec=europa2())=>{ const x=brocket(), out=x.createSeasons(spec); assert.equal(out.error,undefined); return {x,s:out.season}; };
 const until=(x,t,stage)=>{ while(t.status!=="finished" && t.currentStage!==stage) x.playMatches(t,x.currentRoundMatches(t)); };
 const ids=list=>Array.from(list,x=>x.id);
 
@@ -857,7 +859,7 @@ test("embaralhar: as mesmas forças trocam de dono, e voltar desfaz depois de v�
   assert.equal(y.powersShuffled(again),false); Object.values(again.teams).forEach(t=>assert.deepEqual([t.power,t.base],[start[t.id],start[t.id]]));
 });
 test("embaralhar ao criar: divisões pelas forças de verdade, forças sorteadas entre as duas",()=>{
-  const x=brocket(), spec=plain(x.SEASON_PRESETS.europa), normal=brocket().createSeasons(structuredClone(spec)).season, s=x.createSeasons({...spec,shuffle:true}).season;
+  const x=brocket(), spec=europa2(), normal=brocket().createSeasons(structuredClone(spec)).season, s=x.createSeasons({...spec,shuffle:true}).season;
   s.divisions.forEach((d,i)=>assert.deepEqual([...d.ids],[...normal.divisions[i].ids]));
   assert.equal(sorted(Object.values(s.teams).map(t=>t.power)),sorted(Object.values(normal.teams).map(t=>t.power)));
   assert.ok(Object.values(s.teams).some(t=>t.power!==normal.teams[t.id].power)); assert.ok(s.tournaments.every(t=>t.teams.every(z=>z.power===s.teams[z.id].power)));
@@ -938,7 +940,7 @@ test("supercopa: os 40 times, preliminar com os 16 piores, ida e volta e final �
   }
 });
 test("supercopa: entra em uma liga que já existe sem mudar resultados, e uma vez só",()=>{
-  const spec=structuredClone(plain(b.SEASON_PRESETS.europa)); spec.super.on=false;
+  const spec=europa2(); spec.super.on=false;
   const x=brocket(), s=x.createSeasons(spec).season;
   x.simulateSeason(s); x.advanceSeason(s); for(let i=0;i<20;i++) x.playSeasonRound(s);
   const old=JSON.stringify(s.tournaments), table=s.history[0].divisions.flatMap(d=>d.rows.map(r=>r[0]));
@@ -1035,7 +1037,7 @@ test("chave: cada confronto fica no mesmo lugar e do mesmo lado até o fim",()=>
 
 // ---------- Tabela de títulos (0.25.0) ----------
 test("títulos: divisões, supercopa e somas batem com os campeões de cada ano",()=>{
-  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa}).season, won=[{},{},{}];
+  const x=brocket(), s=x.createSeasons(europa2()).season, won=[{},{},{}];
   const total=o=>Object.values(o).reduce((a,b)=>a+b,0), table=(name)=>x.titleTables(s).find(t=>t.name===name);
   assert.ok(x.titleTables(s).every(t=>!t.rows.length));
   for(let y=0;y<5;y++){
@@ -1088,7 +1090,7 @@ test("pênaltis: placares variados, possíveis e com a mesma vantagem do mais fo
 
 // ---------- Pela enésima vez (0.26.0) ----------
 test("campeão pela enésima vez: conta até aquela edição, em ligas e campeonatos comuns",()=>{
-  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa}).season, won=[{},{},{}], seen=[];
+  const x=brocket(), s=x.createSeasons(europa2()).season, won=[{},{},{}], seen=[];
   for(let y=0;y<6;y++){
     x.simulateSeason(s);
     s.tournaments.forEach((t,i)=>{ const n=won[i][t.champion]=(won[i][t.champion]||0)+1; assert.equal(x.titleNumber(t),n); seen.push([s.number,i,n]); });
@@ -1134,7 +1136,7 @@ test("números do ano: iguais com a temporada aberta e depois de encerrada",()=>
   }
 });
 test("números do ano: o placar somado conta como dois jogos e não vira campanha nem goleada",()=>{
-  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa}).season;
+  const x=brocket(), s=x.createSeasons(europa2()).season;
   x.simulateSeason(s); x.advanceSeason(s);
   const {c,e}=x.seasonEdition(s,2027,0), t=x.editionTournament(c,e), whole=x.yearNumbers(s,[t],2027);
   t.knockout.forEach(r=>r.matches.forEach(m=>{ if(m.legs?.length===2){ delete m.legs; m.homeGoals=30; m.awayGoals=0; } }));
@@ -1187,7 +1189,7 @@ test("recordes: batem com uma conta feita direto nos jogos de todas as temporada
   }
 });
 test("recordes: o ano em andamento só entra em pontos depois da fase, e um ano apagado corta a sequência",()=>{
-  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:2027}).season;
+  const x=brocket(), s=x.createSeasons(europa2()).season;
   const ids=()=>x.competitionRecords(s,0).map(r=>r.id);
   x.playSeasonRound(s); assert.ok(ids().includes("goals") && !ids().includes("points"));
   while(s.tournaments[0].currentStage==="league") x.playSeasonRound(s);
@@ -1261,4 +1263,25 @@ test("temporadas: um time forte continua forte, e campeão raramente despenca",(
   assert.ok(swing/teams<4.9,`mudança média ${swing/teams}`);
   assert.ok(top/n>.45,`entre os quatro ${top/n}`);
   assert.ok(fell/n<.06,`entre os três últimos ${fell/n}`);
+});
+
+// ---------- Liga europeia com 3 divisões (0.31.0) ----------
+test("liga europeia de 60: três divisões de 20, 3 sobem e 3 caem em cada troca, supercopa com todos",()=>{
+  const {x,s}=newEuropa(structuredClone(plain(b.SEASON_PRESETS.europa))), all=Object.keys(s.teams).sort();
+  assert.equal(all.length,60); assert.deepEqual(plain(s.divisions.map(d=>[d.ids.length,d.up])),[[20,0],[20,3],[20,3]]);
+  const weakest=k=>Math.min(...s.divisions[k].ids.map(id=>s.teams[id].power)), best=k=>Math.max(...s.divisions[k].ids.map(id=>s.teams[id].power));
+  assert.ok(weakest(0)>=best(1) && weakest(1)>=best(2));
+  for(let year=0;year<8;year++){
+    const pre=s.tournaments[3].knockout[0], before=s.divisions.map(d=>new Set(d.ids));
+    assert.equal(pre.byes.length,4); assert.equal(pre.matches.length,28);
+    let rounds=0; while(!x.seasonFinished(s)){ x.playSeasonRound(s); assert.ok(++rounds<40); }
+    assert.equal(s.tournaments[3].status,"finished");
+    const up=[1,2].map(i=>[...x.promotedIds(s.tournaments[i])]), down=[0,1].map(i=>ids(s.tournaments[i].league.table.slice(-3)));
+    up.forEach(u=>assert.equal(new Set(u).size,3));
+    assert.equal(x.seasonOutcome(s).moves.length,12);
+    x.advanceSeason(s);
+    [0,1].forEach(k=>{ up[k].forEach(id=>assert.ok(before[k+1].has(id) && s.divisions[k].ids.includes(id))); down[k].forEach(id=>assert.ok(before[k].has(id) && s.divisions[k+1].ids.includes(id))); });
+    assert.deepEqual([...s.divisions.flatMap(d=>[...d.ids])].sort(),all);
+  }
+  assert.equal(x.outdatedPowers({...s,teams:Object.fromEntries(Object.entries(s.teams).map(([id,t])=>[id,{...t,power:t.base}]))}).length,0);
 });
