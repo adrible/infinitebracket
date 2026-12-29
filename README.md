@@ -7,6 +7,13 @@
 - A conta testa os resultados possíveis dos jogos que faltam, inclusive os jogos entre os perseguidores, e só anuncia quando ninguém mais alcança.
 - Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
+## 0.28.0
+
+- Recordes da liga: uma aba nova na tela da temporada, com os recordes de todos os tempos de cada divisão e copa. Maior pontuação, melhor ataque, melhor defesa, mais vitórias, maior invencibilidade, mais vitórias seguidas, mais títulos seguidos, maior goleada e jogo com mais gols.
+- Cada recorde diz o time e o ano, e abre a lista dos cinco primeiros. O toque no nome abre a página do time.
+- Pontos, ataque, defesa e vitórias de uma divisão contam a fase de pontos corridos já terminada. As sequências passam de uma temporada para a outra, dentro da mesma competição.
+- Dados: tudo sai dos jogos já salvos, então as temporadas antigas entram. Uma edição apagada sai da conta. A chave continua `brocket-0-7`.
+
 ## 0.27.0
 
 - Tela Geral da temporada com mais detalhes: jogos, gols e média do ano, o jogo principal da próxima rodada e os destaques (melhor ataque, melhor defesa, mais tempo sem perder, surpresa, decepção e maior goleada).
