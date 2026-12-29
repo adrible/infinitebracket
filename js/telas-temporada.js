@@ -20,7 +20,7 @@ function renderSeasons(){
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
 }
-function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; go("season"); }
+function openSeason(id){ currentSeasonId=id; seasonTab="year"; seasonYear=null; seasonDivision=0; titlesTable=0; titlesAll=false; go("season"); }
 // part: posição da divisão ou copa; -1 é a tela Geral. A aba escolhida (tabela, jogos) vale para a próxima parte.
 function openSeasonPart(part,{keepTab=true}={}){
   const tab=keepTab?tournamentTab:null, s=currentSeason();

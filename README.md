@@ -1,4 +1,10 @@
-# Brocket 0.24.2
+# Brocket 0.25.0
+
+## 0.25.0
+
+- Tabela de títulos na aba Histórico das temporadas: uma para cada divisão e copa, uma que soma a primeira divisão e a supercopa, e uma com tudo. Mostra todos os times que já ganharam, e o toque no nome abre a página do time.
+- Conta as temporadas encerradas, as competições que já acabaram na temporada atual e as edições jogadas fora das temporadas.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.24.2
 

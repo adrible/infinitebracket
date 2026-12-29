@@ -303,6 +303,11 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 [data-team]{cursor:pointer}
 .team-hero{display:flex;align-items:center;gap:16px}
 .team-hero .headline{padding:0}
+.standings.titles thead th{width:13.5%;vertical-align:bottom;line-height:1.1}
+.standings.titles thead th:first-child{width:9%}
+.standings.titles thead th:nth-child(2){width:auto}
+.standings.titles thead .part-name{width:17.5%;padding-inline:1px;overflow-wrap:anywhere}
+.standings.titles th,.standings.titles td{height:34px}
 .standings.campaigns thead th:first-child{width:17%}
 .standings.campaigns thead th:nth-child(3){width:25%}
 .standings.campaigns thead th:last-child{width:14%}
