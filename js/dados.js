@@ -146,7 +146,7 @@ function sanitizeLoadedData(d){
     s.divisions.forEach(x=>{ if(![4,8].includes(x.qualifiers) || x.qualifiers>x.ids.length) delete x.qualifiers; });
     s.guests=isObject(s.guests) ? s.guests : {};
     Object.entries(s.guests).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
-    s.cups=objects(s.cups).filter(c=>["national","continental"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
+    s.cups=objects(s.cups).filter(c=>["national","continental","super"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
     // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
     try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); }catch{ s.tournaments=null; }
   };

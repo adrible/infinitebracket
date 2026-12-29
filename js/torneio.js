@@ -351,7 +351,7 @@ function knockoutTree(t){
   const tree=levels.map(l=>l.map(m=>({m,sides:[{team:m.home},{team:m.away}]})));
   while(tree.at(-1).length>1){
     const prev=tree.at(-1), next=[];
-    const slot=n=>!n.m ? {} : n.m.winner ? {team:n.m.winner} : {either:[n.m.home,n.m.away]};
+    const slot=n=>!n.m || t.cfg.redraw ? {} : n.m.winner ? {team:n.m.winner} : {either:[n.m.home,n.m.away]};
     for(let i=0;i<prev.length;i+=2) next.push({m:null,sides:[slot(prev[i]),slot(prev[i+1])]});
     tree.push(next);
   }

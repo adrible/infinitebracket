@@ -143,10 +143,15 @@ function playoffRules(s){
   return s.divisions.filter(d=>d.qualifiers).map(d=>`${d.name}: os ${d.qualifiers} primeiros vão ao mata-mata, e quem vence a final é o campeão.${d.up>1?` Sobem o líder da primeira fase${d.up>2?", o campeão e o vencedor da disputa de acesso":" e o campeão"}.`:d.up?" Sobe o campeão.":""}`).join(" ");
 }
 function cupRules(s){
-  const n=s.cups.find(c=>c.kind==="national"), c=s.cups.find(x=>x.kind==="continental"), text=[];
+  const n=s.cups.find(c=>c.kind==="national"), c=s.cups.find(x=>x.kind==="continental"), all=s.cups.find(x=>x.kind==="super"), text=[];
   if(n) text.push(`${n.name}: os ${n.size} melhores da temporada anterior.`);
   if(c) text.push(`${c.name}: ${c.spots===1?"o campeão":`os ${c.spots} primeiros`} da ${s.divisions[0].name}${n?` e o campeão da ${n.name}`:""}.`);
+  if(all) text.push(superRules(s,all.name));
   return escapeHtml(text.join(" "));
+}
+function superRules(s,name){
+  const count=Object.keys(s.teams).length, prelim=isPowerOfTwo(count) ? 0 : 2*(count-prevPowerOfTwo(count));
+  return `${name}: todos os ${count} times, em ida e volta e final única.${prelim?` Os ${prelim} ${s.history.length?"piores da temporada anterior":"mais fracos"} jogam a preliminar.`:""}`;
 }
 function berthsMarkup(s,out){
   const c=s.cups.find(x=>x.kind==="continental"); if(!c) return "";
@@ -207,7 +212,7 @@ function cupPart(s,i){
   return partMarkup(i,name,`Resultados: ${last.name.toLowerCase()}.${when?` Volta${when}.`:""}`,gamesList(last.matches));
 }
 function seasonYearMarkup(s){
-  const parts=`<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${s.cups.length?"":`<button class="secondary wide" data-season-cups>Adicionar copas</button>`}`;
+  const parts=`<div class="groups">${s.divisions.map((_,i)=>divisionPart(s,i)).join("")}${s.cups.map((_,k)=>cupPart(s,s.divisions.length+k)).join("")}</div>${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -268,21 +273,26 @@ function renderSeasonEnd(){
 // ---------- Criar ----------
 function newSeasonDraft(preset){
   const {label,...ready}=structuredClone(SEASON_PRESETS[preset]||{});
-  if(label) return {preset,number:"",fixedPower:false,...ready};
-  return {preset:"",name:"Minha liga",number:"",fixedPower:false,divisions:[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}],
+  const cup={super:{on:false,name:"Supercopa"}};
+  if(label) return {preset,number:"",fixedPower:false,...cup,...ready};
+  return {preset:"",name:"Minha liga",number:"",fixedPower:false,...cup,divisions:[{name:"1ª divisão",source:"europeus",count:12,up:0},{name:"2ª divisão",source:"europaAlternativos",count:12,up:2}],
     national:{on:false,name:"Copa da liga"},continental:{on:false,name:"Copa continental",source:"globais",spots:4}};
 }
 const options=(list,value)=>list.map(([v,text])=>`<option value="${escapeAttr(v)}" ${String(v)===String(value)?"selected":""}>${escapeHtml(text)}</option>`).join("");
-function cupsPanel(d,first){
-  const {national:n,continental:c}=d, packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
+function cupsPanel(d,first,onlySuper=false){
+  const {national:n,continental:c,super:all}=d, packsList=Object.entries(allPacks()).map(([k,p])=>[k,`${p.name} (${p.teams.length})`]);
   const text=(kind,field,value)=>`<input data-cup="${kind}" data-field="${field}" value="${escapeAttr(value)}" />`;
+  const superFields=`<div class="switches"><label><input type="checkbox" data-cup="super" data-field="on" ${all.on?"checked":""} /> Supercopa, com todos os times da liga</label></div>
+    <div class="form-grid" ${all.on?"":"hidden"}><label class="full">Nome${text("super","name",all.name)}</label></div>`;
+  if(onlySuper) return `<div class="panel">${superFields}</div>`;
   return `<div class="panel"><div class="group-head"><h3>Copas</h3></div>
     <div class="switches"><label><input type="checkbox" data-cup="national" data-field="on" ${n.on?"checked":""} /> Copa nacional, em mata-mata</label></div>
     <div class="form-grid" ${n.on?"":"hidden"}><label class="full">Nome${text("national","name",n.name)}</label></div>
     <div class="switches"><label><input type="checkbox" data-cup="continental" data-field="on" ${c.on?"checked":""} /> Copa continental, com times de fora</label></div>
     <div class="form-grid" ${c.on?"":"hidden"}><label>Nome${text("continental","name",c.name)}</label><label>Vagas pela ${escapeHtml(first)}<select data-cup="continental" data-field="spots">${options([1,2,3,4,5,6,7,8].map(x=>[x,x]),c.spots)}</select></label>
     <label class="full">Adversários<select data-cup="continental" data-field="source">${options(packsList,c.source)}</select></label></div>
-    <small class="muted">O campeão da copa nacional também ganha vaga na continental.</small></div>`;
+    <small class="muted">O campeão da copa nacional também ganha vaga na continental.</small>
+    ${superFields}</div>`;
 }
 // O modelo pronto que combina com a primeira divisão de uma liga já criada.
 function presetOfLeague(s){ return presetOfTeams(s.divisions[0].ids); }
@@ -313,10 +323,13 @@ function renderSeasonLink(){
   <div class="dock"><button class="primary" data-season-action="create">Ligar e começar temporada ${d.number}</button></div>`;
 }
 function renderSeasonCups(){
-  const s=currentSeason(); if(!s || s.cups.length){ go(s?"season":"competitions"); return; }
+  const s=currentSeason(); if(!s || !canAddSuper(s)){ go(s?"season":"competitions"); return; }
+  // Na liga europeia, e em quem já tem copas, só a supercopa vem marcada.
+  const more=s.cups.length>0;
+  if(more || s.divisions.some(d=>d.qualifiers)) seasonDraft ||= newSeasonDraft("europa");
   seasonDraft ||= (d=>d.preset?d:{...d,national:{...d.national,on:true},continental:{...d.continental,on:true}})(newSeasonDraft(presetOfLeague(s)));
-  setHeader(s.name,"Adicionar copas");
-  $("#seasonCups").innerHTML=`${cupsPanel(seasonDraft,s.divisions[0].name)}<p class="lead">As copas começam já na temporada ${s.number}. ${s.history.length?"Os classificados saem da última temporada.":"Como ainda não há temporada anterior, entram os times mais fortes."}</p><button class="big-action" data-season-action="addCups">Adicionar</button>`;
+  setHeader(s.name,more?"Adicionar supercopa":"Adicionar copas");
+  $("#seasonCups").innerHTML=`${cupsPanel(seasonDraft,s.divisions[0].name,more)}<p class="lead">${escapeHtml(superRules(s,"Supercopa"))}</p><p class="lead">${more?`Ela começa já na temporada ${s.number}, e os resultados de agora ficam como estão.`:`As copas começam já na temporada ${s.number}. ${s.history.length?"Os classificados saem da última temporada.":"Como ainda não há temporada anterior, entram os times mais fortes."}`}</p><button class="big-action" data-season-action="addCups">Adicionar</button>`;
 }
 function renderSeasonCreate(){
   seasonDraft ||= newSeasonDraft("brasil");

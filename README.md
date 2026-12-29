@@ -1,4 +1,12 @@
-# Brocket 0.22.0
+# Brocket 0.23.0
+
+## 0.23.0
+
+- Supercopa: mata-mata com todos os times da liga, em toda temporada. Ida e volta em todas as fases, final em jogo único e sorteio novo a cada fase. As fases se espalham pelo ano, e a final cai na última rodada.
+- Na Liga Europeia, com 40 times, os 16 piores da temporada anterior jogam a preliminar e os outros 24 entram na fase de 32. Na primeira temporada, jogam os 16 mais fracos.
+- Já vem ligada ao criar a Liga Europeia. Nas outras ligas é opcional, e uma liga que já existe ganha a supercopa por um botão no Resumo.
+- A supercopa conta como título, mas não muda acesso, rebaixamento nem vagas.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.22.0
 
