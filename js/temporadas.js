@@ -387,6 +387,47 @@ function titleTables(s){
     return {name,parts:parts.map(i=>names[i]),rows};
   });
 }
+// Os números de um ano: list são os torneios dele, na ordem das divisões e copas; null onde a edição foi apagada.
+// { games, goals, attack, defense: {team, goals, games}, unbeaten: {team, games, part}, surprise, letdown: {team, place, rank, part}, rout: {game, part} }
+// Os destaques são só dos times das divisões: um adversário de fora joga poucas vezes.
+function yearNumbers(s,list,number=s.number){
+  const played=list.map(t=>t?playedGames(t):[]), all=played.flat(), league=list.slice(0,s.divisions.length), old=s.history.find(h=>h.number===number);
+  const out={games:all.reduce((n,g)=>n+(g.sum?2:1),0),goals:all.reduce((n,g)=>n+g.homeGoals+g.awayGoals,0),attack:null,defense:null,unbeaten:null,surprise:null,letdown:null,rout:null};
+  if(!all.length) return out;
+  const own=new Map(league.flatMap(t=>t?.league?.table.map(x=>[x.id,{team:x,for:0,against:0,games:0}])||[]));
+  const add=(x,scored,taken,n)=>{ const r=own.get(x.id); if(r){ r.for+=scored; r.against+=taken; r.games+=n; } };
+  all.forEach(g=>{ const n=g.sum?2:1; add(g.home,g.homeGoals,g.awayGoals,n); add(g.away,g.awayGoals,g.homeGoals,n); });
+  const rows=[...own.values()].filter(r=>r.games), best=(key,sign)=>{ const r=[...rows].sort((a,b)=>sign*(b[key]/b.games-a[key]/a.games) || b.games-a.games || a.team.name.localeCompare(b.team.name))[0]; return r ? {team:r.team,goals:r[key],games:r.games} : null; };
+  out.attack=best("for",1); out.defense=best("against",-1);
+  league.forEach((t,part)=>{
+    if(!t?.league) return;
+    // Um placar somado não diz se houve derrota: a sequência recomeça depois dele.
+    const run=new Map();
+    played[part].forEach(g=>[[g.home,g.homeGoals-g.awayGoals],[g.away,g.awayGoals-g.homeGoals]].forEach(([team,gap])=>{
+      const n=g.sum || gap<0 ? 0 : (run.get(team.id)||0)+1; run.set(team.id,n);
+      if(n>(out.unbeaten?.games||0)) out.unbeaten={team,games:n,part};
+    }));
+    if(!t.league.table.some(x=>x.w||x.d||x.l)) return;
+    const powers=new Map(old ? old.divisions[part]?.rows : t.league.table.map(x=>[x.id,s.teams[x.id]?.power]));
+    t.league.table.forEach((x,i)=>{
+      if(!powers.get(x.id)) return;
+      const place=i+1, rank=1+[...powers.values()].filter(p=>p>powers.get(x.id)).length, gain=rank-place, row={team:x,place,rank,part};
+      if(gain>0 && gain>(out.surprise ? out.surprise.rank-out.surprise.place : 0)) out.surprise=row;
+      if(gain<0 && gain<(out.letdown ? out.letdown.rank-out.letdown.place : 0)) out.letdown=row;
+    });
+  });
+  const size=g=>Math.abs(g.homeGoals-g.awayGoals)*100+g.homeGoals+g.awayGoals;
+  played.forEach((games,part)=>games.forEach(g=>{ if(!g.sum && g.homeGoals!==g.awayGoals && size(g)>(out.rout ? size(out.rout.game) : 0)) out.rout={game:g,part}; }));
+  return out;
+}
+// O jogo mais importante da próxima rodada: { t, m, part }, ou null com a temporada encerrada.
+// Nas divisões vale a posição na tabela; antes da primeira rodada e nas copas, a força.
+function bigGame(s){
+  const round=seasonRound(s), part=s.tournaments.findIndex(t=>t.status!=="finished" && (round===null || (t.league && divisionStep(t)+1===round))), t=s.tournaments[part];
+  if(!t) return null;
+  const byTable=t.league && tournamentStarted(t), value=x=>byTable ? leaguePlace(t,x.id) : -(x.power||70);
+  return {t,part,byTable,m:[...currentRoundMatches(t)].sort((a,b)=>value(a.home)+value(a.away)-value(b.home)-value(b.away))[0]};
+}
 // Força do time em cada temporada de uma liga: { número: força }.
 function powerByYear(s,id){
   const out={[s.number]:s.teams[id]?.power ?? s.guests[id]?.power};

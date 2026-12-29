@@ -124,8 +124,6 @@ function shownTournament(){
   if(rebuilt.edition!==e || rebuilt.tournament.cfg.championshipName!==c.name) rebuilt={edition:e,tournament:editionTournament(c,e)};
   return rebuilt.tournament;
 }
-// Edições antigas guardaram só a soma dos dois jogos de um confronto de ida e volta.
-function onlyAggregate(t,m){ return !!t.archived && t.cfg.legs==="two" && !m.legs && !m.allowDraw && !isFinalStage(m.stage) && !isAccessStage(m.stage); }
 function plural(n,one,many){ return `${n} ${n===1?one:many}`; }
 function signed(n){ return n>0?`+${n}`:n<0?`−${-n}`:"0"; }
 const PHASES={"Rodada preliminar":["preliminar","na preliminar","A preliminar vai começar"],Oitavas:["oitavas","nas oitavas","As oitavas vão começar"],Quartas:["quartas","nas quartas","As quartas vão começar"],Semifinal:["semifinais","na semifinal","As semifinais vão começar"],Final:["final","na final","Chegou a hora da final"]};

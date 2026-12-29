@@ -1,4 +1,12 @@
-# Brocket 0.26.0
+# Brocket 0.27.0
+
+## 0.27.0
+
+- Tela Geral da temporada com mais detalhes: jogos, gols e média do ano, o jogo principal da próxima rodada e os destaques (melhor ataque, melhor defesa, mais tempo sem perder, surpresa, decepção e maior goleada).
+- Nas ligas com mata-mata, a tabela da Geral mostra todos os que estão se classificando. Nas outras divisões, um botão abre os jogos da última rodada.
+- Cada campeão aparece com o número do título e a campanha. As temporadas encerradas ganham os mesmos números e destaques.
+- Ataque, defesa e sequência contam só os times das divisões. Surpresa e decepção comparam a posição na tabela com a força do time naquele ano.
+- Dados: tudo sai dos jogos já salvos, nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.26.0
 
