@@ -39,7 +39,7 @@ function pool(){
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
-  tournament:["Torneio","home","tournament"], seasonCreate:["Criar campeonato","competitions","competitions"], seasonLink:["Temporadas","tournament","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], competitions:["Campeonatos","home","competitions"],
+  tournament:["Torneio","home","tournament"], seasonCreate:["Criar campeonato","competitions","competitions"], seasonLink:["Temporadas","tournament","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], duel:["Confronto","teamPage","competitions"], competitions:["Campeonatos","home","competitions"],
   teams:["Times","home","home"], settings:["Ajustes","home","settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
@@ -53,6 +53,7 @@ function go(screen){
   if(screen==="seasonCreate" && seasonDraft?.linked) back="seasonLink";
   $("#competitionForm").hidden=true;
   if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
+  if(screen==="duel") tab=SCREENS[teamPageBack][2];
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
   $$(".nav-btn").forEach(b=>{ const on=b.dataset.go===tab; b.classList.toggle("active",on); b.toggleAttribute("aria-current",on); });
   $("#backButton").hidden=!back; $("#backButton").dataset.go=back||"home";

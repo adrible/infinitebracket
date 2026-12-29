@@ -1,4 +1,12 @@
-# Brocket 0.31.0
+# Brocket 0.32.0
+
+## 0.32.0
+
+- Confronto entre dois times: na página de um time, "Comparar com outro time" mostra vitórias, empates, gols, finais e todos os jogos entre os dois, em todos os campeonatos.
+- Ida e volta contam como dois jogos. Jogo decidido nos pênaltis conta como empate, com a decisão escrita embaixo.
+- Gráfico de posições: no alto da aba Números de uma divisão ou campeonato de pontos corridos, a posição de cada time rodada a rodada. Até 3 times ficam em destaque, e o toque nos escudos troca os times.
+- Os dois valem para temporadas e edições já encerradas que guardaram os jogos.
+- Dados: tudo sai dos jogos já salvos, nada do que está salvo muda. A chave continua `brocket-0-7`.
 
 ## 0.31.0
 

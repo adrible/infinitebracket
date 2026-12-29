@@ -106,15 +106,72 @@ function nextEditionName(c){
 function onlyAggregate(t,m){ return !!t.archived && t.cfg.legs==="two" && !m.legs && !m.allowDraw && !isFinalStage(m.stage) && !isAccessStage(m.stage); }
 // Os jogos já disputados de um torneio, com a ida e a volta separadas: [{ home, away, homeGoals, awayGoals, stage, leg }].
 // Edições antigas guardaram só o placar somado de ida e volta: ele entra como um item com sum: true.
-function playedGames(t){
-  return allTournamentMatches(t).filter(hasScore).flatMap(m=>m.legs?.length
+function gamesOf(t,m){
+  return m.legs?.length
     ? m.legs.map((g,i)=>({home:g.home,away:g.away,homeGoals:g.homeGoals,awayGoals:g.awayGoals,stage:m.stage,leg:i+1}))
-    : [{home:m.home,away:m.away,homeGoals:m.homeGoals,awayGoals:m.awayGoals,stage:m.stage,...(onlyAggregate(t,m)?{sum:true}:{})}]);
+    : [{home:m.home,away:m.away,homeGoals:m.homeGoals,awayGoals:m.awayGoals,stage:m.stage,...(onlyAggregate(t,m)?{sum:true}:{})}];
 }
+function playedGames(t){ return allTournamentMatches(t).filter(hasScore).flatMap(m=>gamesOf(t,m)); }
 // Vitórias, empates e derrotas de um time no torneio. null: só há o placar somado de algum confronto dele.
 function recordOf(t,id){
   const own=playedGames(t).filter(g=>g.home.id===id || g.away.id===id), r={w:0,d:0,l:0};
   if(!own.length || own.some(g=>g.sum)) return null;
   own.forEach(g=>{ const gap=(g.homeGoals-g.awayGoals)*(g.home.id===id?1:-1); r[gap>0?"w":gap?"l":"d"]++; });
   return r;
+}
+
+// ---------- Confronto entre dois times ----------
+// Torneios que ainda não viraram edição: os do ano atual de cada liga e o avulso ligado a um campeonato.
+function openTournaments(){
+  return [...data.seasons.flatMap(s=>s.tournaments||[]),data.activeTournament].filter(t=>t && t.status!=="finished" && t.cfg.saveMode!=="single");
+}
+// Quantas vezes um time já enfrentou cada outro: { nome: partidas }. Um confronto de ida e volta conta uma vez.
+function rivalsOf(name){
+  const out={}, add=(h,a)=>{ const x=h===name?a:a===name?h:""; if(x) out[x]=(out[x]||0)+1; };
+  data.competitions.forEach(c=>c.editions.forEach(e=>{ if((e.teams||[name]).includes(name)) editionMatches(e).forEach(m=>add(m.home,m.away)); }));
+  openTournaments().forEach(t=>allTournamentMatches(t).filter(hasScore).forEach(m=>add(m.home.name,m.away.name)));
+  return out;
+}
+// Tudo entre dois times, do jogo mais novo para o mais antigo. a e b são nomes.
+// { games: [{...jogo, competition, year, match}], count, wins: [a, b], draws, goals: [a, b], finals: [a, b], sums, parts: [[competição, jogos]] }
+// match só vem no jogo que decidiu um mata-mata. Os placares somados (sum) contam nos gols, mas não em vitórias e empates.
+function headToHead(a,b){
+  const pair=(h,w)=>(h===a && w===b) || (h===b && w===a), sources=[];
+  data.competitions.forEach(c=>c.editions.forEach(e=>{
+    if(editionMatches(e).some(m=>pair(m.home,m.away))) sources.push({c,t:editionTournament(c,e),order:e.season?e.season.number:Number(e.date)||0});
+  }));
+  openTournaments().forEach(t=>sources.push({c:data.competitions.find(c=>c.id===t.cfg.competitionId),t,order:t.cfg.season?t.cfg.season.number:Infinity}));
+  const own=sources.map(x=>({...x,matches:allTournamentMatches(x.t).filter(m=>hasScore(m) && pair(m.home.name,m.away.name))})).filter(x=>x.matches.length);
+  // Se todos os jogos são da mesma liga, o nome dela não precisa se repetir em cada divisão.
+  const leagues=new Set(own.map(x=>x.c && leagueOf(x.c))), league=leagues.size===1 ? [...leagues][0] : null;
+  const title=x=>(league && [...league.divisions,...league.cups].find(d=>d.competitionId===x.c.id)?.name) || x.c?.name || x.t.cfg.championshipName;
+  const out={games:[],count:0,wins:[0,0],draws:0,goals:[0,0],finals:[0,0],sums:0,parts:[]}, parts=new Map();
+  own.forEach(x=>x.matches.forEach(m=>{
+    const games=gamesOf(x.t,m), competition=title(x);
+    if(m.played && !m.allowDraw) games.at(-1).match=m;
+    if(m.played && isFinalStage(m.stage) && m.winner) out.finals[m.winner.name===a?0:1]++;
+    games.forEach(g=>{
+      const [ga,gb]=g.home.name===a ? [g.homeGoals,g.awayGoals] : [g.awayGoals,g.homeGoals], n=g.sum?2:1;
+      out.goals[0]+=ga; out.goals[1]+=gb; out.count+=n; parts.set(competition,(parts.get(competition)||0)+n);
+      if(g.sum) out.sums++; else if(ga===gb) out.draws++; else out.wins[ga>gb?0:1]++;
+      out.games.push({...g,competition,year:x.t.cfg.season?`${x.t.cfg.season.number}`:x.t.cfg.seasonName||"",order:x.order});
+    });
+  }));
+  out.games=out.games.reverse().sort((g,h)=>h.order===g.order ? 0 : h.order-g.order);
+  out.parts=[...parts].sort((g,h)=>h[1]-g[1]);
+  return out;
+}
+
+// ---------- Posição rodada a rodada ----------
+// { id: [posição depois de cada rodada] }. Só entram as rodadas completas, na ordem.
+function positionsByRound(t){
+  const open=t.league.rounds.findIndex(r=>r.matches.some(m=>!m.played)), rounds=t.league.rounds.slice(0,open<0?undefined:open);
+  const rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0})), out=Object.fromEntries(rows.map(x=>[x.id,[]]));
+  rounds.forEach((r,i)=>{
+    r.matches.forEach(m=>applyStats(rows,m)); rows.forEach(x=>{ x.gd=x.gf-x.ga; });
+    // Com a fase terminada, a última posição é a da tabela, que já resolveu os empates.
+    const order=open<0 && i===rounds.length-1 && t.league.table.length===rows.length ? t.league.table : [...rows].sort((a,b)=>compareRows(a,b,t.cfg));
+    order.forEach((x,k)=>out[x.id].push(k+1));
+  });
+  return out;
 }

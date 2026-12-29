@@ -16,6 +16,7 @@ function renderSeasons(){
   if(document.body.dataset.screen==="seasonCups") renderSeasonCups();
   const screen=document.body.dataset.screen;
   if(screen==="teamPage") renderTeamPage();
+  if(screen==="duel") renderDuel();
   if(screen==="season") renderSeason();
   if(screen==="seasonEnd") renderSeasonEnd();
   if(screen==="seasonCreate") renderSeasonCreate();

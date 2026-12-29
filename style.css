@@ -18,7 +18,7 @@
 
 :root{
   --field:#0D4A33; --field-dark:#0A3B29; --board:#062117; --line:#1C6247;
-  --chalk:#FBF7E6; --mute:#B5D3C2; --amber:#FFCB2E; --red:#C93A1E; --rust:#FFB39E; --leaf:#9BE8B8;
+  --chalk:#FBF7E6; --mute:#B5D3C2; --amber:#FFCB2E; --red:#C93A1E; --rust:#FFB39E; --leaf:#9BE8B8; --sky:#6FB1FF; --coral:#FF8A6B;
   --display:"Saira Extra Condensed","Arial Narrow",Impact,sans-serif;
   --text:"Saira Semi Condensed","Segoe UI",system-ui,sans-serif;
   --nav:58px; --dock:68px; --safe:env(safe-area-inset-bottom,0px);
@@ -334,6 +334,39 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .rank-row:has(>.grow){padding-block:6px}
 .rank-row .grow small{display:block}
 .year+.year{margin-top:18px}
+
+/* Confronto entre dois times */
+.duel-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:16px 0 4px;text-align:center}
+.duel-teams .crest{margin:0 auto 10px}
+.duel-teams select{width:100%}
+.duel-figures .tie strong{color:var(--chalk)}
+.duel-figures .two strong{color:var(--sky)}
+.duel-figures span{overflow-wrap:anywhere}
+.duel-bar{display:flex;gap:2px;height:8px;margin:0 0 18px}
+.duel-bar i{flex:0 1 0;border-radius:2px;background:var(--mute)}
+.duel-bar .one{background:var(--amber)} .duel-bar .two{background:var(--sky)}
+.game-note{display:block;padding-bottom:8px;text-align:center}
+
+/* Posição rodada a rodada */
+.position-chart{margin:14px 0 20px}
+.chart-keys{display:flex;flex-wrap:wrap;gap:2px 14px;min-height:62px;align-content:end}
+.chart-keys small{width:100%;min-height:18px}
+.chart-keys span{display:flex;align-items:center;gap:6px;font-size:14px}
+.chart-keys i{width:16px;height:3px;border-radius:2px;background:var(--line-color)}
+.position-chart .line-0{--line-color:var(--amber)} .position-chart .line-1{--line-color:var(--sky)} .position-chart .line-2{--line-color:var(--coral)}
+.chart-plot{position:relative;max-width:640px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chart-plot svg{display:block;width:100%;height:auto}
+.chart-plot text{fill:var(--mute);font:500 11px var(--text)}
+.chart-plot path{fill:none;stroke:var(--line-color);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart-plot .rest{stroke:var(--mute);stroke-opacity:.16;stroke-width:1.5}
+.chart-plot circle{fill:var(--line-color);stroke:var(--field);stroke-width:2}
+.chart-plot .grid{stroke:var(--line)}
+.chart-plot .cut{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
+.chart-plot .cross{stroke:var(--chalk)}
+.chart-end{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.chart-pick{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;justify-content:space-between;max-width:640px;margin-top:10px}
+.chart-pick button{width:44px;height:44px;display:grid;place-items:center;border-radius:4px;background:var(--field-dark)}
+.chart-pick button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--line-color)}
 .year .list-card{min-height:50px}
 .year p{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
 .edition>div:nth-of-type(1){flex:1;min-width:0}

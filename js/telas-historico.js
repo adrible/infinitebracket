@@ -6,7 +6,7 @@ let teamPageName="", teamPageBack="home", teamPageAll=false;
 function teamLink(t,size=22){ return `<span class="team" data-team="${escapeAttr(t.name)}" tabindex="0" role="link">${teamCrest(t,size)}<span class="team-name">${escapeHtml(t.name)}</span></span>`; }
 function openTeam(name){
   const from=document.body.dataset.screen;
-  if(from!=="teamPage") teamPageBack=from;
+  if(from!=="teamPage" && from!=="duel") teamPageBack=from;
   teamPageName=name; teamPageAll=false;
   go("teamPage");
 }
@@ -117,8 +117,7 @@ function renderTeamPage(){
   const name=teamPageName, h=teamHistory(name), id=teamId(name);
   // Se o time está em mais de uma liga, vale a que está aberta.
   const leagues=data.seasons.filter(s=>s.teams[id]?.name===name || s.guests[id]?.name===name).sort((a,b)=>(b.id===currentSeasonId)-(a.id===currentSeasonId));
-  const member=leagues[0] && (leagues[0].teams[id] || leagues[0].guests[id]);
-  const known=member || data.customTeams.find(t=>t.name===name) || Object.values(allPacks()).flatMap(p=>p.teams).filter(t=>t[0]===name).map(([n,power,short,crest])=>({name:n,power,short,crest}))[0] || {name};
+  const known=knownTeam(name), rival=h.rival?.name || rankEntries(rivalsOf(name))[0]?.[0];
   const titles=h.campaigns.filter(c=>c.champion);
   const sections=leagues.map(s=>{
     const powers=powerByYear(s,id), order=x=>x.season.division;
@@ -143,6 +142,7 @@ function renderTeamPage(){
   setHeader(name,known.power?`Força ${known.power}`:"");
   $("#teamPage").innerHTML=`<div class="team-hero">${teamCrest(known,76)}<h2 class="headline">${escapeHtml(titles.length?`${plural(titles.length,"título conquistado","títulos conquistados")}`:h.campaigns.length?"Ainda em busca do primeiro título":"Nenhuma campanha encerrada")}</h2></div>
   <div class="figures"><div><strong>${h.w}</strong><span>${h.w===1?"vitória":"vitórias"}</span></div><div><strong>${h.d}</strong><span>${h.d===1?"empate":"empates"}</span></div><div><strong>${h.l}</strong><span>${h.l===1?"derrota":"derrotas"}</span></div></div>
+  ${rival?`<button class="secondary wide" data-open-duel="${escapeAttr(name)}" data-against="${escapeAttr(rival)}">Comparar com outro time</button>`:""}
   <div class="groups">${titles.length?`<section class="group"><h3>Títulos</h3>${Object.entries(byCompetition).sort((a,b)=>b[1].length-a[1].length).map(([c,years])=>`<div class="rank-row"><span class="grow"><span class="team-name">${escapeHtml(c)}</span><small>${escapeHtml(years.join(", "))}</small></span><strong>${years.length}</strong></div>`).join("")}</section>`:""}
   ${sections.filter(x=>x.rows.length).map(x=>`<section class="group tall"><h3>${escapeHtml(x.title)}</h3>${campaignTable(teamPageAll?x.rows:x.rows.slice(0,LIMIT),!x.plain)}</section>`).join("")}
   ${played?`<section class="group"><h3>Marcas</h3>${mark("Maior vitória",game(h.bestWin))}${mark("Maior derrota",game(h.worstLoss))}${mark("Quem mais enfrentou",h.rival&&`${h.rival.name}, ${plural(h.rival.times,"vez","vezes")}`)}${mark("Gols",`${h.gf} feitos, ${h.ga} sofridos`)}</section>`:""}</div>
