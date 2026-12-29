@@ -313,6 +313,9 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .highlight>b small{font:400 13px/1.2 var(--text)}
 .highlight-game{padding-top:8px;border-top:1px solid var(--line)}
 .highlight-game .game{border-top:0}
+.record{border-top:1px solid var(--line)}
+.record>:first-child{border-top:0}
+.record-more{width:100%;padding:0 0 8px;text-align:left}
 .group>h3{padding-bottom:8px}
 [data-team]{cursor:pointer}
 .team-hero{display:flex;align-items:center;gap:16px}

@@ -38,6 +38,33 @@ function championsMarkup(s){
   }).join("")}</section>`).join("")}</div>`;
 }
 
+// ---------- Recordes da liga ----------
+const RECORD_TITLES={points:"Maior pontuação",attack:"Melhor ataque",defense:"Melhor defesa",wins:"Mais vitórias",unbeaten:"Maior invencibilidade",winning:"Mais vitórias seguidas",titles:"Mais títulos seguidos",rout:"Maior goleada",goals:"Jogo com mais gols"};
+const RECORD_UNITS={points:["ponto","pontos"],attack:["gol","gols"],defense:["gol sofrido","gols sofridos"],wins:["vitória","vitórias"],unbeaten:["jogo","jogos"],winning:["vitória","vitórias"],titles:["título","títulos"]};
+let recordsPart=0, openRecord="";
+function recordGame(id,r,first){
+  const g=r.game;
+  return `<div class="highlight-game"><small>${escapeHtml(`${first?`${RECORD_TITLES[id]}: `:""}${r.when}, ${stageText(g.stage,g.leg).toLowerCase()}`)}</small>${gameRow({...g,played:true,archived:true,allowDraw:true,winner:g.homeGoals===g.awayGoals?null:g.homeGoals>g.awayGoals?g.home:g.away})}</div>`;
+}
+function recordRow(id,r,first){
+  const value=id==="defense" && !r.value ? "Nenhum gol" : plural(r.value,...RECORD_UNITS[id]), sub=`${r.when}${r.games?`, ${plural(r.games,"jogo","jogos")}`:""}${r.open?", ainda vale":""}`;
+  return `<div class="highlight"><div>${first?`<small>${RECORD_TITLES[id]}</small>`:""}${teamLink(r.team,20)}</div><b>${value}<small>${escapeHtml(sub)}</small></b></div>`;
+}
+function recordsMarkup(s){
+  const names=[...s.divisions,...s.cups].map(d=>d.name), part=recordsPart<names.length?recordsPart:0, records=competitionRecords(s,part);
+  const chips=names.length>1?`<div class="chips" id="recordChips">${names.map((n,i)=>`<button class="chip ${i===part?"active":""}" data-records="${i}" aria-pressed="${i===part}">${escapeHtml(n)}</button>`).join("")}</div>`:"";
+  if(!records.length) return `${chips}<div class="empty-card"><strong>Nenhum recorde ainda</strong><small>Eles aparecem com os primeiros jogos.</small></div>`;
+  const row=({id,rows,tied})=>{
+    const open=openRecord===id, game=!!rows[0].game;
+    const list=(open?rows:rows.slice(0,1)).map((r,i)=>(game?recordGame:recordRow)(id,r,!i)).join("");
+    const more=rows.length>1?`<button class="link record-more" data-record="${id}" aria-expanded="${open}">${open?"Fechar":`Ver os ${rows.length} primeiros${tied?`, ${tied+1} empatados no topo`:""}`}</button>`:"";
+    return `<div class="record">${list}${more}</div>`;
+  };
+  const block=(title,ids)=>{ const own=records.filter(r=>ids.includes(r.id)); return own.length?`<section class="group"><h3>${title}</h3>${own.map(row).join("")}</section>`:""; };
+  const league=part<s.divisions.length;
+  return `${chips}<div class="groups">${block("Em uma temporada",["points","attack","defense","wins"])}${block("Sequências",["unbeaten","winning","titles"])}${block("Jogos",["rout","goals"])}</div>
+  <p class="lead">${league?"Pontos, ataque, defesa e vitórias contam a fase de pontos corridos, depois que ela termina. ":""}As sequências contam só os jogos desta competição e continuam de uma temporada para a outra.</p>`;
+}
 // ---------- Aba Histórico de um campeonato ----------
 const HISTORY_TABS=[["overview","Resumo"],["rankings","Rankings"],["teams","Times"],["records","Recordes"],["editions","Edições"],["settings","Ajustes"]];
 function historyMarkup(c,only=""){
@@ -126,6 +153,8 @@ function renderTeamPage(){
 document.addEventListener("click",e=>{
   const history=e.target.closest("[data-history-tab]"); if(history){ historyTab=history.dataset.historyTab; const x=history.parentElement.scrollLeft; renderTournament(); $("#tournamentBody .chips").scrollLeft=x; return; }
   const titles=e.target.closest("[data-titles]"); if(titles){ titlesTable=Number(titles.dataset.titles); titlesAll=false; const x=titles.parentElement.scrollLeft; renderSeason(); $("#titleChips").scrollLeft=x; return; }
+  const records=e.target.closest("[data-records]"); if(records){ recordsPart=Number(records.dataset.records); openRecord=""; const x=records.parentElement.scrollLeft; renderSeason(); $("#recordChips").scrollLeft=x; return; }
+  const record=e.target.closest("[data-record]"); if(record){ openRecord=openRecord===record.dataset.record?"":record.dataset.record; const x=$("#recordChips")?.scrollLeft; renderSeason(); if(x) $("#recordChips").scrollLeft=x; return; }
   if(e.target.closest("[data-titles-all]")){ titlesAll=true; renderSeason(); return; }
   if(e.target.closest("[data-team-all]")){ teamPageAll=true; renderTeamPage(); return; }
   const el=e.target.closest("[data-team]");
