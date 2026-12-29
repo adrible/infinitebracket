@@ -6,6 +6,12 @@
 - Conta as temporadas encerradas, as competições que já acabaram na temporada atual e as edições jogadas fora das temporadas.
 - Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
 
+## 0.24.2
+
+- Pênaltis: a disputa agora é simulada cobrança a cobrança, com cinco para cada lado e depois as alternadas. Saem placares como 4 a 3, 4 a 2, 5 a 4 e 3 a 1. Antes só existiam 5 a 4 e 6 a 5.
+- A chance de cada time vencer nos pênaltis continua a mesma.
+- Dados: nada do que está salvo muda. A chave continua `brocket-0-7`.
+
 ## 0.24.1
 
 - Mata-mata: cada confronto fica no mesmo lugar da chave do começo ao fim. Antes, a chave se rearrumava quando a fase seguinte era montada.
