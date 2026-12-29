@@ -149,12 +149,29 @@ function statusLine(t){
   if(t.currentStage==="knockout") return phaseLabel(t.knockout.at(-1).name)+legSuffix(t);
   return `Rodada ${currentRoundIndex(t)+1} de ${roundTotal(t)}`;
 }
+// Título, liderança ou acesso garantido antes do fim. A liderança fica na manchete até a última rodada; o acesso, só na rodada em que saiu.
+// names: {own, up}, a divisão e a de cima, para a tela Geral. onlyNew: só o que saiu na última rodada jogada.
+function clinchHeadline(t,{names,onlyNew=false}={}){
+  const x=leagueClinches(t); if(!x) return "";
+  const early=round=>x.total>round ? `com ${plural(x.total-round,"rodada","rodadas")} de antecedência` : "na última rodada";
+  const name=id=>t.teams.find(y=>y.id===id).name, access=`o acesso${names?.up?` à ${names.up}`:""}`, fresh=x.leader?.round===x.round;
+  if(x.access.length && !fresh){
+    const who=x.access.length>2 ? `${x.access.length} times` : x.access.map(name).join(" e ");
+    return `${who} ${x.access.length>1?"garantem":"garante"} ${access} ${early(x.round)}`;
+  }
+  if(!x.leader || onlyNew && !fresh) return "";
+  const own=names ? ` da ${names.own}` : "", direct=t.cfg.leagueQualifiers && Number(t.cfg.promotedCount)>1;
+  const what=!t.cfg.leagueQualifiers ? `é campeão${own}` : direct ? names ? `garante ${access}` : "garante a liderança e o acesso" : `garante a liderança${own}`;
+  return `${name(x.leader.id)} ${what} ${early(x.leader.round)}`;
+}
 function headline(t){
   if(t.status==="finished") return `${t.champion} é campeão ${timesText(titleNumber(t))}`.trim();
   if(t.currentStage==="access") return `${playedFinal(t).winner.name} é campeão e ${accessSpots(t)===1?"falta uma vaga":`faltam ${accessSpots(t)} vagas`}`;
   if(t.league && t.currentStage!=="knockout"){
     const [a,b]=t.league.table;
     if(!t.league.rounds.some(r=>r.matches.some(m=>m.played))) return "Tudo pronto para a rodada 1";
+    const sure=clinchHeadline(t);
+    if(sure) return sure;
     const gap=a.pts-b.pts;
     return gap ? `${a.name} abre ${plural(gap,"ponto","pontos")} na liderança` : `${a.name} lidera no desempate`;
   }
@@ -182,11 +199,10 @@ function currentTab(t){
   return t.status==="finished" ? "champion" : t.currentStage==="access" ? "access" : t.currentStage==="knockout" ? "bracket" : "table";
 }
 // Com o torneio em andamento, a manchete guarda sempre duas linhas no celular, para a tela não mexer a cada jogo.
-function fitHeadline(t){
-  const h=$("#tournamentHeadline");
-  h.classList.toggle("steady",t.status!=="finished");
+function fitHeadline(h,steady){
+  h.classList.toggle("steady",steady);
   h.style.fontSize="";
-  if(t.status!=="finished") for(let size=34;size>=22 && h.firstChild.offsetHeight>69;size--) h.style.fontSize=`${size}px`;
+  if(steady) for(let size=34;size>=22 && h.firstChild.offsetHeight>69;size--) h.style.fontSize=`${size}px`;
 }
 function renderTournament(){
   const t=shownTournament(), active=$("#tournament").classList.contains("active");
@@ -219,7 +235,7 @@ function renderTournament(){
   const tab=currentTab(t), tabs=tournamentTabs(t);
   $("#tournamentHeadline").innerHTML=`<span>${escapeHtml(headline(t))}</span>`;
   $("#tournamentHeadline").hidden=tab==="champion" || !!context;
-  fitHeadline(t);
+  fitHeadline($("#tournamentHeadline"),t.status!=="finished");
   $("#tournamentTabs").innerHTML=tabs.map(([id,name])=>`<button class="tab ${id===tab?"active":""}" data-tournament-tab="${id}" aria-pressed="${id===tab}">${name}</button>`).join("");
   $("#tournamentBody").innerHTML={champion:championMarkup,table:t.league?leagueMarkup:groupsMarkup,games:gamesMarkup,bracket:bracketMarkup,access:accessMarkup,numbers:numbersMarkup,history:x=>historyMarkup(historyOf(x))}[tab](t);
   const open=$("#tournamentTabs .active"), row=$("#tournamentTabs");

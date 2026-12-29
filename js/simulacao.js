@@ -270,6 +270,58 @@ function promotedIds(t){
   const left=t.access ? accessLeft(t) : [];
   return [...directAccess(t),...(left.length && left.length<=accessSpots(t) ? left : [])];
 }
+// ---------- Vaga garantida antes do fim ----------
+// Um time garante uma das "spots" primeiras posições quando não existe resultado possível, nos jogos que faltam,
+// que ponha "spots" adversários na frente dele. A conta supõe o pior: ele perde tudo, e os adversários vencem todo jogo
+// que não é entre eles. Nos jogos entre eles, testa vitória de cada lado e empate. O saldo pode virar enquanto houver jogo.
+const CLINCH_TRIES=20000; // se a conta passar disso, a vaga ainda não é anunciada
+function clinchedIds(rows,open,spots,cfg){
+  const games=new Map(rows.map(x=>[x.id,0]));
+  open.forEach(m=>[m.home.id,m.away.id].forEach(id=>games.set(id,games.get(id)+1)));
+  const winsFirst=tieCriteria(cfg)[1]==="w";
+  return [...rows].sort((a,b)=>compareRows(a,b,cfg)).slice(0,spots).filter(x=>{
+    const ahead=y=>{
+      if(y.pts!==x.pts) return y.pts>x.pts;
+      if(winsFirst && y.w!==x.w) return y.w>x.w;
+      return games.get(x.id)+games.get(y.id)>0 || compareRows(y,x,cfg)<0;
+    };
+    const rivals=rows.filter(y=>y.id!==x.id).map(y=>({...y,pts:y.pts+3*games.get(y.id),w:y.w+games.get(y.id)})).filter(ahead).sort((a,b)=>b.pts-a.pts);
+    let tries=0;
+    // Cada jogo entre dois escolhidos tira pontos de um deles, ou dos dois.
+    const fits=(group,left)=>{
+      if(tries++>CLINCH_TRIES) return true;
+      if(!group.every(ahead)) return false;
+      if(!left.length) return true;
+      const [m,...rest]=left, drop=lost=>group.map(y=>lost[y.id]?{...y,pts:y.pts-lost[y.id],w:y.w-1}:y);
+      return [{[m.away.id]:3},{[m.home.id]:3},{[m.home.id]:2,[m.away.id]:2}].some(lost=>fits(drop(lost),rest));
+    };
+    const canPass=(ids,from)=>{
+      const group=rivals.filter(y=>ids.includes(y.id));
+      if(!fits(group,open.filter(m=>ids.includes(m.home.id) && ids.includes(m.away.id)))) return false;
+      return ids.length===spots || rivals.slice(from).some((y,i)=>canPass([...ids,y.id],from+i+1));
+    };
+    return !canPass([],0);
+  }).map(x=>x.id);
+}
+// O que já está garantido nos pontos corridos antes da última rodada, contando a rodada em que se garantiu.
+// { round, total, leader: {id, round} ou null, access: [ids que garantiram o acesso nesta rodada] }, ou null fora dessa fase.
+function leagueClinches(t){
+  const rounds=t.league?.rounds||[], round=rounds.findLastIndex(r=>r.matches.some(m=>m.played))+1;
+  if(t.currentStage!=="league" || t.status==="finished" || !round) return null;
+  // n: conta só os jogos das primeiras n rodadas.
+  const at=(n,spots)=>{
+    const all=rounds.flatMap((r,i)=>r.matches.map(m=>[m,m.played && i<n])), rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
+    all.forEach(([m,counts])=>{ if(counts) applyStats(rows,m); });
+    rows.forEach(x=>x.gd=x.gf-x.ga);
+    return clinchedIds(rows,all.filter(x=>!x[1]).map(x=>x[0]),spots,t.cfg);
+  };
+  const [id]=at(round,1);
+  let since=round;
+  while(id && since>1 && at(since-1,1)[0]===id) since--;
+  const up=t.cfg.leagueQualifiers || (t.cfg.divisionTier||"top")==="top" ? 0 : Number(t.cfg.promotedCount)||0;
+  const now=up ? at(round,up) : [], before=now.length && round>1 ? at(round-1,up) : [];
+  return {round,total:rounds.length,leader:id?{id,round:since}:null,access:now.filter(x=>!before.includes(x))};
+}
 function finishTournament(t, finalMatch){
   t.status="finished"; t.champion=finalMatch.winner.name; t.runnerUp=finalMatch.loser?.name || "—"; t.finishedAt=new Date().toISOString();
 }

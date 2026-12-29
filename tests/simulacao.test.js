@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
+  const names=["clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1200,4 +1200,48 @@ test("recordes: o ano em andamento só entra em pontos depois da fase, e um ano 
   c.editions.splice(1,1);
   assert.equal(titles(),undefined);
   assert.ok(x.competitionRecords(s,0).find(r=>r.id==="unbeaten").rows.every(r=>!/2027 a 2029/.test(r.when)));
+});
+
+// ---------- Vaga garantida antes do fim (0.29.0) ----------
+test("vaga garantida: igual a testar todos os resultados possíveis",()=>{
+  let sure=0;
+  for(let k=0;k<250;k++){
+    const n=4+k%3, t=create("league",n,{leagueTurns:n===4?"double":"single"}), all=t.league.rounds.flatMap(r=>r.matches), left=1+k%6;
+    while(t.status!=="finished" && all.filter(m=>!m.played).length>left) b.playMatches(t,[all.find(m=>!m.played)]);
+    const open=all.filter(m=>!m.played), rows=t.league.teams;
+    for(const spots of [1,2,3]){
+      const safe=new Set(rows.map(x=>x.id));
+      const pending=new Set(open.flatMap(m=>[m.home.id,m.away.id]));
+      for(let code=0;code<3**open.length;code++){
+        const end=new Map(rows.map(x=>[x.id,{...x}]));
+        open.forEach((m,i)=>{ const r=Math.floor(code/3**i)%3, h=end.get(m.home.id), a=end.get(m.away.id); if(r===0){h.pts+=3;h.w++;} else if(r===1){a.pts+=3;a.w++;} else {h.pts++;a.pts++;} });
+        // Empate em pontos e vitórias: o saldo decide, e ele ainda pode mudar para quem joga.
+        for(const x of end.values()) if([...end.values()].filter(y=>y.id!==x.id && (y.pts-x.pts || y.w-x.w || (pending.has(x.id)||pending.has(y.id) ? 1 : b.compareRows(x,y,t.cfg)))>0).length>=spots) safe.delete(x.id);
+      }
+      const got=plain(b.clinchedIds(rows,open,spots,t.cfg)).sort();
+      assert.deepEqual(got,[...safe].sort());
+      sure+=got.length;
+    }
+  }
+  assert.ok(sure>50,`${sure}`);
+});
+test("vaga garantida: quem garantiu não perde mais, e a rodada anunciada não muda",()=>{
+  let leaders=0, promoted=0, most=0;
+  for(const cfg of [{},{leagueQualifiers:8},{divisionTier:"bottom",promotedCount:4}]) for(let k=0;k<8;k++){
+    const t=create("league",20,{leagueTurns:"double",...cfg}), access=new Set();
+    let leader=null;
+    while(t.currentStage==="league" && t.status!=="finished"){
+      b.playMatches(t,b.currentRoundMatches(t));
+      const start=Date.now(), x=b.leagueClinches(t);
+      most=Math.max(most,Date.now()-start);
+      if(!x) break;
+      if(leader) assert.deepEqual(plain(x.leader),leader);
+      else if(x.leader){ leader=plain(x.leader); assert.equal(leader.round,x.round); leaders++; }
+      x.access.forEach(id=>{ assert.ok(!access.has(id)); access.add(id); });
+    }
+    if(leader) assert.equal(t.league.table[0].id,leader.id);
+    if(cfg.promotedCount) access.forEach(id=>{ assert.ok(t.league.table.slice(0,4).some(x=>x.id===id)); promoted++; }); else assert.equal(access.size,0);
+  }
+  assert.ok(leaders && promoted);
+  assert.ok(most<2000,`${most} ms`);
 });

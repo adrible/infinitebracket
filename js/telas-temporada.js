@@ -118,7 +118,13 @@ function showContext(box,html){
 function seasonHeadline(s){
   if(!seasonStarted(s)) return `A temporada ${s.number} vai começar`;
   if(seasonFinished(s)) return `${s.tournaments[0].champion} é campeão da ${s.divisions[0].name} ${timesText(titleNumber(s.tournaments[0]))}`;
-  return tournamentStarted(s.tournaments[0]) ? headline(s.tournaments[0]) : headline(s.tournaments.find(tournamentStarted));
+  const first=s.tournaments[0], sure=clinchNews(s) || clinchHeadline(first,{names:{own:s.divisions[0].name}});
+  return sure || (tournamentStarted(first) ? headline(first) : headline(s.tournaments.find(tournamentStarted)));
+}
+// O que alguma divisão decidiu na última rodada jogada, da primeira para a última.
+function clinchNews(s){
+  const list=leagueTournaments(s), played=t=>t.league.rounds.findLastIndex(r=>r.matches.some(m=>m.played)), last=Math.max(...list.map(played));
+  return list.map((t,i)=>played(t)===last ? clinchHeadline(t,{onlyNew:true,names:{own:s.divisions[i].name,up:s.divisions[i-1]?.name}}) : "").find(Boolean) || "";
 }
 function moveRow(s,m){
   const up=m.to<m.from;
@@ -171,9 +177,10 @@ function renderSeason(){
   showContext($("#seasonContext"),seasonContext(s,-1));
   const tab=(id,name)=>`<button class="tab ${seasonTab===id?"active":""}" data-season-tab="${id}" aria-pressed="${seasonTab===id}">${name}</button>`;
   $("#seasonBody").innerHTML=past ? `${pastYearMarkup(s)}<div class="dock">${contextDock()}</div>`
-    : `<h2 class="headline ${done?"":"steady"}">${escapeHtml(seasonHeadline(s))}</h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("records","Recordes")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,records:recordsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
+    : `<h2 class="headline"><span>${escapeHtml(seasonHeadline(s))}</span></h2><div class="tabs">${tab("year","Resumo")}${tab("champions","Histórico")}${tab("records","Recordes")}${tab("teams","Times")}</div>${{year:seasonYearMarkup,champions:championsMarkup,records:recordsMarkup,teams:seasonTeamsMarkup}[seasonTab](s)}<div class="dock">${done
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
       : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima rodada das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
+  if(!past) fitHeadline($("#seasonBody .headline"),!done);
   $("#menuButton").hidden=past;
   $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button><button class="menu-danger" data-delete-season="${escapeAttr(s.id)}">Apagar campeonato</button>`;
 }
