@@ -1,4 +1,12 @@
-# Brocket 0.23.0
+# Brocket 0.24.0
+
+## 0.24.0
+
+- Apagar ficou à mão: cada campeonato tem um botão de lixeira na tela Campeonatos. O torneio aberto também pode ser apagado no Início, e o menu "..." apaga a edição ou o campeonato.
+- Apagar um campeonato, em andamento ou encerrado, apaga também o torneio aberto dele. Antes ele continuava no Início e, ao terminar, trazia o campeonato de volta.
+- Apagar um torneio que já virou edição apaga também a edição. Antes ela continuava em Campeonatos.
+- Dentro de uma divisão ou copa, a tela separa apagar as edições dela de apagar a liga inteira.
+- Dados: nada é apagado sem confirmação. A chave continua `brocket-0-7`.
 
 ## 0.23.0
 

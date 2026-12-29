@@ -181,6 +181,24 @@ function seasonCompetition(owner,name,s){
 // A liga com temporadas a que um campeonato pertence. Sem liga, ele é um campeonato normal.
 function leagueOf(c){ return data.seasons.find(s=>[...s.divisions,...s.cups].some(d=>d.competitionId===c.id)) || null; }
 function freeCompetitions(){ return data.competitions.filter(c=>!leagueOf(c)); }
+// ---------- Apagar ----------
+// O torneio aberto fora das temporadas sai junto com o campeonato ou a edição dele: sozinho, ele continuava no Início.
+function removeActiveOf(match){ const t=data.activeTournament; if(t && t.cfg.saveMode!=="single" && match(t)) data.activeTournament=null; }
+// Uma competição de liga perde só as edições: ela continua fazendo parte da temporada.
+function removeCompetition(c){
+  if(leagueOf(c)) c.editions=[]; else data.competitions=data.competitions.filter(x=>x!==c);
+  removeActiveOf(t=>t.cfg.competitionId===c.id);
+}
+function removeEdition(c,id){
+  c.editions=c.editions.filter(e=>e.id!==id);
+  removeActiveOf(t=>t.cfg.competitionId===c.id && t.editionId===id);
+}
+function removeSeason(s){
+  const own=new Set([...s.divisions,...s.cups].map(x=>x.competitionId));
+  data.seasons=data.seasons.filter(x=>x!==s);
+  if(data.openSeason?.id===s.id) data.openSeason=null;
+  data.competitions.filter(c=>own.has(c.id) && !leagueOf(c)).forEach(removeCompetition);
+}
 // Desligar: os campeonatos ficam com as edições encerradas, e o da primeira divisão guarda a liga para ligar de novo.
 function pauseSeasons(s){
   if(seasonFinished(s)) advanceSeason(s);

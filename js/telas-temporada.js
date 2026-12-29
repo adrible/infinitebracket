@@ -174,7 +174,7 @@ function renderSeason(){
       ? `<button class="primary" data-season-action="end">Próxima temporada</button>`
       : `<button class="primary" data-season-action="round">${round===null?"Jogar a próxima rodada das copas":`Jogar ${seasonStepName(s)}`}</button>`}</div>`;
   $("#menuButton").hidden=past;
-  $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button>`;
+  $("#tournamentMenu").innerHTML=`${done?"":`<button data-season-action="simulate">Simular a temporada inteira</button>`}<button data-season-action="off">Desligar temporadas</button><button class="menu-danger" data-delete-season="${escapeAttr(s.id)}">Apagar campeonato</button>`;
 }
 // Uma competição dentro da tela Geral, com um atalho para abrir inteira.
 function partMarkup(i,name,sub,inner){
@@ -241,7 +241,7 @@ function seasonTeamsMarkup(s){
   <div class="panel"><strong>Forças de ${POWER_YEAR}</strong><small>${outdated?`${plural(outdated,"time está","times estão")} com força diferente da lista atual do Brocket.`:"Os times já estão com as forças da lista atual do Brocket."}</small><button class="secondary" data-season-action="packPowers" ${outdated?"":"disabled"}>Usar as forças de ${POWER_YEAR}</button></div>
   <div class="panel"><label>Nome do campeonato<input data-season-name value="${escapeAttr(s.name)}" /></label></div>
   <div class="panel"><strong>Desligar temporadas</strong><small>O campeonato volta ao normal e guarda as edições encerradas. Dá para ligar de novo depois.</small><button class="secondary" data-season-action="off">Desligar temporadas</button></div>
-  <div class="danger-zone"><strong>Apagar tudo</strong><small>Apaga o campeonato inteiro, com todas as divisões, copas, edições e estatísticas.</small><button class="danger" data-season-action="delete">Apagar campeonato</button></div>`;
+  <div class="danger-zone"><strong>Apagar tudo</strong><small>Apaga o campeonato inteiro, com todas as divisões, copas, edições e estatísticas.</small><button class="danger" data-delete-season="${escapeAttr(s.id)}">Apagar campeonato</button></div>`;
 }
 
 // Atualiza só os campos do time mexido, para o teclado do celular não fechar.
@@ -383,13 +383,6 @@ const SEASON_ACTIONS={
     if(!confirm(`Desligar as temporadas de "${s.name}"?\n\nO campeonato volta ao normal e guarda as edições encerradas.${others}${lost}`)) return;
     const c=pauseSeasons(s);
     leaveSeason(s); save(); openCompetition(c.id);
-  },
-  delete(s){
-    if(!confirm(`Apagar "${s.name}" inteiro? Todas as divisões, copas, edições e estatísticas dele serão perdidas.`)) return;
-    const own=new Set([...s.divisions,...s.cups].map(x=>x.competitionId));
-    data.seasons=data.seasons.filter(x=>x!==s);
-    data.competitions=data.competitions.filter(c=>!own.has(c.id) || leagueOf(c));
-    leaveSeason(s); save(); go("competitions");
   },
   addCups(s){
     const out=addCups(s,seasonDraft);

@@ -59,8 +59,11 @@ function historyEditions(c){
   return [...c.editions].reverse().map(e=>`<div class="list-card edition">${teamCrest(namedTeam(e.champion),34)}<div><strong>${escapeHtml(labels.get(e.id))}</strong><small>${escapeHtml(e.format||"")}${e.champion?`, campeão: ${escapeHtml(e.champion)}`:""}</small><small>${plural((e.teams||[]).length,"time","times")}, ${plural((e.games||e.matches||[]).length,"jogo","jogos")}</small></div><div class="competition-actions"><button class="pill" data-open-edition="${escapeAttr(e.id)}" data-of="${escapeAttr(c.id)}">Abrir</button><button class="mini-danger" data-delete-edition="${escapeAttr(e.id)}" data-of="${escapeAttr(c.id)}">Apagar</button></div></div>`).join("") || `<small class="muted">Nenhuma edição encerrada.</small>`;
 }
 function historySettings(c){
+  const league=leagueOf(c), zone=(title,text,attribute,button)=>`<div class="danger-zone"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(text)}</small><button class="danger" ${attribute}>${button}</button></div>`;
   return `<div class="panel"><label>Nome<input id="editCompetitionName" value="${escapeAttr(c.name)}" /></label><button class="primary" data-rename-competition="${escapeAttr(c.id)}">Salvar nome</button></div>
-  <div class="danger-zone"><strong>Apagar ${escapeHtml(c.name)}</strong><small>Remove todas as edições e estatísticas ${leagueOf(c)?"desta competição":"deste campeonato"}.</small><button class="danger" data-delete-competition="${escapeAttr(c.id)}">Apagar</button></div>`;
+  ${league ? zone(`Apagar as edições de ${c.name}`,`A competição continua em ${league.name}, sem as edições encerradas.`,`data-delete-competition="${escapeAttr(c.id)}"`,"Apagar edições")
+    +zone(`Apagar ${league.name}`,"Apaga o campeonato inteiro, com todas as divisões, copas, edições e estatísticas.",`data-delete-season="${escapeAttr(league.id)}"`,"Apagar campeonato")
+    : zone(`Apagar ${c.name}`,"Remove o campeonato, com todas as edições e estatísticas.",`data-delete-competition="${escapeAttr(c.id)}"`,"Apagar campeonato")}`;
 }
 
 // ---------- Página do time ----------
