@@ -53,7 +53,12 @@ const CHART_TEAMS=3;
 let chartPick=null;   // {key, ids: [time ou null em cada cor], last: [ordem dos toques]}. null: os três primeiros
 let chartRound=null;  // rodada em consulta no gráfico
 const chartKey=t=>`${t.cfg.competitionId}:${t.editionId||t.id}`;
-function chartIds(t){ return chartPick?.key===chartKey(t) ? chartPick.ids : t.league.table.slice(0,CHART_TEAMS).map(x=>x.id); }
+function chartIds(t){ return chartPick?.key===chartKey(t) ? chartPick.ids : firstChartIds(t); }
+// Os três primeiros; o time da pessoa entra no lugar do terceiro.
+function firstChartIds(t){
+  const ids=t.league.table.slice(0,CHART_TEAMS).map(x=>x.id), mine=myTeamOf(t);
+  return mine && !ids.includes(mine) && t.league.table.some(x=>x.id===mine) ? [...ids.slice(0,CHART_TEAMS-1),mine] : ids;
+}
 function chartKeys(t,positions,round){
   const teams=new Map(t.teams.map(x=>[x.id,x]));
   return `<small>Depois da rodada ${(round??positions[t.teams[0].id].length-1)+1}</small>${chartIds(t).map((id,i)=>id?`<span><i class="line-${i}"></i>${escapeHtml(teams.get(id).name)}, ${positions[id].at(round===null?-1:round)}º</span>`:"").join("")}`;

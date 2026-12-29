@@ -291,10 +291,10 @@ function formBadge(value){
   return mark ? `<span class="phase ${mark}">${mark==="good"?"boa":"má"}<span class="sr"> fase</span></span>` : "";
 }
 function openForms(t){ return t.status==="finished" ? null : teamForms(t); }
-function standings(rows,tagOf,{delta=true,forms=null}={}){
+function standings(rows,tagOf,{delta=true,forms=null,mine=null}={}){
   return `<table class="standings"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">P</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col" class="extra">GP</th><th scope="col">SG</th></tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
@@ -310,7 +310,7 @@ function leagueTags(t){
 }
 function leagueMarkup(t){
   const rows=leagueRows(t), {tag,names}=leagueTags(t), forms=openForms(t);
-  return `<div class="with-side"><div>${standings(rows,tag,{forms})}${legend(rows.map(tag),names,forms)}</div><aside>${t.league.rounds.length?gamesMarkup(t):""}</aside></div>`;
+  return `<div class="with-side"><div>${standings(rows,tag,{forms,mine:myTeamOf(t)})}${legend(rows.map(tag),names,forms)}</div><aside>${t.league.rounds.length?gamesMarkup(t):""}</aside></div>`;
 }
 function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
 function groupRules(t,info){
@@ -321,7 +321,7 @@ function groupRules(t,info){
 function groupsMarkup(t){
   if(t.archived){
     const tag=x=>t.advanced.has(x.id) ? "qualified" : "";
-    return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${escapeHtml(g.name)}</h3></div>${standings(g.table,tag,{delta:false})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
+    return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${escapeHtml(g.name)}</h3></div>${standings(g.table,tag,{delta:false,mine:myTeamOf(t)})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
   }
   t.groups.forEach(g=>sortGroup(g,t.cfg));
   const info=groupClassificationInfo(t), tag=groupTag(info), forms=t.currentStage==="groups" ? openForms(t) : null;
@@ -528,9 +528,9 @@ function numbersMarkup(t){
 // ---------- Imagens ----------
 const EXPORTS={
   table:{width:t=>t.league?640:1000,name:"tabela",body:t=>{
-    if(t.league){ const {tag,names}=leagueTags(t), rows=leagueRows(t); return standings(rows,tag,{delta:false})+legend(rows.map(tag),names); }
+    if(t.league){ const {tag,names}=leagueTags(t), rows=leagueRows(t); return standings(rows,tag,{delta:false,mine:myTeamOf(t)})+legend(rows.map(tag),names); }
     const tag=t.archived ? x=>t.advanced.has(x.id)?"qualified":"" : groupTag(groupClassificationInfo(t));
-    return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div>${standings(g.table,tag,{delta:false})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
+    return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div>${standings(g.table,tag,{delta:false,mine:myTeamOf(t)})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
   }},
   bracket:{width:()=>1100,name:"mata-mata",body:t=>earlyRounds(t).map(r=>`<h3>${phaseLabel(r.name)}</h3>${phaseList(r)}`).join("")+treeMarkup(t,false)},
   champion:{width:()=>390,name:"campeao",body:championMarkup}

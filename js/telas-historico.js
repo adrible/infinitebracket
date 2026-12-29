@@ -34,7 +34,7 @@ function championsMarkup(s){
     return x?`<div class="list-card"><div class="grow">${teamLink(x,30)}<small>${escapeHtml(t.name)}${vice?`, vice: ${escapeHtml(vice.name)}`:""}</small></div></div>`:"";
   }).join("")}${s.divisions.slice(0,-1).map((d,i)=>{
     const up=y.moves.filter(m=>m.to===i && m.from>i), down=y.moves.filter(m=>m.from===i && m.to>i);
-    return up.length+down.length?`<p>${up.length?`<b class="delta up">Subiram para a ${escapeHtml(d.name)}:</b> ${names(up)}. `:""}${down.length?`<b class="delta down">Caíram:</b> ${names(down)}.`:""}</p>`:"";
+    return up.length+down.length?`<p>${up.length?`<span class="moved"><b class="delta up">Subiram para a ${escapeHtml(d.name)}:</b> ${names(up)}.</span>`:""}${down.length?`<span class="moved"><b class="delta down">Caíram:</b> ${names(down)}.</span>`:""}</p>`:"";
   }).join("")}</section>`).join("")}</div>`;
 }
 

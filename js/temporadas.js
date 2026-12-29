@@ -9,6 +9,7 @@
 //   cups       [{kind, name, competitionId, ids, ...}], ids são os classificados para a copa desta temporada
 //   guests     {id: time}, adversários de fora que completam a copa continental
 //   tournaments primeiro um por divisão, depois um por copa, só da temporada atual
+//   myTeam     id do time que a pessoa acompanha nesta liga; só existe se ela escolheu
 //   history    [{number, divisions: [{name, rows: [[id, força], ...], champion, runnerUp}]}], na ordem da classificação final;
 //              champion e runnerUp só existem quando o mata-mata decidiu
 
@@ -489,6 +490,49 @@ function bigGame(s){
   if(!t) return null;
   const byTable=t.league && tournamentStarted(t), value=x=>byTable ? leaguePlace(t,x.id) : -(x.power||70);
   return {t,part,byTable,m:[...currentRoundMatches(t)].sort((a,b)=>value(a.home)+value(a.away)-value(b.home)-value(b.away))[0]};
+}
+// ---------- O time da pessoa ----------
+function setMyTeam(s,id){ if(s.teams[id]) s.myTeam=id; else delete s.myTeam; }
+function myTeamOf(t){ const s=t?.cfg.season && data.seasons.find(x=>x.id===t.cfg.season.id); return s && s.teams[s.myTeam] ? s.myTeam : null; }
+// A meta do ano sai da força do time dentro da divisão dele e do que a divisão oferece.
+// { kind, limit, division }: "title", "up", "playoff", "berth", "half" ou "safe"; limit é a pior posição que cumpre a meta.
+function seasonGoal(s,id){
+  const i=s.divisions.findIndex(d=>d.ids.includes(id)); if(i<0) return null;
+  const d=s.divisions[i], n=d.ids.length, up=i?d.up:0, down=s.divisions[i+1]?.up||0, spots=i?0:s.cups.find(c=>c.kind==="continental")?.spots||0;
+  const rank=[...d.ids].sort((a,b)=>s.teams[b].power-s.teams[a].power || s.teams[a].name.localeCompare(s.teams[b].name)).indexOf(id)+1;
+  const goal=(kind,limit)=>({kind,limit,division:i,rank});
+  if(down && rank>n-down-3) return goal("safe",n-down);
+  if(up && rank<=up+3) return goal("up",d.qualifiers||up);
+  if(!i && rank<=3) return goal("title",d.qualifiers||1);
+  if(d.qualifiers) return goal("playoff",d.qualifiers);
+  if(spots && rank<=spots+3) return goal("berth",spots);
+  return goal("half",Math.ceil(n/2));
+}
+// Como está a meta: "waiting" (nada jogado), "on" ou "off" (com a tabela de agora), "open" (depende do mata-mata), "met" ou "missed".
+function goalState(s,id){
+  const g=seasonGoal(s,id), t=s.tournaments[g.division], place=leaguePlace(t,id)+1, inside=place<=g.limit, over=t.currentStage!=="league" || t.status==="finished";
+  if(!tournamentStarted(t)) return "waiting";
+  if(!over) return inside ? "on" : "off";
+  if(g.kind!=="title" && g.kind!=="up") return inside ? "met" : "missed";
+  const champion=t.champion || (t.cfg.leagueQualifiers && playedFinal(t)?.winner.name), won=champion===s.teams[id].name;
+  if(g.kind==="up" ? promotedIds(t).includes(id) || (t.status==="finished" && !t.cfg.leagueQualifiers && inside) : won) return "met";
+  if(t.status==="finished" || !inside) return "missed";
+  // Sem o título, ainda dá para subir pela disputa de acesso. Quem perdeu um mata-mata não pode mais ser campeão.
+  if(g.kind==="up") return t.currentStage==="access" && t.access.some(r=>r.matches.some(m=>m.loser?.id===id)) ? "missed" : "open";
+  return champion || t.knockout.some(r=>r.matches.some(m=>m.loser?.id===id)) ? "missed" : "open";
+}
+// O próximo jogo do time: { t, part, m, also: outra competição na mesma rodada, ou null }. null: o ano dele acabou, ou o adversário ainda não saiu.
+function nextGameOf(s,id){
+  const own=m=>!m.played && (m.home.id===id || m.away.id===id), league=seasonRound(s)!==null;
+  const list=s.tournaments.map((t,part)=>{
+    const m=t.status==="finished" ? null : t.currentStage==="league" ? t.league.rounds.flatMap(r=>r.matches).find(own)
+      : t.currentStage==="groups" ? t.groups.flatMap(g=>g.matches).filter(own).sort((a,b)=>roundNumber(a.stage)-roundNumber(b.stage))[0]
+      : allTournamentMatches(t).find(own);
+    if(!m) return null;
+    const round=t.league ? t.currentStage==="league" ? roundNumber(m.stage) : divisionStep(t)+1 : league ? cupNextRound(s,t) : 0;
+    return {t,part,m,round};
+  }).filter(Boolean).sort((a,b)=>a.round-b.round || a.part-b.part);
+  return list.length ? {...list[0],also:list[1]?.round===list[0].round ? list[1] : null} : null;
 }
 // Força do time em cada temporada de uma liga: { número: força }.
 function powerByYear(s,id){
