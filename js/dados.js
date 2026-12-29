@@ -517,7 +517,7 @@ function editionMatches(e){
 // Torneio em andamento de uma temporada. Os times aparecem uma vez só; as partidas apontam para eles.
 function packTournament(t){
   const at=new Map(t.teams.map((x,i)=>[x.id,i])), i=x=>at.get(x.id);
-  const game=m=>trimEnd([i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:[])]);
+  const game=m=>trimEnd([i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:m.legs?.length?[null,null,null,null,null,m.legs.map(l=>[l.homeGoals,l.awayGoals])]:[])]);
   const byes=list=>list?.map(b=>[b.stage,i(b.team)]), phase=r=>({name:r.name,byes:r.byes?.map(i),matches:r.matches.map(game)});
   return {...t,packed:1,
     league:t.league && {teams:t.league.teams,table:t.league.table.map(i),rounds:t.league.rounds.map(r=>[r.name,r.matches.map(game)])},

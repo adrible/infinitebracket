@@ -513,7 +513,11 @@ function renderDrawPreview(){
   }
 }
 function simulateNext(){ const t=currentTournament(); const m=t && nextPlayable(t); if(m) simulateMatches(t,[m]); }
-function simulateRound(){ const t=currentTournament(); simulateMatches(t,currentRoundMatches(t)); }
+function simulateRound(){
+  const t=currentTournament(); if(!t) return;
+  const s=openSeasonData();
+  simulateMatches(t,currentRoundMatches(t),s && t.league ? ()=>playDivisionRound(s,t) : undefined);
+}
 function simulateAll(){
   const t=currentTournament(); if(!t || t.status==="finished") return;
   const left=allTournamentMatches(t).filter(m=>!m.played).length;
@@ -580,8 +584,8 @@ function openManualResult(id){
   // Mandante e visitante trocam de lado na volta.
   [["manualHomeGoals",twoLegs?`Ida: ${home}`:"Gols mandante",twoLegs?m.legs?.[0].homeGoals:m.homeGoals],
    ["manualAwayGoals",twoLegs?`Ida: ${away}`:"Gols visitante",twoLegs?m.legs?.[0].awayGoals:m.awayGoals],
-   ["manualLeg2Home",`Volta: ${away} (em casa)`,m.legs?.[1].homeGoals],
-   ["manualLeg2Away",`Volta: ${home} (fora)`,m.legs?.[1].awayGoals]].forEach(([field,text,value])=>{
+   ["manualLeg2Home",`Volta: ${away} (em casa)`,m.legs?.[1]?.homeGoals],
+   ["manualLeg2Away",`Volta: ${home} (fora)`,m.legs?.[1]?.awayGoals]].forEach(([field,text,value])=>{
     $(`#${field}Label`).textContent=text;
     $(`#${field}`).value=value||0;
   });
@@ -738,10 +742,10 @@ function commitTournament(t){
   renderTournament();
 }
 // Joga as partidas e deixa o seletor da liga na rodada que acabou de ser jogada.
-function simulateMatches(t,matches){
+function simulateMatches(t,matches,play=()=>playMatches(t,matches)){
   if(!t || t.status==="finished" || !matches.length) return;
   const phase=()=>[t.currentStage,t.status,t.knockout.length,t.access?.length].join(), before=phase();
-  playMatches(t,matches);
+  play();
   // Quando a fase muda, a tela volta a acompanhar o torneio.
   if(before!==phase()) resetTournamentView();
   else if(t.currentStage==="league") selectedRound=t.league.rounds.findIndex(r=>r.matches.includes(matches.at(-1)));

@@ -131,6 +131,13 @@ function signed(n){ return n>0?`+${n}`:n<0?`−${-n}`:"0"; }
 const PHASES={"Rodada preliminar":["preliminar","na preliminar","A preliminar vai começar"],Oitavas:["oitavas","nas oitavas","As oitavas vão começar"],Quartas:["quartas","nas quartas","As quartas vão começar"],Semifinal:["semifinais","na semifinal","As semifinais vão começar"],Final:["final","na final","Chegou a hora da final"]};
 function phaseLabel(name){ return isAccessStage(name) ? `Disputa de acesso, fase ${`${name}`.match(/\d+/)[0]}` : name==="Rodada preliminar" ? "Preliminar" : `${name}`.replace(/^Fase (\d+)$/,"Fase de $1"); }
 function phaseText(name,i){ const low=phaseLabel(name).toLowerCase(); return PHASES[name]?.[i] ?? [low,`na ${low}`,`A ${low} vai começar`][i]; }
+// ", ida" ou ", volta" na fase de agora do mata-mata em dois jogos.
+function legSuffix(t){
+  const m=t.currentStage==="knockout" && currentRoundMatches(t)[0];
+  return m && isTwoLegged(t,m) ? hasScore(m) ? ", volta" : ", ida" : "";
+}
+// Os gols de um lado: a soma dos dois jogos ou, antes da volta, os da ida.
+function shownGoals(m,side){ return m.played ? m[side+"Goals"] : m.legs?.length ? m.legs[0][side+"Goals"] : ""; }
 
 function roundTotal(t){ return t.league ? t.league.rounds.length : Math.max(1,...t.groups.flatMap(g=>g.matches.map(m=>roundNumber(m.stage)))); }
 function currentRoundIndex(t){
@@ -141,7 +148,7 @@ function currentRoundIndex(t){
 function statusLine(t){
   if(t.status==="finished") return [t.cfg.divisionName,t.cfg.seasonName].filter(Boolean).join(", ") || "Encerrado";
   if(t.currentStage==="access") return "Disputa de acesso";
-  if(t.currentStage==="knockout") return phaseLabel(t.knockout.at(-1).name);
+  if(t.currentStage==="knockout") return phaseLabel(t.knockout.at(-1).name)+legSuffix(t);
   return `Rodada ${currentRoundIndex(t)+1} de ${roundTotal(t)}`;
 }
 function headline(t){
@@ -159,6 +166,8 @@ function headline(t){
     return `${best.name} faz a melhor campanha dos grupos`;
   }
   const round=t.knockout.at(-1), last=round.matches.filter(m=>m.played).at(-1);
+  if(!last && round.matches.every(hasScore)) return round.matches.length===1 ? "Ida jogada, falta a volta" : "Idas jogadas, faltam as voltas";
+  if(!last && round.matches.some(hasScore)) return "Os jogos de ida já começaram";
   if(!last) return phaseText(round.name,2);
   return `${last.winner.name} elimina ${last.loser.name}${round.name==="Semifinal"?" e vai à final":""}`;
 }
@@ -213,7 +222,7 @@ function renderTournament(){
   if(tab==="champion") fitChampionName($("#tournamentBody"));
   if(openMatchId) renderMatchSheet();
 }
-function simulateLabel(t){ return t.currentStage==="access" ? "Simular disputa de acesso" : t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
+function simulateLabel(t){ return t.currentStage==="access" ? "Simular disputa de acesso" : t.currentStage==="knockout" ? `Simular ${phaseText(t.knockout.at(-1).name,0)}${legSuffix(t)}` : `Simular rodada ${currentRoundIndex(t)+1}`; }
 function dockMarkup(t,tab){
   if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="simulate-next">Só um jogo</button>`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
@@ -242,9 +251,9 @@ function toggleMenu(open){
 function renderHomeCurrent(t){
   const box=$("#homeCurrent"); if(!box) return;
   if(!t){ box.innerHTML=`<h2 class="headline">Monte seu campeonato e veja quem leva a taça</h2>`; return; }
-  const m=nextPlayable(t), single=openSeasonData() && data.activeTournament;
+  const m=nextPlayable(t), [home,away]=m ? hasScore(m) ? [m.away,m.home] : [m.home,m.away] : [], single=openSeasonData() && data.activeTournament;
   box.innerHTML=`<h2 class="headline">${escapeHtml(headline(t))}</h2><button class="next-match" data-go="tournament"><small>${escapeHtml(t.cfg.championshipName||t.cfg.name)}, ${escapeHtml(statusLine(t).toLowerCase())}</small>${m
-    ? `<span class="next-side">${teamCrest(m.home,44)}<strong>${escapeHtml(m.home.name)}</strong></span><span class="next-score"><b class="tile big"></b>x<b class="tile big"></b></span><span class="next-side">${teamCrest(m.away,44)}<strong>${escapeHtml(m.away.name)}</strong></span>`
+    ? `<span class="next-side">${teamCrest(home,44)}<strong>${escapeHtml(home.name)}</strong></span><span class="next-score"><b class="tile big"></b>x<b class="tile big"></b></span><span class="next-side">${teamCrest(away,44)}<strong>${escapeHtml(away.name)}</strong></span>`
     : `<span class="next-champion">${teamCrest(championTeam(t),44)}<strong>${escapeHtml(t.champion)}</strong></span>`}<em>${m?"Continuar torneio":"Ver campeão"}</em></button>${single?`<button class="list-card" data-open-single><div class="grow"><strong>${escapeHtml(single.cfg.championshipName||single.cfg.name)}</strong><small>Torneio único, ${escapeHtml(statusLine(single).toLowerCase())}</small></div><span class="pill">Abrir</span></button>`:""}`;
 }
 
@@ -306,7 +315,7 @@ function matchTag(m){
 function sideState(m,side){ return !m.played ? "" : m.winner ? (m.winner.id===m[side].id?"won":"lost") : "drew"; }
 function gameRow(m){
   const side=(s)=>`<span class="game-team ${s} ${sideState(m,s)}">${teamCrest(m[s],22)}<span>${escapeHtml(m[s].name)}</span></span>`;
-  const tag=matchTag(m);
+  const tag=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
   return `<div class="game ${m.archived?"closed":""}">${side("home")}${m.played
     ? `<span class="game-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>`
     : `<button class="game-play" data-sim="${m.id}">Simular</button>`}${side("away")}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag?`<small class="game-tag">${tag}</small>`:""}</div>`;
@@ -352,9 +361,9 @@ function treeSide(node,i){
   const {m,sides}=node, s=sides[i], key=i?"away":"home";
   const names=x=>`<span class="long">${escapeHtml(x.name)}</span><span class="short">${escapeHtml(teamShort(x))}</span>`;
   if(!s.team) return `<span class="tree-side open"><i class="slot"></i><span class="tree-name">${s.either?`<span class="long">${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span><span class="short">a definir</span>`:"a definir"}</span></span>`;
-  return `<span class="tree-side ${m?sideState(m,key):""}">${teamCrest(s.team,18)}<span class="tree-name">${names(s.team)}</span>${m?`<b class="tile">${m.played?m[key+"Goals"]:""}</b>`:""}</span>`;
+  return `<span class="tree-side ${m?sideState(m,key):""}">${teamCrest(s.team,18)}<span class="tree-name">${names(s.team)}</span>${m?`<b class="tile">${shownGoals(m,key)}</b>`:""}</span>`;
 }
-function shortTag(m){ return m?.played ? [m.pens?`pên. ${m.pens.a} a ${m.pens.b}`:(m.meta||"").includes("A.P.")?"prorrogação":(m.meta||"").includes("gol fora")?"gol fora":""].join("") : ""; }
+function shortTag(m){ return m && !m.played && hasScore(m) ? "ida" : m?.played ? [m.pens?`pên. ${m.pens.a} a ${m.pens.b}`:(m.meta||"").includes("A.P.")?"prorrogação":(m.meta||"").includes("gol fora")?"gol fora":""].join("") : ""; }
 function treeBox(node,cls,interactive){
   const {m}=node, tag=shortTag(m), inner=`${treeSide(node,0)}${treeSide(node,1)}${tag?`<small>${tag}</small>`:""}`;
   return m&&interactive ? `<button class="${cls} ${m.played?"":"ready"}" data-open-match="${m.id}">${inner}</button>` : `<div class="${cls} ${m&&!m.played?"ready":""}">${inner}</div>`;
@@ -374,7 +383,7 @@ function treeFinal(node,interactive){
   const {m,sides}=node;
   const side=(s,i)=>`<span class="final-side ${m?sideState(m,i?"away":"home"):""}">${s.team?`${teamCrest(s.team,22,true)}<strong>${escapeHtml(s.team.name)}</strong>`:s.either?`<span>${escapeHtml(s.either[0].name)} ou ${escapeHtml(s.either[1].name)}</span>`:`<span>a definir</span>`}</span>`;
   const tag=shortTag(m);
-  const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m?.played?`<span class="final-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
+  const inner=`${side(sides[0],0)}<span class="final-mid"><b>Final</b>${m&&hasScore(m)?`<span class="final-score"><b class="tile">${shownGoals(m,"home")}</b><b class="tile">${shownGoals(m,"away")}</b></span>${tag?`<small>${tag}</small>`:""}`:""}</span>${side(sides[1],1)}`;
   return m&&interactive ? `<button class="tree-final" data-open-match="${m.id}">${inner}</button>` : `<div class="tree-final">${inner}</div>`;
 }
 function treeMarkup(t,interactive=true){
@@ -412,11 +421,11 @@ function closeMatch(){ openMatchId=null; $("#matchSheet").hidden=true; }
 function renderMatchSheet(){
   const t=shownTournament(), m=t && allTournamentMatches(t).find(x=>x.id===openMatchId);
   if(!m){ closeMatch(); return; }
-  const row=s=>`<div class="sheet-team ${sideState(m,s)}">${teamCrest(m[s],36)}<strong>${escapeHtml(m[s].name)}</strong><b class="tile big">${m.played?m[s+"Goals"]:""}</b></div>`;
+  const row=s=>`<div class="sheet-team ${sideState(m,s)}">${teamCrest(m[s],36)}<strong>${escapeHtml(m[s].name)}</strong><b class="tile big">${shownGoals(m,s)}</b></div>`;
   const leg=(name,l)=>`<p><span>${name}</span>${escapeHtml(l.home.name)} ${l.homeGoals} a ${l.awayGoals} ${escapeHtml(l.away.name)}</p>`;
   const tag=matchTag(m);
-  const info=[m.legs?.length===2&&leg("Ida",m.legs[0])+leg("Volta",m.legs[1]),tag&&`<p><span>Decisão</span>${tag}</p>`,onlyAggregate(t,m)&&`<p>Foram dois jogos. Só a soma dos placares ficou guardada.</p>`].filter(Boolean).join("");
-  $("#matchSheetBody").innerHTML=`<div class="section-title"><h3>${phaseLabel(m.stage)}${m.legs?.length===2||onlyAggregate(t,m)?", placar somado":""}</h3><button class="link" data-close-match>Fechar</button></div>${row("home")}${row("away")}${info?`<div class="sheet-info">${info}</div>`:""}${m.archived?"":`<div class="action-row">${m.played?"":`<button class="primary" data-sim="${m.id}">Simular</button>`}<button class="secondary" data-edit-match="${m.id}">${m.played?"Editar placar":"Digitar placar"}</button></div>`}`;
+  const info=[m.legs?.length&&leg("Ida",m.legs[0])+(m.legs[1]?leg("Volta",m.legs[1]):""),tag&&`<p><span>Decisão</span>${tag}</p>`,onlyAggregate(t,m)&&`<p>Foram dois jogos. Só a soma dos placares ficou guardada.</p>`].filter(Boolean).join("");
+  $("#matchSheetBody").innerHTML=`<div class="section-title"><h3>${phaseLabel(m.stage)}${m.legs?.length===2||onlyAggregate(t,m)?", placar somado":m.legs?.length?", depois da ida":""}</h3><button class="link" data-close-match>Fechar</button></div>${row("home")}${row("away")}${info?`<div class="sheet-info">${info}</div>`:""}${m.archived?"":`<div class="action-row">${m.played?"":`<button class="primary" data-sim="${m.id}">Simular${isTwoLegged(t,m)?hasScore(m)?" volta":" ida":""}</button>`}<button class="secondary" data-edit-match="${m.id}">${m.played?"Editar placar":"Digitar placar"}</button></div>`}`;
 }
 
 // ---------- Campeão ----------
@@ -469,7 +478,8 @@ function fitChampionName(root){
 
 // ---------- Números ----------
 function numbersMarkup(t){
-  const played=allTournamentMatches(t).filter(m=>m.played);
+  // Antes da volta, a ida conta como um jogo.
+  const played=allTournamentMatches(t).filter(hasScore).map(m=>m.played ? m : {...m,...m.legs[0],played:true,archived:true});
   if(!played.length) return `<p class="lead">Os números aparecem depois da primeira partida.</p>`;
   const teams=new Map(), goals=m=>m.homeGoals+m.awayGoals;
   const add=(x,gf,ga)=>{ const s=teams.get(x.id)||{team:x,gf:0,ga:0,n:0}; s.gf+=gf; s.ga+=ga; s.n++; teams.set(x.id,s); };

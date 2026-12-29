@@ -1,4 +1,11 @@
-# Brocket 0.21.0
+# Brocket 0.22.0
+
+## 0.22.0
+
+- Mata-mata em ida e volta, em qualquer campeonato ou copa: um toque joga as idas e o toque seguinte joga as voltas. O placar da ida aparece na chave, nos jogos e na ficha da partida.
+- "Simular rodada" dentro de uma divisão joga a mesma rodada nas outras divisões e nas copas marcadas para ela, como o botão da tela da temporada. Uma divisão atrasada alcança a outra.
+- "Só um jogo" joga uma partida por vez: primeiro as idas, depois as voltas. "Simular tudo" continua indo até o campeão.
+- Dados: um confronto com só a ida jogada guarda o placar dela. O resto do que está salvo não muda. A chave continua `brocket-0-7`.
 
 ## 0.21.0
 
