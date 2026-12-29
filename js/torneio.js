@@ -439,12 +439,17 @@ function bracketMarkup(t){
 }
 
 // ---------- Disputa de acesso ----------
+const percent=x=>`${Math.round(x*100)}%`;
+function accessCampaigns(t){
+  const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${percent(c.league)} na primeira fase${c.knockout===null?"":` e ${percent(c.knockout)} no mata-mata`}</small></span><strong>${percent(c.average)}</strong></div>`).join("");
+  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média dos pontos ganhos, em porcentagem, nas duas fases. Na média igual, vale a posição na tabela.</p></section>`;
+}
 function accessMarkup(t){
   const up=promotedIds(t), who=id=>t.teams.find(x=>x.id===id), leader=t.league.table[0].id, champion=championTeam({...t,champion:playedFinal(t)?.winner.name||t.champion}).id;
   const why=id=>id===champion && id===leader ? "Campeão e líder da primeira fase" : id===champion ? "Campeão" : id===leader ? "Líder da primeira fase" : "Venceu a disputa";
   const total=t.archived ? up.length : Number(t.cfg.promotedCount), left=total-up.length;
   return `<div class="groups"><section class="group"><h3>${t.status==="finished"?"Subiram":"Já garantidos"}</h3>${up.map(id=>`<div class="rank-row">${teamLink(who(id))}<small>${why(id)}</small></div>`).join("")}${left?`<p class="lead">${left===1?"Falta 1 vaga":`Faltam ${left} vagas`}: ${left===1?"sobe quem vencer":"sobem os dois últimos que restarem na"} ${left===1?"a disputa":"disputa"}.</p>`:""}</section>
-  ${[...t.access].reverse().map(r=>`<section class="group"><h3>${phaseLabel(r.name)}</h3>${r.byes?.length?`<p class="lead">${r===t.access.at(-1)&&t.status==="finished"?"Subiu sem precisar jogar esta fase":"Esperam a próxima fase"}: ${r.byes.map(x=>escapeHtml(x.name)).join(", ")}.</p>`:""}<div class="games columns">${r.matches.map(gameRow).join("")}</div></section>`).join("")}</div>
+  ${[...t.access].reverse().map(r=>`<section class="group"><h3>${phaseLabel(r.name)}</h3>${r.byes?.length?`<p class="lead">${r===t.access.at(-1)&&t.status==="finished"?"Subiu sem precisar jogar esta fase":"Esperam a próxima fase"}: ${r.byes.map(x=>escapeHtml(x.name)).join(", ")}.</p>`:""}<div class="games columns">${r.matches.map(gameRow).join("")}</div></section>`).join("")}${t.archived?"":accessCampaigns(t)}</div>
   <p class="lead">Jogam a disputa os times do 2º ao 4º lugar da primeira fase e do mata-mata, menos quem já subiu. Jogo único, na casa da melhor campanha.</p>`;
 }
 
