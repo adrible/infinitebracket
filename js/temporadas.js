@@ -344,16 +344,17 @@ function advanceSeason(s){
   return true;
 }
 // Os anos encerrados, do mais novo para o mais antigo. O ano atual entra quando todas as competições acabam.
-// [{ number, titles: [{name, champion, runnerUp}], moves: [{id, from, to}] }], com ids dos times.
+// best só existe nas divisões com mata-mata: é quem terminou em 1º na tabela.
+// [{ number, titles: [{name, champion, runnerUp, best}], moves: [{id, from, to}] }], com ids dos times.
 function seasonChronicle(s){
   const years=s.history.map((h,k)=>{
     const next=(s.history[k+1]?.divisions.map(d=>d.rows.map(r=>r[0])) || s.divisions.map(d=>d.ids)).map(ids=>new Set(ids));
-    return {number:h.number,titles:[...h.divisions.map(d=>({name:d.name,champion:d.champion||d.rows[0]?.[0],runnerUp:d.runnerUp||d.rows[1]?.[0]})),...(h.cups||[])],
+    return {number:h.number,titles:[...h.divisions.map(d=>({name:d.name,champion:d.champion||d.rows[0]?.[0],runnerUp:d.runnerUp||d.rows[1]?.[0],...(d.champion?{best:d.rows[0]?.[0]}:{})})),...(h.cups||[])],
       moves:h.divisions.flatMap((d,from)=>d.rows.map(r=>({id:r[0],from,to:next.findIndex(x=>x.has(r[0]))})).filter(m=>m.to>=0 && m.to!==from))};
   });
   if(seasonFinished(s)) years.push({number:s.number,moves:seasonOutcome(s).moves,titles:[...s.divisions,...s.cups].map((d,i)=>{
-    const t=s.tournaments[i], id=name=>t.teams.find(x=>x.name===name)?.id;
-    return {name:d.name,champion:id(t.champion),runnerUp:id(t.runnerUp)};
+    const t=s.tournaments[i], id=name=>t.teams.find(x=>x.name===name)?.id, best=bestCampaign(t);
+    return {name:d.name,champion:id(t.champion),runnerUp:id(t.runnerUp),...(best?{best:best.id}:{})};
   })});
   return years.reverse();
 }
@@ -382,6 +383,24 @@ function seasonWinners(s,part){
   const c=data.competitions.find(x=>x.id===[...s.divisions,...s.cups][part].competitionId), labels=new Map(c?editionLabels(c):[]), own=e=>e.season?.id===s.id && counted.has(e.season.number);
   (c?.editions||[]).forEach((e,i)=>{ if(!own(e)) list.push({at:(c.editions.slice(i).find(own)?.season.number??Infinity)-.5,label:labels.get(e.id),champion:e.champion}); });
   return list.filter(x=>x.champion).sort((a,b)=>a.at-b.at || 0).map(({label,champion})=>({label,champion}));
+}
+// A melhor campanha de cada ano em uma divisão com mata-mata, do mais antigo para o mais novo: [{ label, team }].
+// Conta separado dos títulos. O ano atual entra quando a primeira fase acaba; as edições de fora ficam onde aconteceram.
+function seasonCampaigns(s,part){
+  const d=s.divisions[part], list=[]; if(!d) return list;
+  s.history.forEach(h=>{ const old=h.divisions[part]; if(old?.champion) list.push({at:h.number,label:`${h.number}`,team:s.teams[old.rows[0]?.[0]]?.name}); });
+  const now=bestCampaign(s.tournaments[part]);
+  if(now) list.push({at:s.number,label:`${s.number}`,team:now.name});
+  const c=data.competitions.find(x=>x.id===d.competitionId), labels=new Map(c?editionLabels(c):[]), counted=new Set([...s.history.map(h=>h.number),s.number]), own=e=>e.season?.id===s.id && counted.has(e.season.number);
+  (c?.editions||[]).forEach((e,i)=>{ if(e.leagueQualifiers && !own(e)) list.push({at:(c.editions.slice(i).find(own)?.season.number??Infinity)-.5,label:labels.get(e.id),team:e.leagueTable?.[0]?.team}); });
+  return list.filter(x=>x.team).sort((a,b)=>a.at-b.at || 0).map(({label,team})=>({label,team}));
+}
+// Quem mais fez a melhor campanha: [{ name, years, place }].
+function bestCampaignTable(s,part){
+  const years={}; seasonCampaigns(s,part).forEach(x=>{ (years[x.team] ||= []).push(x.label); });
+  const rows=Object.entries(years).map(([name,years])=>({name,years})).sort((a,b)=>b.years.length-a.years.length || a.name.localeCompare(b.name));
+  rows.forEach((r,i)=>{ r.place=i && rows[i-1].years.length===r.years.length ? rows[i-1].place : i+1; });
+  return rows;
 }
 // Tudo o que vai para a galeria: [{ key, name, items: [{ key, name, trophy, winners }] }], as ligas e depois os outros campeonatos.
 function trophyShelves(){

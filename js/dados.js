@@ -469,13 +469,14 @@ function topChampionOf(c){
 }
 
 // Tudo o que um time fez nas edições salvas, de qualquer campeonato. O histórico guarda só nomes.
-// { campaigns: [{competition, label, season, champion, runnerUp, position, stage}], w, d, l, gf, ga, bestWin, worstLoss, rival }
+// best: fez a melhor campanha da primeira fase, antes do mata-mata.
+// { campaigns: [{competition, label, season, champion, runnerUp, best, position, stage}], w, d, l, gf, ga, bestWin, worstLoss, rival }
 function teamHistory(name){
   const out={campaigns:[],w:0,d:0,l:0,gf:0,ga:0,bestWin:null,worstLoss:null,rival:null}, rivals={};
   data.competitions.forEach(c=>(c.editions||[]).forEach(e=>{
     if(!(e.teams||[]).includes(name) && e.champion!==name && e.runnerUp!==name) return;
     const place=(e.leagueTable||[]).findIndex(r=>r.team===name);
-    const campaign={competition:c.name,label:e.season?`Temporada ${e.season.number}`:`${e.name||""}`.split(" — ").at(-1),season:e.season||null,champion:e.champion===name,runnerUp:e.runnerUp===name,position:place<0?null:place+1,stage:""};
+    const campaign={competition:c.name,label:e.season?`Temporada ${e.season.number}`:`${e.name||""}`.split(" — ").at(-1),season:e.season||null,champion:e.champion===name,runnerUp:e.runnerUp===name,best:!!e.leagueQualifiers && place===0,position:place<0?null:place+1,stage:""};
     editionMatches(e).forEach(m=>{
       const home=m.home===name; if(!home && m.away!==name) return;
       const own=Number(home?m.homeGoals:m.awayGoals)||0, other=Number(home?m.awayGoals:m.homeGoals)||0, rival=home?m.away:m.home;
