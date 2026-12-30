@@ -38,20 +38,21 @@ function pool(){
 // Tira da seleção só os times que não estão mais em nenhum pacote marcado.
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
-  home:["Brocket",null,"home"], create:["Criar torneio","home","create"], teamPicker:["Selecionar times","create","create"], groupBuilder:["Montar grupos","create","create"],
-  tournament:["Torneio","home","tournament"], seasonCreate:["Criar campeonato","competitions","competitions"], seasonLink:["Temporadas","tournament","competitions"], season:["Temporadas","competitions","competitions"], seasonCups:["Adicionar copas","season","competitions"], seasonEnd:["Fim da temporada","season","competitions"], teamPage:["Time","home","competitions"], duel:["Confronto","teamPage","competitions"], competitions:["Campeonatos","home","competitions"],
-  teams:["Times","home","home"], settings:["Ajustes","home","settings"]
+  home:["Brocket",null,"home"], create:["Criar torneio","newGame","newGame"], teamPicker:["Selecionar times","create","newGame"], groupBuilder:["Montar grupos","create","newGame"],
+  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonCreate:["Criar liga","newGame","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"],
+  teams:["Times",null,"teams"], settings:["Ajustes",null,"settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
 function go(screen){
   let [title,back,tab]=SCREENS[screen];
   if(screen==="tournament"){
-    if(viewedEdition) [back,tab]=[seasonYear===null && !viewedEdition.before?"competitions":"season","competitions"];
-    else if(openSeasonData()){ back="season"; currentSeasonId=data.openSeason.id; if(insideSeason) tab="competitions"; }
-    else if(insideSeason && data.activeTournament && historyOf(data.activeTournament)) [back,tab]=["competitions","competitions"];
+    if(viewedEdition?.before) back="season";
+    else if(!viewedEdition && openSeasonData()) currentSeasonId=data.openSeason.id;
   }
   if(screen==="seasonCreate" && seasonDraft?.linked) back="seasonLink";
-  $("#competitionForm").hidden=true;
+  showCompetitionForm(false);
+  if(screen!=="home") homeDeleting=false;
+  $("#yearButton").hidden=true; closeYears();
   if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
   if(screen==="duel") tab=SCREENS[teamPageBack][2];
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
@@ -59,6 +60,7 @@ function go(screen){
   $("#backButton").hidden=!back; $("#backButton").dataset.go=back||"home";
   setHeader(title,"");
   document.body.dataset.screen=screen;
+  rememberOpen(screen);
   window.scrollTo(0,0);
   renderAll();
 }
@@ -66,12 +68,13 @@ function go(screen){
 document.addEventListener("click", e=>{
   const simGroup=e.target.closest("[data-sim-group]"); if(simGroup){ simulateGroup(simGroup.dataset.simGroup); return; }
   const nav = e.target.closest("[data-go]"); if(nav){
-    // "Torneio" e "Continuar" abrem o que está em andamento; a seta de voltar mantém o que estava aberto.
-    if(nav.id!=="backButton" && nav.dataset.go==="tournament"){ insideSeason=false; seasonYear=null; if(viewedEdition) resetTournamentView(); }
+    if(nav.dataset.go==="season") seasonYear=null;
     go(nav.dataset.go); return;
   }
   const comp = e.target.closest("[data-comp]"); if(comp){ openCompetition(comp.dataset.comp); return; }
-  if(e.target.closest("[data-new-competition]")){ go("competitions"); $("#competitionForm").hidden=false; $("#competitionForm").scrollIntoView({block:"center"}); return; }
+  if(e.target.closest("[data-new-single]")){ $('input[name="saveMode"][value="single"]').checked=true; go("create"); return; }
+  const play=e.target.closest("[data-home-play]"); if(play){ playFromHome(play.dataset.homePlay); return; }
+  if(e.target.closest("[data-home-delete]")){ homeDeleting=!homeDeleting; renderHome(); return; }
   const next=e.target.closest("[data-next-edition]"); if(next){ playNextEdition(data.competitions.find(c=>c.id===next.dataset.nextEdition)); return; }
   const change=e.target.closest("[data-change-edition]"); if(change){ fillCreateForm(data.competitions.find(c=>c.id===change.dataset.changeEdition)); go("create"); return; }
   const rename=e.target.closest("[data-rename-competition]"); if(rename){ const c=data.competitions.find(x=>x.id===rename.dataset.renameCompetition); renameCompetition(c,$("#editCompetitionName").value.trim()||c.name); save(); renderAll(); toast("Nome salvo."); return; }
@@ -87,7 +90,7 @@ document.addEventListener("click", e=>{
   const removeBtn = e.target.closest("[data-remove-team]"); if(removeBtn){ removeTeam(removeBtn.dataset.removeTeam); renderSelected(); return; }
 });
 
-function renderAll(){ renderBackup(); renderSeasons(); renderCompetitions(); renderCompetitionSelect(); updateSaveModeUI(); renderPacks(); renderSelected(); renderCustomTeams(); renderCustomPacks(); renderManualGroups(); toggleRuleVisibility(); renderFootballDataSettings(); renderTournament(); }
+function renderAll(){ renderBackup(); renderSeasons(); renderHome(); renderCompetitionSelect(); updateSaveModeUI(); renderPacks(); renderSelected(); renderCustomTeams(); renderCustomPacks(); renderManualGroups(); toggleRuleVisibility(); renderFootballDataSettings(); renderTournament(); }
 // Edições avulsas só entram em campeonatos normais: os que têm temporadas criam as próprias.
 function renderCompetitionSelect(){
   const select=$("#competitionSelect"), list=freeCompetitions();
@@ -106,30 +109,69 @@ function updateSaveModeUI(){
   const nameInput=$("#championshipName");
   if(nameInput && !isHistory && !nameInput.value.trim()) nameInput.value="Liga Mundial";
 }
-function competitionCard(attribute,id,crest,name,text){
-  return `<button class="list-card" ${attribute}="${escapeAttr(id)}">${crest?teamCrest(crest,34):""}<div class="grow"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text)}</small></div><span class="pill">Abrir</span></button>`;
+// ---------- Início ----------
+// O que a pessoa abriu por último: "s:" e a liga, "c:" e o campeonato, ou "t", o torneio avulso. Fica fora dos dados salvos, porque só vale para este aparelho.
+const LAST_OPEN="brocket-last";
+let homeDeleting=false;
+function rememberOpen(screen){
+  const t=data.activeTournament;
+  const key=screen==="season" || screen==="tournament" && (leagueMode() || viewedEdition?.before) ? currentSeasonId && `s:${currentSeasonId}`
+    : screen!=="tournament" ? "" : viewedEdition ? `c:${viewedEdition.competitionId}` : t && (historyOf(t) ? `c:${t.cfg.competitionId}` : "t");
+  if(key) try{ localStorage.setItem(LAST_OPEN,key); }catch{}
 }
-function leagueCard(s){
-  const t=s.tournaments[0], leader=t.league.table[0], round=seasonRound(s);
-  const text=seasonFinished(s) ? `terminada, campeão: ${t.champion}` : !seasonStarted(s) ? "por começar" : round===null ? "faltam as copas" : `${round>leagueRounds(s) ? seasonStepName(s) : `rodada ${round} de ${leagueRounds(s)}`}${tournamentStarted(t)?`, líder: ${leader.name}`:""}`;
-  return competitionCard("data-season",s.id,leader,s.name,`Temporada ${s.number}, ${text}`);
+// Uma lista só: ligas, campeonatos e o torneio avulso, cada um com o que mostrar no Início.
+function homeItems(){
+  const t=data.activeTournament, trash=(attribute,name)=>`<button class="icon-btn trash" ${attribute} aria-label="Apagar ${escapeAttr(name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`;
+  const game=t=>t.status==="finished" ? {team:championTeam(t),note:"campeão"} : {m:nextPlayable(t),play:simulateLabel(t),team:t.currentStage==="league"&&tournamentStarted(t)?leagueRows(t)[0]:null,note:"líder"};
+  return [
+    ...data.seasons.map(s=>{
+      const first=s.tournaments[0], done=seasonFinished(s), round=seasonRound(s), mine=s.teams[s.myTeam], next=mine ? nextGameOf(s,mine.id) : bigGame(s);
+      const text=done ? "terminada" : !seasonStarted(s) ? "por começar" : round===null ? "faltam as copas" : round>leagueRounds(s) ? seasonStepName(s) : `rodada ${round} de ${leagueRounds(s)}`;
+      return {key:`s:${s.id}`,open:`data-season="${escapeAttr(s.id)}"`,trash:trash(`data-delete-season="${escapeAttr(s.id)}"`,s.name),name:s.name,text:`Temporada ${s.number}, ${text}`,
+        team:done||tournamentStarted(first)?done?championTeam(first):first.league.table[0]:null,note:done?"campeão":"líder",
+        m:next?.m,about:next&&(mine?`O próximo jogo do ${mine.name}`:`Jogo da próxima rodada, ${seasonParts(s,s.number)[next.part]}`),play:seasonRoundLabel(s),running:!done};
+    }),
+    ...freeCompetitions().map(c=>{
+      const live=liveEdition(c), last=c.editions.at(-1), x={key:`c:${c.id}`,open:`data-comp="${escapeAttr(c.id)}"`,trash:trash(`data-delete-competition="${escapeAttr(c.id)}"`,c.name),name:c.name,running:!!live};
+      if(live) return {...x,text:`${live.cfg.seasonName||"Edição nova"}, ${statusLine(live).toLowerCase()}`,...game(live),about:"Próximo jogo"};
+      if(!last) return {...x,text:"Nenhuma edição ainda",play:"Montar a primeira edição"};
+      const next=nextEditionName(c);
+      return {...x,text:plural(c.editions.length,"edição","edições"),team:namedTeam(last.champion),note:"último campeão",play:`Jogar ${next.charAt(0).toLowerCase()+next.slice(1)}`};
+    }),
+    ...(t&&!historyOf(t)?[{key:"t",open:"data-open-single",trash:trash(`data-action="delete-tournament"`,t.cfg.championshipName||t.cfg.name),name:t.cfg.championshipName||t.cfg.name,text:t.status==="finished"?"Torneio terminado":statusLine(t),about:"Próximo jogo",play:"Ver campeão",...game(t),running:t.status!=="finished"}]:[])
+  ];
 }
-function normalCard(c){
-  const live=liveEdition(c), top=topChampionOf(c);
-  const text=live ? `${live.cfg.seasonName||"Edição nova"} em andamento, ${statusLine(live).toLowerCase()}` : c.editions.length ? `${plural(c.editions.length,"edição","edições")}, maior campeão: ${top}` : "Nenhuma edição ainda";
-  return competitionCard("data-comp",c.id,c.editions.length?namedTeam(top):null,c.name,text);
+function renderHome(){
+  const items=homeItems(), open=openSeasonData();
+  let last=open ? `s:${open.id}` : ""; try{ last=localStorage.getItem(LAST_OPEN) || last; }catch{}
+  const now=items.find(x=>x.key===last) || items.find(x=>x.running) || items[0], rest=items.filter(x=>x!==now);
+  $("#homeCurrent").innerHTML=now ? continueCard(now) : `<h2 class="headline">Monte seu campeonato e veja quem leva a taça</h2>`;
+  const row=x=>`<div class="list-row"><button class="comp" ${x.open}><span class="comp-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.text)}</small></span><span class="comp-side">${x.team?`${teamNameWithCrest(x.team,{size:20})}<small>${x.note}</small>`:""}</span>${CHEVRON}</button>${homeDeleting?x.trash:""}</div>`;
+  const list=homeDeleting ? items : rest;
+  $("#homeCompetitions").innerHTML=`${items.length?`<div class="section-title"><h2>${homeDeleting?"Apagar qual?":rest.length?"Outros campeonatos":""}</h2><button class="link" data-home-delete aria-pressed="${homeDeleting}">${homeDeleting?"Pronto":"Apagar"}</button></div>`:""}${list.map(row).join("")}<button class="${items.length?"secondary wide":"big-action"}" data-go="newGame">Criar campeonato</button>`;
 }
-// Um cartão de lista com o botão de apagar ao lado.
-function deletableRow(card,attribute,name){
-  return `<div class="list-row">${card}<button class="icon-btn trash" ${attribute} aria-label="Apagar ${escapeAttr(name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>`;
+function continueCard(x){
+  const side=(t,home)=>`<span class="game-team ${home?"home":""}">${teamCrest(t,30)}<span>${escapeHtml(t.name)}</span></span>`;
+  const [home,away]=x.m ? hasScore(x.m) ? [x.m.away,x.m.home] : [x.m.home,x.m.away] : [];
+  const body=x.m ? `<div class="continue-game"><small>${escapeHtml(x.about)}</small><div>${side(home,true)}<span class="muted">x</span>${side(away)}</div></div>`
+    : x.team ? `<div class="continue-game"><small>${x.note.charAt(0).toUpperCase()+x.note.slice(1)}</small><div class="alone">${side(x.team)}</div></div>` : "";
+  return `<h2>Continuar</h2><div class="continue"><button class="continue-top" ${x.open}><span class="comp-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.text)}</small></span>${CHEVRON}</button>${body}<button class="primary" data-home-play="${escapeAttr(x.key)}">${escapeHtml(x.play)}</button></div>`;
 }
-// Uma lista só: cada liga com temporadas é um campeonato, com as divisões e copas dentro dela.
-function renderCompetitions(){
-  const cards=[...data.seasons.map(s=>[leagueCard(s),`data-delete-season="${escapeAttr(s.id)}"`,s.name]),...freeCompetitions().map(c=>[normalCard(c),`data-delete-competition="${escapeAttr(c.id)}"`,c.name])];
-  const empty=`<div class="empty-card"><strong>Nenhum campeonato criado</strong><small>Um campeonato guarda as edições, as estatísticas e, se você quiser, as temporadas.</small></div>`;
-  $("#homeCompetitions").innerHTML=cards.map(x=>x[0]).join("") || empty;
-  $("#competitionList").innerHTML=cards.map(x=>deletableRow(...x)).join("") || empty;
+// Um toque no Início: abre o campeonato e já joga a rodada.
+function playFromHome(key){
+  const id=key.slice(2);
+  if(key.startsWith("s:")){
+    openSeason(id); const s=currentSeason();
+    SEASON_ACTIONS[seasonFinished(s)?"end":"round"](s); return;
+  }
+  const c=data.competitions.find(x=>x.id===id);
+  if(key==="t") openSingle();
+  else if(liveEdition(c)) openLiveEdition();
+  else{ if(c.editions.length) playNextEdition(c); else{ fillCreateForm(c); go("create"); } return; }
+  simulateRound();
 }
+function openSingle(){ data.openSeason=null; resetTournamentView(); seasonYear=null; save(); go("tournament"); }
+function showCompetitionForm(open){ $("#competitionForm").hidden=!open; $("#toggleCompetitionForm").setAttribute("aria-expanded",String(open)); }
 
 function renderPacks(){
   $("#packList").innerHTML = Object.entries(allPacks()).map(([key,p])=>{ const sample=p.teams.slice(0,3).map(([name,,short,crest])=>teamCrest({name,short,crest},20)).join(""); return `<label class="pack"><input type="checkbox" data-pack="${escapeAttr(key)}" ${selectedPacks.has(key)?"checked":""}/><div><strong>${escapeHtml(p.name)}</strong><small>${p.teams.length} times</small><div class="pack-crest-sample">${sample}</div></div></label>`; }).join("");
@@ -475,7 +517,7 @@ function generateTournament(){
   else if(c.format==="playoffs") setupKnockout(t, teams);
   else setupGroups(t,manualGroups);
   resetTournamentView();
-  data.openSeason=null; data.activeTournament=t; save(); renderTournament(); go("tournament");
+  data.openSeason=null; data.activeTournament=t; seasonYear=null; justPlayed=false; save(); go("tournament");
 }
 function getPreviewOrder(c=cfg()){
   const need=c.teamCount;
@@ -528,7 +570,7 @@ function simulateRound(){
 function simulateAll(){
   const t=currentTournament(); if(!t || t.status==="finished") return;
   const left=allTournamentMatches(t).filter(m=>!m.played).length;
-  if(!confirm(t.currentStage==="knockout"||t.groups.length||t.cfg.leagueQualifiers ? "Simular todos os jogos até o campeão?" : `Simular ${left===1?"o jogo que falta":`os ${left} jogos que faltam`} até o campeão?`)) return;
+  if(!confirm(t.currentStage==="knockout"||t.groups.length||t.cfg.leagueQualifiers ? "Jogar todas as partidas até o campeão?" : `Jogar ${left===1?"o jogo que falta":`os ${left} jogos que faltam`} até o campeão?`)) return;
   playAll(t);
   resetTournamentView();
   commitTournament(t);
@@ -646,13 +688,13 @@ function deleteCompetition(id){
   if(!confirm(`Apagar o campeonato "${c.name}" e todas as edições?${extra?`\n\n${extra}`:""}`)) return;
   removeCompetition(c);
   if(currentCompetitionId===c.id) currentCompetitionId=null;
-  resetTournamentView(); save(); go("competitions"); toast("Campeonato apagado.");
+  resetTournamentView(); save(); go("home"); toast("Campeonato apagado.");
 }
 function deleteSeason(id){
   const s=data.seasons.find(x=>x.id===id); if(!s) return;
   if(!confirm(`Apagar "${s.name}" inteiro? Todas as divisões, copas, edições e estatísticas dele serão perdidas.`)) return;
   removeSeason(s);
-  leaveSeason(s); save(); go("competitions"); toast("Campeonato apagado.");
+  leaveSeason(s); save(); go("home"); toast("Campeonato apagado.");
 }
 
 // ---------- Outra edição de um campeonato ----------
@@ -681,14 +723,15 @@ function fillCreateForm(c){
 }
 function playNextEdition(c){
   if(!fillCreateForm(c)){ go("create"); return; }
-  insideSeason=true; seasonYear=null;
+  seasonYear=null;
   generateTournament();
   $("#editionName").value="";
 }
 
 function deleteCustomTeam(index){ if(confirm("Apagar este time criado?")){ data.customTeams.splice(index,1); dropMissingTeams(); save(); renderAll(); } }
 
-$("#toggleCompetitionForm").onclick=()=>{ $("#competitionForm").hidden=!$("#competitionForm").hidden; };
+$("#toggleCompetitionForm").onclick=()=>{ showCompetitionForm($("#competitionForm").hidden); if(!$("#competitionForm").hidden) $("#newCompetitionName").focus(); };
+$$("[data-crests]").forEach(x=>{ x.innerHTML=x.dataset.crests.split(",").map(name=>teamCrest({name},30)).join(""); });
 $("#saveCompetition").onclick=()=>{
   const name=$("#newCompetitionName").value.trim(); if(!name){ alert("Dê um nome para o campeonato."); return; }
   const c={id:uid(),name,editions:[]};
@@ -763,7 +806,7 @@ function commitTournament(t){
 function simulateMatches(t,matches,play=()=>playMatches(t,matches)){
   if(!t || t.status==="finished" || !matches.length) return;
   const phase=()=>[t.currentStage,t.status,t.knockout.length,t.access?.length].join(), before=phase();
-  play();
+  play(); justPlayed=true;
   // Quando a fase muda, a tela volta a acompanhar o torneio.
   if(before!==phase()) resetTournamentView();
   else if(t.currentStage==="league") selectedRound=t.league.rounds.findIndex(r=>r.matches.includes(matches.at(-1)));
