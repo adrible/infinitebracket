@@ -14,6 +14,8 @@
 //              champion e runnerUp só existem quando o mata-mata decidiu
 
 const MAX_POWER_CHANGE=3;
+// Guinada: por ano, 3 em cada 100 times ganham ou perdem 6 pontos de uma vez, seja qual for a campanha.
+const SWING_POWER=6, SWING_CHANCE=.03;
 const SEASON_PRESET={name:"Brasileirão",divisions:[{name:"Série A",source:"brasileiros",count:20,up:0},{name:"Série B",source:"brasilB",count:20,up:4},{name:"Série C",source:"brasilC",count:24,up:4}],
   national:{on:true,name:"Copa do Brasil"},continental:{on:true,name:"Libertadores",source:"sulamericanos",spots:6}};
 
@@ -294,6 +296,11 @@ function playDivisionRound(s,t){
   while(seasonRound(s)!==null && seasonRound(s)<=round) playSeasonRound(s);
 }
 
+// A guinada de um time ao fim do ano: 6, -6 ou 0, que é o normal. Também sai do time e do ano.
+function powerSwing(s,id,year=s.number){
+  const draw=(crestHash(`guinada:${s.id}:${year}:${id}`)%10007)/10007;
+  return draw<SWING_CHANCE/2 ? SWING_POWER : draw<SWING_CHANCE ? -SWING_POWER : 0;
+}
 // Quem terminou acima do esperado para a sua força sobe, quem terminou abaixo cai.
 // A sorte sai do time e do ano: a prévia da virada e a virada de verdade dão sempre o mesmo número.
 function nextPower(s,rows){
@@ -301,7 +308,7 @@ function nextPower(s,rows){
   return rows.map((x,place)=>{
     const t=s.teams[x.id], surprise=(expected.get(x.id)-place)/Math.max(1,n-1);
     const luck=(crestHash(`${s.id}:${s.number}:${x.id}`)%2001)/1000-1;
-    const change=clamp(Math.round(surprise*5+luck+(t.base-t.power)*.25),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
+    const change=powerSwing(s,x.id) || clamp(Math.round(surprise*5+luck+(t.base-t.power)*.25),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
     return [x.id,clamp(t.power+change,1,100)];
   });
 }
