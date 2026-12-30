@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["powerSwing","rankAccess","pointsShare","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["teamGames","pointsByPlace","scopedTable","teamLadder","powerSwing","rankAccess","pointsShare","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1415,4 +1415,28 @@ test("a força não volta sozinha para a original",()=>{
 test("guinada: não existe quando a força é fixa",()=>{
   const {x,s}=newBrasil(brocket(),{fixedPower:true}), ids=Object.keys(s.teams); while(!ids.some(id=>x.powerSwing(s,id))) s.number++;
   x.simulateSeason(s); const out=x.seasonOutcome(s).powers; ids.forEach(id=>assert.equal(out[id],s.teams[id].power));
+});
+
+// ---------- Fichas, recortes da tabela e ano a ano (0.42.0) ----------
+test("tabela por recorte: casa e fora somam a tabela inteira, e os últimos 5 não passam de 5 jogos",()=>{
+  const t=create("league",20,{leagueTurns:"double"}); for(let i=0;i<9;i++) b.playMatches(t,b.currentRoundMatches(t));
+  const by=scope=>new Map(b.scopedTable(t,scope).map(x=>[x.id,x])), home=by("home"), away=by("away"), last=by("last"), before=plain(t.league.table);
+  t.league.table.forEach(x=>{
+    for(const k of ["pts","w","d","l","gf","ga","gd"]) assert.equal(home.get(x.id)[k]+away.get(x.id)[k],x[k],k);
+    const y=last.get(x.id); assert.equal(y.w+y.d+y.l,5);
+    const games=b.teamGames(t,x.id); assert.equal(games.length,9); assert.equal(games.slice(-5).filter(g=>g.result==="w").length,y.w);
+    assert.deepEqual(plain(b.pointsByPlace(t,x.id)),[home.get(x.id).pts,away.get(x.id).pts]);
+  });
+  const order=b.scopedTable(t,"home").map(x=>x.pts); assert.deepEqual(plain(order),plain([...order].sort((x,y)=>y-x)));
+  assert.deepEqual(plain(t.league.table),before);
+});
+test("ano a ano: a posição e o título batem com as edições salvas",()=>{
+  const {x,s}=newEuropa(); for(let i=0;i<3;i++){ x.simulateSeason(s); x.advanceSeason(s); }
+  Object.values(s.teams).forEach(team=>{
+    const {sizes,years}=x.teamLadder(s,team.name); assert.equal(years.length,3); assert.equal(sizes.length,s.divisions.length);
+    years.forEach(y=>{
+      const e=x.data.competitions.find(c=>c.id===s.divisions[y.division].competitionId).editions.find(e=>e.season.number===y.year);
+      assert.equal(e.leagueTable[y.place-1].team,team.name); assert.equal(y.champion,e.champion===team.name); assert.ok(y.power>0);
+    });
+  });
 });

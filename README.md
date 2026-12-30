@@ -1,4 +1,15 @@
-# Brocket 0.40.0
+# Brocket 0.42.0
+
+## 0.42.0
+
+- Tabela da liga: tocar em uma coluna ordena por ela, e tocar de novo volta à classificação. O seletor no alto conta só os jogos em casa, fora de casa ou os últimos 5 de cada time.
+- Ficha do time: tocar em um time de qualquer tabela abre os últimos jogos, a posição rodada a rodada, os pontos em casa e fora e o próximo jogo, com setas para o time de cima e o de baixo. A página do time continua a um toque dali.
+- Ficha da partida: tocar em um jogo compara os dois times (posição, força, gols por jogo, últimos 5 e confrontos). A mesma ficha vale para o mata-mata, com a ida, a volta e os botões de jogar e digitar placar.
+- Gráfico de posições: cada rodada mostra também o placar e o adversário de cada time escolhido.
+- Página do time: gráfico "Ano a ano", com a posição em cada temporada, as divisões e os títulos.
+- Correção: no computador, os jogos ao lado da tabela apareciam espremidos em duas colunas.
+- Correção: o lápis dos jogos no Resumo podia não abrir quando a última divisão aberta era outra.
+- Nada muda nos dados salvos.
 
 ## 0.40.0
 

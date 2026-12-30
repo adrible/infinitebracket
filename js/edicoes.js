@@ -120,6 +120,50 @@ function recordOf(t,id){
   return r;
 }
 
+// ---------- Fichas e tabela por recorte ----------
+// Os jogos que um time já disputou no torneio, do primeiro ao último, vistos por ele: [{ own, other, rival, home, stage, result }].
+function teamGames(t,id){
+  return playedGames(t).filter(g=>g.home.id===id || g.away.id===id).map(g=>{
+    const home=g.home.id===id, own=home?g.homeGoals:g.awayGoals, other=home?g.awayGoals:g.homeGoals;
+    return {own,other,rival:home?g.away:g.home,home,stage:g.stage,leg:g.leg,sum:g.sum,result:own>other?"w":own<other?"l":"d"};
+  });
+}
+const RESULT_POINTS={w:3,d:1,l:0};
+// Pontos em casa e fora, só nos pontos corridos: [em casa, fora].
+function pointsByPlace(t,id){
+  const out=[0,0]; teamGames(t,id).filter(g=>/Rodada \d/.test(g.stage)).forEach(g=>{ out[g.home?0:1]+=RESULT_POINTS[g.result]; });
+  return out;
+}
+// A tabela da liga contando só uma parte dos jogos: "home", "away" ou "last" (os últimos 5 de cada time).
+const LAST_GAMES=5;
+function scopedTable(t,scope){
+  const games=new Map(t.league.teams.map(x=>[x.id,[]]));
+  t.league.rounds.forEach(r=>r.matches.forEach(m=>{ if(!m.played) return; games.get(m.home.id)?.push([true,m.homeGoals,m.awayGoals]); games.get(m.away.id)?.push([false,m.awayGoals,m.homeGoals]); }));
+  const rows=t.league.teams.map(x=>{
+    const row={...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,posDelta:0}, own=games.get(x.id);
+    (scope==="last" ? own.slice(-LAST_GAMES) : own.filter(g=>g[0]===(scope==="home"))).forEach(([,gf,ga])=>{
+      const r=gf>ga?"w":gf<ga?"l":"d"; row[r]++; row.pts+=RESULT_POINTS[r]; row.gf+=gf; row.ga+=ga;
+    });
+    return row;
+  });
+  return sortedRows(rows,t.cfg);
+}
+// A posição do time em cada temporada encerrada, da mais antiga para a mais nova: { sizes: [times por divisão], years: [{ year, division, place, champion, power } ou { year }] }.
+function teamLadder(s,name){
+  const id=teamId(name), powers=powerByYear(s,id), sizes=s.divisions.map(d=>d.ids.length);
+  const editions=s.divisions.map(d=>new Map((data.competitions.find(c=>c.id===d.competitionId)?.editions||[]).filter(e=>e.season?.id===s.id).map(e=>[e.season.number,e])));
+  const years=s.history.map(h=>{
+    for(let i=0;i<editions.length;i++){
+      const e=editions[i].get(h.number), table=e?.leagueTable||[], at=table.findIndex(r=>r.team===name);
+      if(at<0) continue;
+      sizes[i]=Math.max(sizes[i],table.length);
+      return {year:h.number,division:i,place:at+1,champion:e.champion===name,power:powers[h.number]};
+    }
+    return {year:h.number};
+  });
+  return {sizes,years};
+}
+
 // ---------- Confronto entre dois times ----------
 // Torneios que ainda não viraram edição: os do ano atual de cada liga e o avulso ligado a um campeonato.
 function openTournaments(){
@@ -154,7 +198,7 @@ function headToHead(a,b){
       const [ga,gb]=g.home.name===a ? [g.homeGoals,g.awayGoals] : [g.awayGoals,g.homeGoals], n=g.sum?2:1;
       out.goals[0]+=ga; out.goals[1]+=gb; out.count+=n; parts.set(competition,(parts.get(competition)||0)+n);
       if(g.sum) out.sums++; else if(ga===gb) out.draws++; else out.wins[ga>gb?0:1]++;
-      out.games.push({...g,competition,year:x.t.cfg.season?`${x.t.cfg.season.number}`:x.t.cfg.seasonName||"",order:x.order});
+      out.games.push({...g,id:m.id,competition,year:x.t.cfg.season?`${x.t.cfg.season.number}`:x.t.cfg.seasonName||"",order:x.order});
     });
   }));
   out.games=out.games.reverse().sort((g,h)=>h.order===g.order ? 0 : h.order-g.order);

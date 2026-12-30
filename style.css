@@ -121,6 +121,15 @@ small{font-size:13px;color:var(--mute)}
 .delta.up{color:var(--leaf)} .delta.down{color:var(--rust)}
 .phase{flex:none;padding:0 4px;border:1px solid currentColor;border-radius:2px;font-size:11px;font-weight:700;line-height:14px}
 .phase.good{color:var(--leaf)} .phase.bad{color:var(--rust)}
+.standings.live thead th{height:44px;padding:0;vertical-align:middle}
+.standings.live thead button{width:100%;height:44px;font-weight:600;color:var(--mute)}
+.standings.live thead button[aria-pressed="true"]{color:var(--amber);font-weight:700;box-shadow:inset 0 -3px 0 var(--amber)}
+.standings.live thead button:focus-visible{outline-offset:-3px}
+.standings.live select{width:auto;max-width:100%;height:44px;min-height:0;padding:0 26px 0 8px;border:solid var(--field);border-width:4px 0;border-radius:8px;background-color:var(--field-dark);font-size:14px;font-weight:600;color:var(--chalk)}
+.standings.live td{font-weight:400}
+.standings.live .sorted{font-weight:700;color:var(--amber)}
+[data-sheet-team],[data-sheet-game]{cursor:pointer}
+.game:has(.sr:focus-visible){outline:3px solid var(--amber);outline-offset:-3px}
 .legend{padding:6px 0;font-size:13px}
 .legend p{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:2px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -245,8 +254,29 @@ small{font-size:13px;color:var(--mute)}
 .modal{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,16,11,.72)}
 .modal-card{display:grid;gap:12px;width:100%;max-width:520px;max-height:92dvh;overflow-y:auto;padding:8px 16px calc(16px + var(--safe));background:var(--field);border-top:3px solid var(--chalk);border-radius:6px 6px 0 0}
 .modal-card>*{min-width:0}
-.sheet-team{display:flex;align-items:center;gap:12px}
-.sheet-team strong{flex:1;min-width:0;font:700 30px/1 var(--display)}
+.sheet-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;text-align:center}
+.sheet-pair>div{display:grid;justify-items:center;gap:6px;min-width:0}
+.sheet-pair strong{max-width:100%;font:700 24px/1 var(--display);overflow-wrap:anywhere}
+.sheet-pair p{display:flex;gap:4px}
+.sheet-pair .won+p .tile:first-child,.sheet-pair p:has(+.won) .tile:last-child{color:var(--amber)}
+.versus>div{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);align-items:center;min-height:38px;border-top:1px solid var(--line);text-align:center}
+.versus b{font:700 23px/1 var(--display);text-align:left} .versus b:last-child{text-align:right}
+.versus .best{color:var(--amber)} .versus span{font-size:14px;color:var(--mute)}
+.team-top{display:grid;grid-template-columns:44px auto minmax(0,1fr) 44px;align-items:center;gap:10px}
+.team-top .icon-btn{background:var(--field-dark)}
+.team-top strong{display:block;font:700 30px/1 var(--display);overflow-wrap:anywhere}
+.team-top small{display:block;padding-top:3px}
+.last-games{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.last-games>div{display:grid;justify-items:center;gap:5px;padding:9px 0 6px;border-top:4px solid var(--mute);border-radius:4px;background:var(--field-dark)}
+.last-games .w{border-color:var(--leaf)} .last-games .l{border-color:var(--red)}
+.last-games b{font:700 24px/1 var(--display)} .last-games small{font-size:12px;line-height:1}
+.trail{display:block;width:100%;height:auto}
+.trail path,.ladder path{fill:none;stroke:var(--amber);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.trail text,.ladder text{fill:var(--mute);font:500 11px var(--text)}
+.trail circle,.ladder circle{fill:var(--amber)}
+.trail line{stroke:var(--line)}
+.next-game{display:flex;align-items:center;gap:6px;min-width:0}
+.next-game small{flex:none}
 .sheet-info{padding:10px 12px;background:var(--field-dark);border-radius:4px;font-size:15px}
 .sheet-info p{display:flex;gap:10px} .sheet-info span{flex:0 0 58px;color:var(--mute)}
 .manual-title{font:700 26px/1 var(--display)}
@@ -425,10 +455,11 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 
 /* Posição rodada a rodada */
 .position-chart{margin:14px 0 20px}
-.chart-keys{display:flex;flex-wrap:wrap;gap:2px 14px;min-height:62px;align-content:end}
-.chart-keys small{width:100%;min-height:18px}
-.chart-keys span{display:flex;align-items:center;gap:6px;font-size:14px}
-.chart-keys i{width:16px;height:3px;border-radius:2px;background:var(--line-color)}
+.chart-keys{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;align-content:end;gap:2px 8px;min-height:92px}
+.chart-keys small{grid-column:1/-1;min-height:18px}
+.chart-keys span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.chart-keys em{font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}
+.chart-keys i{height:3px;border-radius:2px;background:var(--line-color)}
 .position-chart .line-0{--line-color:var(--amber)} .position-chart .line-1{--line-color:var(--sky)} .position-chart .line-2{--line-color:var(--coral)}
 .chart-plot{position:relative;max-width:640px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .chart-plot svg{display:block;width:100%;height:auto}
@@ -439,6 +470,11 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .chart-plot .grid{stroke:var(--line)}
 .chart-plot .cut{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
 .chart-plot .cross{stroke:var(--chalk)}
+.ladder svg{display:block;width:100%;max-width:640px;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ladder rect{fill:var(--field-dark)} .ladder line{stroke:var(--chalk)}
+.ladder circle{stroke:var(--field);stroke-width:2} .ladder .won{stroke:var(--chalk);stroke-width:2.5}
+.ladder-now{display:flex;align-items:baseline;gap:10px;min-height:46px;padding-top:8px}
+.ladder-now b{flex:none;font:700 26px/1 var(--display);color:var(--amber)}
 .chart-end{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 .chart-pick{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;justify-content:space-between;max-width:640px;margin-top:10px}
 .chart-pick button{width:44px;height:44px;display:grid;place-items:center;border-radius:4px;background:var(--field-dark)}
@@ -572,6 +608,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
   .with-side .standings .extra{display:table-cell}
   .with-side{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px}
   .with-side aside{display:block}
+  .with-side aside .games.columns{grid-template-columns:minmax(0,1fr)}
   .groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px}
   .games.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
   .stat-grid,.manual-groups-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px}

@@ -306,7 +306,7 @@ function competitionBlock(row,t,i){
   if(!t) return row;
   const final=t.status==="finished" && t.knockout.at(-1)?.matches.length===1 ? t.knockout.at(-1) : null, last=lastResults(t);
   const games=final ? roundGames(i,{name:"Final",matches:final.matches}) : last && t.status!=="finished" ? roundGames(i,last) : "";
-  return `<div class="comp-block">${row}${t.league && tournamentStarted(t)?topTable(t):""}${games}</div>`;
+  return `<div class="comp-block" data-part="${i}">${row}${t.league && tournamentStarted(t)?topTable(t):""}${games}</div>`;
 }
 // Números, jogo principal e destaques do ano. Os blocos existem desde antes da primeira rodada, para a tela não pular.
 function yearFigures(y){
@@ -389,6 +389,7 @@ function seasonYearMarkup(s){
 function pastYearMarkup(s){
   const names=seasonParts(s,seasonYear), y=seasonChronicle(s).find(x=>x.number===seasonYear);
   const list=names.map((_,i)=>{ const x=seasonEdition(s,seasonYear,i); return x ? editionTournament(x.c,x.e) : null; }), numbers=yearNumbers(s,list,seasonYear);
+  pastParts=list;
   const top=y.titles[0], champion=s.teams[top?.champion] || s.guests[top?.champion];
   return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><section class="group"><h3>Competições</h3>${names.map((name,i)=>list[i] ? competitionBlock(championRow(list[i],i,name),list[i],i) : partRow(i,name,"Esta edição foi apagada",null,"")).join("")}</section>${yearFigures(numbers)}<div class="groups">${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
 }

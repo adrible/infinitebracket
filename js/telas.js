@@ -52,7 +52,7 @@ function go(screen){
   if(screen==="seasonCreate" && seasonDraft?.linked) back="seasonLink";
   showCompetitionForm(false);
   if(screen!=="home") homeDeleting=false;
-  $("#yearButton").hidden=true; closeYears();
+  $("#yearButton").hidden=true; closeYears(); closeMatch(); closeTeamSheet();
   if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
   if(screen==="duel") tab=SCREENS[teamPageBack][2];
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
