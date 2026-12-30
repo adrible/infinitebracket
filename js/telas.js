@@ -38,8 +38,8 @@ function pool(){
 // Tira da seleção só os times que não estão mais em nenhum pacote marcado.
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
-  home:["Brocket",null,"home"], create:["Criar torneio","newGame","newGame"], teamPicker:["Selecionar times","create","newGame"], groupBuilder:["Montar grupos","create","newGame"],
-  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonCreate:["Criar liga","newGame","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"],
+  home:["Brocket",null,"home"], create:["Copa ou torneio","newGame","newGame"], teamPicker:["Selecionar times","create","newGame"], groupBuilder:["Montar grupos","create","newGame"],
+  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonPick:["Liga com temporadas","newGame","newGame"], seasonCreate:["Liga com temporadas","seasonPick","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"],
   teams:["Times",null,"teams"], settings:["Ajustes",null,"settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
@@ -69,14 +69,19 @@ document.addEventListener("click", e=>{
   const simGroup=e.target.closest("[data-sim-group]"); if(simGroup){ simulateGroup(simGroup.dataset.simGroup); return; }
   const nav = e.target.closest("[data-go]"); if(nav){
     if(nav.dataset.go==="season") seasonYear=null;
+    if(nav.id==="backButton" && document.body.dataset.screen==="create" && createStep>1){ showCreateStep(createStep===3 && createReady ? 1 : createStep-1); return; }
     go(nav.dataset.go); return;
   }
   const comp = e.target.closest("[data-comp]"); if(comp){ openCompetition(comp.dataset.comp); return; }
-  if(e.target.closest("[data-new-single]")){ $('input[name="saveMode"][value="single"]').checked=true; go("create"); return; }
+  if(e.target.closest("[data-new-single]")){ startCreate(); return; }
+  const format=e.target.closest("[data-format]"); if(format){ chooseFormat(format.dataset.format); return; }
+  const ready=e.target.closest("[data-ready]"); if(ready){ chooseReady(ready.dataset.ready); return; }
+  const step=e.target.closest("[data-create-go]"); if(step){ showCreateStep(Number(step.dataset.createGo)); return; }
+  const open=e.target.closest("[data-create-open]"); if(open){ toggleCreatePanel(open.dataset.createOpen); return; }
   const play=e.target.closest("[data-home-play]"); if(play){ playFromHome(play.dataset.homePlay); return; }
   if(e.target.closest("[data-home-delete]")){ homeDeleting=!homeDeleting; renderHome(); return; }
   const next=e.target.closest("[data-next-edition]"); if(next){ playNextEdition(data.competitions.find(c=>c.id===next.dataset.nextEdition)); return; }
-  const change=e.target.closest("[data-change-edition]"); if(change){ fillCreateForm(data.competitions.find(c=>c.id===change.dataset.changeEdition)); go("create"); return; }
+  const change=e.target.closest("[data-change-edition]"); if(change){ createStep=fillCreateForm(data.competitions.find(c=>c.id===change.dataset.changeEdition)) || createReady ? 3 : 1; go("create"); return; }
   const rename=e.target.closest("[data-rename-competition]"); if(rename){ const c=data.competitions.find(x=>x.id===rename.dataset.renameCompetition); renameCompetition(c,$("#editCompetitionName").value.trim()||c.name); save(); renderAll(); toast("Nome salvo."); return; }
   const remGroup=e.target.closest("[data-remove-from-group]"); if(remGroup){ manualGroups?.forEach(g=>{ const idx=g.findIndex(x=>x.id===remGroup.dataset.removeFromGroup); if(idx>=0) g.splice(idx,1); }); renderManualGroups(); return; }
   const sim = e.target.closest("[data-sim]"); if(sim){ simulateMatch(sim.dataset.sim); return; }
@@ -199,11 +204,12 @@ function isSelected(id){ return selectedTeams.some(t=>t.id===id); }
 function addTeam(t){
   const need=desiredTeamCount();
   if(isSelected(t.id)) return;
-  if(selectedTeams.length>=need){ alert(`O torneio já tem ${need} times selecionados.`); return; }
+  if(selectedTeams.length>=need){ toast(`Já são ${need} times. Tire um para trocar.`); return; }
+  quickPick="";
   selectedTeams.push({...t});
   previewOrder=null;
 }
-function removeTeam(id){ selectedTeams=selectedTeams.filter(t=>t.id!==id); previewOrder=null; }
+function removeTeam(id){ quickPick=""; selectedTeams=selectedTeams.filter(t=>t.id!==id); previewOrder=null; }
 function renderAvailableTeams(){
   const list=filteredPool(), need=desiredTeamCount();
   const ac=$("#availableCount"); if(ac) ac.textContent = `${list.length} filtrados`;
@@ -223,20 +229,83 @@ function styleInputs(t,attribute){
 function renderSelected(){
   const need = desiredTeamCount();
   const countText = `${selectedTeams.length}/${need}`;
-  const sc=$("#selectedCount"); if(sc) sc.textContent = countText;
+  const sc=$("#selectedCount"); if(sc) sc.textContent = `${selectedTeams.length} de ${need} times`;
   const mc=$("#manualSelectedCount"); if(mc) mc.textContent = countText;
-  const summary = selectedTeams.slice(0,6).map(t=>`<div class="team-row selected-row">
-    <div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>${escapeHtml(t.source || "personalizado")}, força ${Number(t.power)||70}</small></div>
-  </div>`).join("") + (selectedTeams.length>6 ? `<div class="team-row"><small>+ ${selectedTeams.length-6} times selecionados</small></div>` : "");
   const full = selectedTeams.map(t=>`<div class="team-row selected-row style-row">
     <div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>${escapeHtml(t.source || "personalizado")}</small></div>
     <button class="mini-danger" data-remove-team="${escapeAttr(t.id)}">Remover</button>
     <div class="style-fields"><label class="power-edit">Força <input type="number" min="1" max="100" inputmode="numeric" value="${Number(t.power)||70}" data-power-team="${escapeAttr(t.id)}" /></label>${styleInputs(t,"data-style-team")}</div>
   </div>`).join("") || `<div class="team-row"><small>Nenhum time selecionado.</small></div>`;
-  const st=$("#selectedTeams"); if(st) st.innerHTML = summary || `<div class="team-row"><small>Nenhum time selecionado.</small></div>`;
+  $("#selectedTeams").innerHTML=selectedTeams.map(t=>`<span title="${escapeAttr(t.name)}">${teamCrest(t,30)}<span class="sr">${escapeHtml(t.name)}</span></span>`).join("") || `<small>Nenhum time escolhido.</small>`;
   const mst=$("#manualSelectedTeams"); if(mst) mst.innerHTML = full;
   renderAvailableTeams();
   renderDrawPreview();
+  renderCreate();
+}
+// ---------- Criar copa ou torneio: formato, times e conferir ----------
+let createStep=1;
+let createReady=false;       // veio de um torneio pronto: voltar leva à primeira escolha
+let quickPick="strongest";   // a montagem rápida em uso, refeita quando muda a quantidade ou a lista; "" quando a pessoa escolheu à mão
+const QUICK_PICKS={strongest:()=>pickStrongest(),random:()=>pickRandom(),balanced:()=>pickBalanced()};
+function useQuickPick(kind){ quickPick=kind; QUICK_PICKS[kind](); }
+function repick(){ if(quickPick) QUICK_PICKS[quickPick](); }
+function startCreate(){
+  // Depois de uma edição, os times e o nome dela não passam para o torneio avulso.
+  if(currentSaveMode()==="history"){ $('input[name="saveMode"][value="single"]').checked=true; selectedTeams=[]; manualGroups=null; quickPick="strongest"; $("#editionName").value=""; }
+  createStep=1; createReady=false; closeCreatePanels(); go("create");
+}
+function showCreateStep(step){ createStep=step; closeCreatePanels(); renderCreate(); window.scrollTo(0,0); }
+function chooseFormat(format){
+  const select=$("#formatSelect"), changed=select.value!==format;
+  select.value=format; if(changed) select.onchange();
+  // O nome e as regras de um torneio pronto não passam para o que a pessoa vai montar.
+  if(createReady && currentSaveMode()==="single"){ $("#championshipName").value="Liga Mundial"; $("#knockoutLegs").value="single"; $("#groupTurns").value="single"; $("#leagueTurns").value="single"; renderCompetitionTemplateSuggestion(); }
+  createReady=false;
+  if(quickPick && selectedTeams.length!==desiredTeamCount() || !selectedTeams.length){ quickPick ||= "strongest"; repick(); }
+  showCreateStep(2);
+}
+function chooseReady(key){
+  const template=COMPETITION_TEMPLATES.find(x=>x.key===key);
+  if(currentSaveMode()==="single") $("#championshipName").value=template.title;
+  applyCompetitionTemplate(template,{silent:true}); createReady=true;
+  showCreateStep(3);
+}
+function closeCreatePanels(){ $$("[data-create-panel]").forEach(x=>{ x.hidden=true; }); }
+function toggleCreatePanel(key){
+  const panel=$(`[data-create-panel="${key}"]`), open=panel.hidden;
+  closeCreatePanels(); panel.hidden=!open; renderCreate();
+}
+function rulesText(c){
+  const legs=c.legs==="two"?"ida e volta":"jogo único";
+  return c.format==="league" ? (c.leagueTurns==="double"?"Turno e returno":"Turno único") : c.format==="playoffs" ? legs[0].toUpperCase()+legs.slice(1) : `${plural(c.groupCount,"grupo","grupos")} de até ${c.groupSize}, ${c.qualifiersPerGroup===1?"passa 1":`passam ${c.qualifiersPerGroup}`}, ${legs}`;
+}
+function renderCreate(){
+  $$("[data-create-step]").forEach(x=>{ x.hidden=Number(x.dataset.createStep)!==createStep; });
+  $$("[data-create-open]").forEach(b=>{ const open=!$(`[data-create-panel="${b.dataset.createOpen}"]`).hidden; b.textContent=open?"Pronto":"Mudar"; b.setAttribute("aria-expanded",String(open)); });
+  Object.entries({strongest:"#pickStrongest",random:"#pickRandom",balanced:"#pickBalanced"}).forEach(([k,sel])=>{ $(sel).classList.toggle("active",quickPick===k); $(sel).setAttribute("aria-pressed",String(quickPick===k)); });
+  const c=cfg(), missing=c.teamCount-selectedTeams.length, next=$("#createNext");
+  $("#createDock").hidden=createStep===1;
+  next.textContent=missing>0 ? pool().some(t=>!isSelected(t.id)) ? `Completar com ${plural(missing,"time","times")}` : missing===1 ? "Falta 1 time" : `Faltam ${missing} times` : createStep===2 ? "Continuar" : "Começar";
+  if(createStep===1 && !$("#readyList").children.length) $("#readyList").innerHTML=COMPETITION_TEMPLATES.map(t=>readyRow(`data-ready="${t.key}"`,t.title,`${formatLabel(t.format).replace(" + "," e ")}, ${t.teamCount} times`,packs[t.packs[0]].teams)).join("");
+  if(createStep!==3) return;
+  $("#createTitle").textContent=c.championshipName;
+  $("#createCrests").innerHTML=[...selectedTeams].sort((a,b)=>b.power-a.power).slice(0,7).map(t=>teamCrest(t,30)).join("");
+  const text={name:[c.championshipName,c.customEditionName || (c.saveMode==="history"?c.seasonName:"")].filter(Boolean).join(", "),format:formatLabel(c.format).replace(" + "," e "),teams:plural(c.teamCount,"time","times"),rules:rulesText(c)};
+  Object.entries(text).forEach(([k,v])=>{ $(`#sum-${k}`).textContent=v; });
+  $("#openGroupBuilder").hidden=c.format!=="groups";
+}
+// Uma liga ou um torneio pronto, com três escudos.
+function readyRow(attribute,name,sub,teams){
+  return `<button class="ready-row" ${attribute}><span class="ready-crests">${teams.slice(0,3).map(([x,,short,crest])=>teamCrest({name:x,short,crest},26)).join("")}</span><span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(sub)}</small></span>${CHEVRON}</button>`;
+}
+function createNext(){
+  const missing=desiredTeamCount()-selectedTeams.length;
+  if(missing>0){
+    if(pool().some(t=>!isSelected(t.id))) fillMissing("strongest");
+    else{ if(createStep===3) showCreateStep(2); toast("As listas marcadas não têm times suficientes. Marque outra lista."); }
+    return;
+  }
+  if(createStep===2) showCreateStep(3); else generateTournament();
 }
 function renderCustomTeams(){
   $("#customTeamList").innerHTML = data.customTeams.map((t,i)=>`<div class="team-row"><div><strong>${teamNameWithCrest(t,{size:22})}</strong><small>Time criado, força ${Number(t.power)||70}${cleanShort(t.short)?`, sigla ${cleanShort(t.short)}`:""}${teamCrestUrl(t)?", escudo importado":""}</small></div><button class="danger mini-danger" data-delete-custom="${i}">Apagar</button></div>`).join("") || `<div class="team-row"><small>Nenhum time criado.</small></div>`;
@@ -345,14 +414,13 @@ function templateSourceName(){
   }
   return $("#championshipName")?.value || "";
 }
-let lastAppliedCompetitionTemplate="";
 function renderCompetitionTemplateSuggestion(){
   const box=$("#templateSuggestion"); if(!box) return;
   const template=resolveCompetitionTemplate(templateSourceName());
   if(!template){ box.hidden=true; return; }
   box.hidden=false;
   const title=$("#templateSuggestionTitle"), text=$("#templateSuggestionText");
-  if(title) title.textContent=`Template: ${template.title}`;
+  if(title) title.textContent=template.title;
   if(text) text.textContent=`${template.hint} Código football-data.org: ${template.footballDataCode || "sem código oficial"}.`;
   const code=$("#footballDataCompetitionCode");
   if(code && template.footballDataCode && !code.value.trim()) code.value=template.footballDataCode;
@@ -395,28 +463,19 @@ function applyCompetitionTemplate(template, opts={}){
   previewOrder=null;
   refreshTeamCountOptions();
   const need=desiredTeamCount();
+  quickPick="strongest";
   selectedTeams=pool().sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name)).slice(0,need).map(t=>({...t}));
   const code=$("#footballDataCompetitionCode");
   if(code && template.footballDataCode) code.value=template.footballDataCode;
-  lastAppliedCompetitionTemplate=template.key;
   toggleRuleVisibility();
   renderAll();
-  if(!opts.silent) alert(`Template aplicado: ${template.title}`);
+  if(!opts.silent) toast(`Regras e times de ${template.title} em uso.`);
   return true;
 }
 function applyTemplateFromName(silent=false){
   const template=resolveCompetitionTemplate(templateSourceName());
   if(!template) return false;
   return applyCompetitionTemplate(template,{silent});
-}
-function autoApplyCompetitionTemplate(){
-  const template=resolveCompetitionTemplate(templateSourceName());
-  if(!template){ renderCompetitionTemplateSuggestion(); return; }
-  if(template.key!==lastAppliedCompetitionTemplate){
-    applyCompetitionTemplate(template,{silent:true});
-  }else{
-    renderCompetitionTemplateSuggestion();
-  }
 }
 function renderFootballDataSettings(){
   const token=$("#footballDataToken");
@@ -705,7 +764,11 @@ function fillCreateForm(c){
   const e=c.editions.at(-1);
   $('input[name="saveMode"][value="history"]').checked=true;
   currentCompetitionId=c.id; renderCompetitionSelect();
-  if(!e || (e.teams||[]).length<2){ autoApplyCompetitionTemplate(); return false; }
+  createReady=false; quickPick=""; closeCreatePanels(); setIfExists("editionName","");
+  if(!e || (e.teams||[]).length<2){
+    // Campeonato novo: se o nome é de uma competição conhecida, já vem montado.
+    quickPick="strongest"; createReady=applyTemplateFromName(true); return false;
+  }
   const rules=editionRules(c,e), known=new Map([...Object.values(allPacks()).flatMap(p=>p.teams.map(([name,power,short,crest])=>team(name,power,p.name,short,crest))),...data.customTeams].map(t=>[t.name,t]));
   setIfExists("formatSelect",rules.format); refreshTeamCountOptions();
   Object.entries(rules).forEach(([k,v])=>RULE_CHECKS.includes(k) ? setCheckedIfExists(k,v) : setIfExists(RULE_FIELDS[k]||k,v));
@@ -717,12 +780,11 @@ function fillCreateForm(c){
   Object.entries(allPacks()).forEach(([k,p])=>{ const own=p.teams.map(x=>x[0]).filter(x=>missing.has(x)); if(own.length){ selectedPacks.add(k); own.forEach(x=>missing.delete(x)); } });
   selectedTeams=e.teams.map(name=>({...(known.get(name)||team(name,70))}));
   manualGroups=null; previewOrder=null;
-  lastAppliedCompetitionTemplate=resolveCompetitionTemplate(c.name)?.key||"";
   toggleRuleVisibility();
   return true;
 }
 function playNextEdition(c){
-  if(!fillCreateForm(c)){ go("create"); return; }
+  if(!fillCreateForm(c)){ createStep=createReady?3:1; go("create"); return; }
   seasonYear=null;
   generateTournament();
   $("#editionName").value="";
@@ -740,30 +802,28 @@ $("#saveCompetition").onclick=()=>{
 };
 $("#addCustomTeam").onclick=addCustomTeam;
 const bind=(sel,ev,fn)=>{ const el=$(sel); if(el) el[ev]=fn; };
-bind("#pickStrongest","onclick",pickStrongest); bind("#pickRandom","onclick",pickRandom); bind("#pickBalanced","onclick",pickBalanced);
-bind("#clearTeams","onclick",()=>{selectedTeams=[]; previewOrder=null; renderSelected();});
+bind("#pickStrongest","onclick",()=>useQuickPick("strongest")); bind("#pickRandom","onclick",()=>useQuickPick("random")); bind("#pickBalanced","onclick",()=>useQuickPick("balanced"));
+bind("#clearTeams","onclick",()=>{quickPick=""; selectedTeams=[]; previewOrder=null; renderSelected();});
 bind("#fillMissingRandom","onclick",()=>fillMissing("random")); bind("#fillMissingStrongest","onclick",()=>fillMissing("strongest")); bind("#selectVisible","onclick",selectVisibleTeams); bind("#applyQuotas","onclick",applyQuotas); bind("#reshufflePreview","onclick",reshufflePreview);
 bind("#teamSearch","oninput",e=>{teamSearch=e.target.value; renderAvailableTeams();}); bind("#powerFilter","onchange",e=>{powerFilter=e.target.value; renderAvailableTeams();});
-bind("#generateTournament","onclick",generateTournament);
-bind("#quickGenerateTop","onclick",generateTournament);
-bind("#championshipName","oninput",()=>renderCompetitionTemplateSuggestion());
-bind("#championshipName","onchange",()=>autoApplyCompetitionTemplate());
+bind("#createNext","onclick",createNext);
+bind("#championshipName","oninput",()=>{ renderCompetitionTemplateSuggestion(); renderCreate(); });
 bind("#applyTemplateSuggestion","onclick",()=>applyTemplateFromName(false));
 bind("#saveFootballDataToken","onclick",saveFootballDataToken);
 bind("#clearFootballDataToken","onclick",clearFootballDataToken);
 bind("#fetchFootballDataTeams","onclick",fetchFootballDataForCurrentTemplate);
 bind("#fetchTemplateOfficialCrests","onclick",fetchFootballDataForCurrentTemplate);
-bind("#formatSelect","onchange",()=>{ clearManualGroupsIfAny(); refreshTeamCountOptions(); suggestCup48(); toggleRuleVisibility(); }); bind("#teamCount","onchange",()=>{ clearManualGroupsIfAny(); suggestCup48(); selectedTeams=selectedTeams.slice(0,desiredTeamCount()); renderSelected(); });
-bind("#competitionSelect","onchange",e=>{ currentCompetitionId=e.target.value; renderCompetitionTemplateSuggestion(); autoApplyCompetitionTemplate(); });
+bind("#formatSelect","onchange",()=>{ clearManualGroupsIfAny(); refreshTeamCountOptions(); suggestCup48(); toggleRuleVisibility(); }); bind("#teamCount","onchange",()=>{ clearManualGroupsIfAny(); suggestCup48(); selectedTeams=selectedTeams.slice(0,desiredTeamCount()); repick(); renderSelected(); });
+bind("#competitionSelect","onchange",e=>{ currentCompetitionId=e.target.value; renderCompetitionTemplateSuggestion(); renderCreate(); });
 document.addEventListener("change",e=>{
-  const p=e.target.closest("[data-pack]"); if(p){ p.checked?selectedPacks.add(p.dataset.pack):selectedPacks.delete(p.dataset.pack); dropMissingTeams(); renderAll(); return; }
+  const p=e.target.closest("[data-pack]"); if(p){ p.checked?selectedPacks.add(p.dataset.pack):selectedPacks.delete(p.dataset.pack); dropMissingTeams(); repick(); renderAll(); return; }
   const addGroup=e.target.closest("[data-add-to-group]"); if(addGroup && addGroup.value){ const t=getPreviewOrder(cfg()).find(x=>x.id===addGroup.value); if(t){ manualGroups.forEach(g=>{ const idx=g.findIndex(x=>x.id===t.id); if(idx>=0) g.splice(idx,1); }); manualGroups[Number(addGroup.dataset.addToGroup)].push(t); renderManualGroups(); } return; }
   const pow=e.target.closest("[data-power-team]"); if(pow){ const t=selectedTeams.find(x=>x.id===pow.dataset.powerTeam); if(t){ t.power=clamp(Number(pow.value)||70,1,100); previewOrder=null; renderSelected(); } return; }
   const style=e.target.closest("[data-style-team]"); if(style){ const t=selectedTeams.find(x=>x.id===style.dataset.styleTeam); if(t){ t.style=styleFor(t,style.dataset.side,style.value); const drawn=previewOrder?.find(x=>x.id===t.id); if(drawn) drawn.style=t.style; renderSelected(); } return; }
-  if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName"].includes(e.target.id)){ if(["groupSize","groupCount"].includes(e.target.id)) clearManualGroupsIfAny(); renderSelected(); }
+  if(["bracketShuffle","groupShuffle","groupTurns","groupSize","groupCount","qualifiersPerGroup","bestExtraQualifiers","groupRelegatedCount","leagueTurns","tiePreset","divisionTier","promotedCount","relegatedCount","divisionName","editionName","knockoutLegs"].includes(e.target.id)){ if(["groupSize","groupCount"].includes(e.target.id)) clearManualGroupsIfAny(); renderSelected(); }
   if(e.target.id==="championshipName"){ renderCompetitionTemplateSuggestion(); }
 });
-$$('input[name="saveMode"]').forEach(r=>r.onchange=()=>{ updateSaveModeUI(); renderCompetitionTemplateSuggestion(); autoApplyCompetitionTemplate(); renderSelected(); renderDrawPreview(); });
+$$('input[name="saveMode"]').forEach(r=>r.onchange=()=>{ updateSaveModeUI(); renderCompetitionTemplateSuggestion(); renderSelected(); renderDrawPreview(); });
 
 bind("#addCustomPack","onclick",addCustomPack);
 bind("#autoFillGroups","onclick",autoFillManualGroups);
@@ -899,4 +959,4 @@ function clearLocalData(){
   data=structuredClone(starter); currentCompetitionId=null; currentSeasonId=null; selectedTeams=[]; manualGroups=null; resetTournamentView();
   save(); renderAll(); go("home");
 }
-function showRecovery(){ $("#backupBox").value=localStorage.getItem(RECOVERY) || (saveBlocked && localStorage.getItem(STORAGE)) || ""; }
+function showRecovery(){ $("#backupBox").value=localStorage.getItem(RECOVERY) || (saveBlocked && localStorage.getItem(STORAGE)) || ""; $("#advanced").open=true; $("#backupBox").scrollIntoView({block:"center"}); }

@@ -298,6 +298,29 @@ small{font-size:13px;color:var(--mute)}
 .year-row b{font:700 24px/1 var(--display)}
 .year-row[aria-current] b{color:var(--amber)}
 
+/* Criar */
+[data-create-step]{display:grid;gap:14px}
+.ready-list{display:grid}
+.ready-row{display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:16px;min-height:64px;padding:8px 0;border-top:1px solid var(--line);text-align:left}
+.ready-crests{display:flex;gap:6px}
+.ready-row strong{display:block;font:700 25px/1.05 var(--display)}
+.ready-row small{display:block}
+.ready-row .icon{width:16px;color:var(--mute)}
+.sum-row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:54px;padding:6px 0;border-top:1px solid var(--line)}
+.sum-row span{color:var(--mute);font-size:15px}
+.sum-row b{font-weight:600;overflow-wrap:anywhere}
+.sum-panel{display:grid;gap:12px;padding-bottom:14px}
+.sum>.panel{margin-bottom:14px}
+#create .quick-actions .chip{padding:0 12px}
+#create .quick-actions{display:flex;gap:6px}
+.selected-crests{display:flex;flex-wrap:wrap;gap:8px}
+.advanced>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;list-style:none}
+.advanced>summary::-webkit-details-marker{display:none}
+.advanced>summary strong{display:block;font:700 23px/1.05 var(--display)}
+.advanced>summary .icon{flex:none;width:16px;color:var(--mute)}
+.advanced[open]>summary .icon{transform:rotate(90deg)}
+.advanced>.panel+.panel{margin-top:14px}
+
 /* Listas */
 .list,.team-list{display:grid}
 .list-card,.team-row,.team-pick{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 0;text-align:left;border-top:1px solid var(--line)}
@@ -425,7 +448,7 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .edition>div:nth-of-type(1){flex:1;min-width:0}
 .edition .competition-actions{flex:none}
 @media(max-width:350px){.edition .competition-actions{flex-direction:column;align-items:stretch}}
-#seasonLink.active{padding-bottom:calc(var(--dock) + 8px)}
+#seasonLink.active,#seasonCreate.active,#create.active{padding-bottom:calc(var(--dock) + 8px)}
 .option{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .option strong{display:block;font:600 22px/1.05 var(--display)}
 .link.start{justify-self:start;align-self:flex-start}
@@ -555,7 +578,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
   .hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))} .stat:last-child{grid-column:auto}
   .form-grid,.pack-grid,.preview-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .available-list{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
-  .continue,.pick,#homeBackup,#homeCompetitions,#season .my-team{max-width:760px}
+  .continue,.pick,.ready-list,.sum,#homeBackup,#homeCompetitions,#season .my-team{max-width:760px}
   .modal{align-items:center}
   .modal-card{border:3px solid var(--chalk);border-radius:6px;padding:12px 20px 20px}
   .modal .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
