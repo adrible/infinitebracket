@@ -283,10 +283,10 @@ function formBadge(value){
   return mark ? `<span class="phase ${mark}">${mark==="good"?"boa":"má"}<span class="sr"> fase</span></span>` : "";
 }
 function openForms(t){ return t.status==="finished" ? null : teamForms(t); }
-function standings(rows,tagOf,{delta=true,forms=null,mine=null}={}){
+function standings(rows,tagOf,{delta=true,forms=null,mine=null,places=null}={}){
   return `<table class="standings"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">P</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col" class="extra">GP</th><th scope="col">SG</th></tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${i+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-team="${escapeAttr(x.name)}"><td><span class="pos">${(places?places[i]:i)+1}</span></td><th scope="row"><span class="team" tabindex="0" role="link">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th><td class="pts">${x.pts||0}</td><td>${(x.w||0)+(x.d||0)+(x.l||0)}</td><td>${x.w||0}</td><td>${x.d||0}</td><td>${x.l||0}</td><td class="extra">${x.gf||0}</td><td>${signed((x.gf||0)-(x.ga||0))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
