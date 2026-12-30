@@ -1393,7 +1393,7 @@ test("disputa de acesso: pênaltis contam como empate na média, e a ida e a vol
   assert.ok(Math.abs(x.pointsShare({cfg:{}},[one,two],"a")-4/9)<1e-9); assert.equal(x.pointsShare({cfg:{}},[one],"c"),null);
 });
 
-// ---------- Guinada de força (0.37.0) ----------
+// ---------- Guinada de força (0.39.0) ----------
 test("guinada: rara, de 6 pontos, para os dois lados, igual na prévia e na virada",()=>{
   const {x,s}=newBrasil(), ids=Object.keys(s.teams), all=[];
   for(let y=1;y<=1000;y++) ids.forEach(id=>all.push(x.powerSwing(s,id,y)));
