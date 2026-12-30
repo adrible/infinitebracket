@@ -148,6 +148,7 @@ small{font-size:13px;color:var(--mute)}
 .game-edit{width:40px;color:var(--mute)}
 .game-edit .icon{width:19px;height:19px}
 .game-tag{grid-column:1/4;text-align:center;padding-bottom:4px}
+.derby{color:var(--amber)}
 .game-rest{padding:12px 0;border-top:1px solid var(--line);color:var(--mute);text-align:center}
 
 /* Mata-mata */

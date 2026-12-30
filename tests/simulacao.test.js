@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["powerSwing","rankAccess","pointsShare","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","pointsShare","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1415,4 +1415,22 @@ test("a força não volta sozinha para a original",()=>{
 test("guinada: não existe quando a força é fixa",()=>{
   const {x,s}=newBrasil(brocket(),{fixedPower:true}), ids=Object.keys(s.teams); while(!ids.some(id=>x.powerSwing(s,id))) s.number++;
   x.simulateSeason(s); const out=x.seasonOutcome(s).powers; ids.forEach(id=>assert.equal(out[id],s.teams[id].power));
+});
+
+// ---------- Clássicos (0.41.0) ----------
+test("clássicos: todos os nomes da lista existem nos times do Brocket, e a rivalidade vale nos dois sentidos",()=>{
+  const x=brocket(), known=new Set(Object.values(x.packs).flatMap(p=>p.teams.map(t=>t[0]))), t=name=>({name});
+  assert.deepEqual(plain(x.DERBIES).flat().filter(n=>!known.has(n)),[]);
+  for(const [a,b,yes] of [["Flamengo","Vasco",true],["Grêmio","Internacional",true],["Flamengo","Palmeiras",false],["Manchester City","Liverpool",false],["Flamengo","Flamengo",false],["Time criado","Flamengo",false]]){
+    assert.equal(x.isDerby(t(a),t(b)),yes); assert.equal(x.isDerby(t(b),t(a)),yes);
+  }
+});
+test("clássicos: a casa ajuda um terço a menos e saem 6% menos gols, com o mesmo peso do favorito",()=>{
+  const x=brocket(), t=(name,power=80)=>({id:name,name,power,style:0}), c={upset:"medium",realism:"realistic"}, near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ${b}`);
+  const edge=g=>Math.log(g.home/g.away)/2, mean=g=>Math.sqrt(g.home*g.away), run=(a,b,ctx)=>x.expectedGoals(a,b,c,ctx);
+  const derby=run(t("Flamengo"),t("Vasco")), other=run(t("Flamengo"),t("Bahia"));
+  near(edge(derby),edge(other)*2/3); near(mean(derby),mean(other)*.94);
+  // Em campo neutro ninguém joga em casa: só os gols mudam.
+  const final=run(t("Flamengo"),t("Vasco"),{neutral:true}); near(edge(final),0); near(final.home,mean(derby));
+  near(edge(run(t("Flamengo",90),t("Vasco")))-edge(derby),edge(run(t("Flamengo",90),t("Bahia")))-edge(other));
 });
