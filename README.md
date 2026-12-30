@@ -8,6 +8,19 @@
 - Ligas com força fixa não têm guinada, e os adversários de fora das copas também não.
 - Dados: nada novo é salvo. A chave continua `brocket-0-7`.
 
+## 0.35.0
+
+- Início: o último campeonato aberto aparece primeiro, com o próximo jogo e o botão da rodada, que joga com um toque. Os outros vêm logo abaixo, em uma lista só. "Apagar" mostra a lixeira de cada um.
+- A barra de baixo tem quatro botões: Início, Criar, Times e Ajustes.
+- Ligas com temporadas: as abas são sempre Resumo, Tabela, Jogos e História. A temporada se escolhe no botão do alto, que mostra o campeão de cada ano.
+- Resumo: uma linha por competição e o último resultado do seu time. "Se acabasse hoje" abre com um toque.
+- Tabela: junta tudo da competição aberta, do mata-mata aos números e ao gráfico de posições.
+- Jogos: além das rodadas, dá para abrir as fases do mata-mata e da disputa de acesso. Depois de jogar, a aba mostra os resultados que acabaram de sair.
+- História: títulos, temporadas, recordes e as estatísticas de cada competição.
+- "Jogar" é a palavra em todos os botões. O botão amarelo da liga faz sempre a mesma coisa: joga a próxima rodada de todas as competições. Jogar só uma partida, só a copa ou tudo até o fim fica no menu "...".
+- Times e forças, imagens, desligar temporadas e apagar também ficam no menu "...".
+- Dados: nada do que está salvo muda, e a chave continua `brocket-0-7`. O último campeonato aberto fica anotado à parte, em `brocket-last`, só neste aparelho.
+
 ## 0.34.0
 
 - Disputa de acesso: a melhor campanha agora é a média do aproveitamento na primeira fase e no mata-mata, e não só a posição na tabela. Ela decide quem joga em casa, quem pega quem e quem espera a fase seguinte. Na média igual, vale a posição na tabela.

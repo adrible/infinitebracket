@@ -22,11 +22,11 @@
       <span id="pageSubtitle"></span>
       <nav class="desktop-nav" aria-label="Navegação principal">
         <button class="nav-btn" data-go="home">Início</button>
-        <button class="nav-btn" data-go="create">Criar</button>
-        <button class="nav-btn" data-go="tournament">Torneio</button>
-        <button class="nav-btn" data-go="competitions">Campeonatos</button>
+        <button class="nav-btn" data-go="newGame">Criar</button>
+        <button class="nav-btn" data-go="teams">Times</button>
         <button class="nav-btn" data-go="settings">Ajustes</button>
       </nav>
+      <button class="year-btn" id="yearButton" type="button" aria-haspopup="dialog" hidden></button>
       <button class="icon-btn" id="menuButton" type="button" aria-label="Mais opções" aria-expanded="false" aria-controls="tournamentMenu" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button>
       <div id="tournamentMenu" class="menu" hidden></div>
     </header>
@@ -35,14 +35,19 @@
       <section id="home" class="screen active">
         <div id="homeCurrent"></div>
         <div id="homeBackup" class="panel" hidden></div>
-        <div class="quick-grid">
-          <button class="quick-card" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Criar torneio</strong><small>Mata-mata, grupos ou liga</small></button>
-          <button class="quick-card" data-new-competition><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><strong>Criar campeonato</strong><small>Com ou sem temporadas</small></button>
-          <button class="quick-card" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><strong>Campeonatos</strong><small>Edições, temporadas e números</small></button>
-          <button class="quick-card" data-go="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4c4-1.5 10-1.5 14 0v8c0 5-3 7-7 9-4-2-7-4-7-9z"/></svg><strong>Times</strong><small>Pacotes e times criados</small></button>
+        <div id="homeCompetitions"></div>
+      </section>
+
+      <section id="newGame" class="screen">
+        <h2>O que você quer jogar?</h2>
+        <button class="pick" data-season-new><strong>Liga com temporadas</strong><span>Divisões, acesso, rebaixamento e copas. Continua ano após ano.</span><span class="crest-row" data-crests="Real Madrid,Barcelona,Liverpool,Milan,Flamengo,Palmeiras"></span></button>
+        <button class="pick" data-new-single><strong>Copa ou torneio</strong><span>Mata-mata, grupos ou pontos corridos. Acaba quando sai o campeão.</span><span class="crest-row" data-crests="Brasil,Argentina,França,Espanha,Portugal,Alemanha"></span></button>
+        <button class="link start" id="toggleCompetitionForm" aria-expanded="false">Criar campeonato com várias edições</button>
+        <div class="panel mini" id="competitionForm" hidden>
+          <label>Nome<input id="newCompetitionName" placeholder="Ex: Copa dos Amigos" /></label>
+          <small class="muted">Guarda cada edição e soma as estatísticas. Você escolhe os times e o formato na primeira edição.</small>
+          <button class="primary" id="saveCompetition">Criar campeonato</button>
         </div>
-        <div class="section-title"><h2>Seus campeonatos</h2><button class="link" data-go="competitions">Ver todos</button></div>
-        <div id="homeCompetitions" class="list"></div>
       </section>
 
       <section id="create" class="screen">
@@ -57,7 +62,7 @@
 
           <div id="competitionChoice" class="competition-choice" hidden>
             <label>Campeonato<select id="competitionSelect"></select></label>
-            <small class="muted">Se a lista estiver vazia, crie um campeonato em Campeonatos.</small>
+            <small class="muted">Se a lista estiver vazia, crie um campeonato com várias edições em Criar.</small>
           </div>
 
           <div class="form-grid">
@@ -209,8 +214,8 @@
 
       <section id="tournament" class="screen">
         <div id="tournamentContext" class="context" hidden></div>
-        <h2 id="tournamentHeadline" class="headline"></h2>
         <div id="tournamentTabs" class="tabs"></div>
+        <h2 id="tournamentHeadline" class="headline"></h2>
         <div id="tournamentBody"></div>
         <div id="tournamentDock" class="dock"></div>
       </section>
@@ -224,18 +229,6 @@
       <section id="duel" class="screen"></section>
 
       <section id="seasonLink" class="screen"></section>
-
-      <section id="competitions" class="screen">
-        <div id="competitionList" class="list"></div>
-        <button class="big-action" id="toggleCompetitionForm">Criar campeonato</button>
-        <div class="panel mini" id="competitionForm" hidden>
-          <label>Nome<input id="newCompetitionName" placeholder="Ex: Copa dos Amigos" /></label>
-          <button class="primary" id="saveCompetition">Criar campeonato normal</button>
-          <small class="muted">Você escolhe os times e o formato na primeira edição.</small>
-          <button class="secondary" data-season-new>Criar com temporadas</button>
-          <small class="muted">Pontos corridos com divisões, acesso, rebaixamento e copas. Há ligas prontas, como o Brasileirão.</small>
-        </div>
-      </section>
 
       <section id="teams" class="screen">
         <div class="panel">
@@ -319,15 +312,18 @@
 
     <nav class="bottom-nav" aria-label="Navegação principal">
       <button class="nav-btn" data-go="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Início</span></button>
-      <button class="nav-btn" data-go="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar</span></button>
-      <button class="nav-btn" data-go="tournament"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></svg><span>Torneio</span></button>
-      <button class="nav-btn" data-go="competitions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/></svg><span>Campeonatos</span></button>
+      <button class="nav-btn" data-go="newGame"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar</span></button>
+      <button class="nav-btn" data-go="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4c4-1.5 10-1.5 14 0v8c0 5-3 7-7 9-4-2-7-4-7-9z"/></svg><span>Times</span></button>
       <button class="nav-btn" data-go="settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg><span>Ajustes</span></button>
     </nav>
   </div>
 
     <div id="matchSheet" class="modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Partida" id="matchSheetBody"></div>
+    </div>
+
+    <div id="yearSheet" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Escolher temporada ou edição" id="yearSheetBody"></div>
     </div>
 
     <div id="manualResultModal" class="modal" hidden>
