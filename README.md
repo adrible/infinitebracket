@@ -1,4 +1,9 @@
-# Brocket 0.41.0
+# Brocket 0.42.0
+
+## 0.42.0
+
+- Disputa de acesso: a melhor campanha agora é a média das colocações na primeira fase e no mata-mata, e não mais a dos pontos ganhos. No mata-mata, o vice conta como 2º, quem cai na semifinal como 3º e quem cai nas quartas como 5º. Na média igual, vale a posição na tabela.
+- Dados: nada do que está salvo muda, e uma disputa já montada mantém os jogos. A chave continua `brocket-0-7`.
 
 ## 0.41.0
 

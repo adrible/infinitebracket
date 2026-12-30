@@ -448,10 +448,10 @@ function bracketMarkup(t,inLeague=false){
 }
 
 // ---------- Disputa de acesso ----------
-const percent=x=>`${Math.round(x*100)}%`;
+const knockoutPlaceName=n=>n===1?"campeão":n===2?"vice":`${n}º`;
 function accessCampaigns(t){
-  const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${percent(c.league)} na primeira fase${c.knockout===null?"":` e ${percent(c.knockout)} no mata-mata`}</small></span><strong>${percent(c.average)}</strong></div>`).join("");
-  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média dos pontos ganhos, em porcentagem, nas duas fases. Na média igual, vale a posição na tabela.</p></section>`;
+  const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${c.league}º na primeira fase${c.knockout===null?"":`, ${knockoutPlaceName(c.knockout)} no mata-mata`}</small></span><strong>${String(c.average).replace(".",",")}</strong></div>`).join("");
+  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média das colocações nas duas fases, e a menor é a melhor. Quem cai na semifinal conta como 3º, e nas quartas como 5º. Na média igual, vale a posição na tabela.</p></section>`;
 }
 function accessMarkup(t){
   const up=promotedIds(t), who=id=>t.teams.find(x=>x.id===id), leader=t.league.table[0].id, champion=championTeam({...t,champion:playedFinal(t)?.winner.name||t.champion}).id;
