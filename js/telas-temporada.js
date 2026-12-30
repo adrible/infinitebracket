@@ -146,7 +146,7 @@ function contextDock(extra=""){
 function seasonRoundLabel(s){ return seasonFinished(s) ? "Próxima temporada" : seasonRound(s)===null ? "Jogar a próxima rodada das copas" : `Jogar ${seasonStepName(s)}`; }
 function seasonDock(s){
   if(seasonYear!==null) return contextDock();
-  return `<button class="primary" data-season-action="${seasonFinished(s)?"end":"round"}">${seasonRoundLabel(s)}</button>`;
+  return `<button class="primary" data-season-action="${seasonFinished(s)?"end":"round"}">${seasonRoundLabel(s)}</button>${seasonFinished(s)?"":`<button class="secondary" data-season-action="live" data-live-open>Ao vivo</button>`}`;
 }
 // t e part: a competição aberta, nas abas Tabela e Jogos.
 function leagueMenu(s,t=null,part=-1){
@@ -535,6 +535,7 @@ const SEASON_ACTIONS={
     else if(document.body.dataset.screen==="season") keepScroll(renderSeason);
     else go("season");
   },
+  live(s){ liveSeason(s); },
   simulate(s){
     if(!confirm(`Jogar todas as partidas que faltam na temporada ${s.number}, em todas as competições?`)) return;
     simulateSeason(s); justPlayed=true; save(); seasonTab="year"; go("season"); toast("Tudo foi jogado até o fim.");

@@ -1,4 +1,13 @@
-# Brocket 0.46.0
+# Brocket 0.48.0
+
+## 0.48.0
+
+- Rodada ao vivo: o botão "Ao vivo", ao lado do amarelo, joga a rodada e mostra como ela foi. O relógio corre, os gols saem, e a tabela se mexe a cada um deles, com o placar de cada time na própria linha.
+- O placar grande começa no jogo do seu time, ou no principal da rodada. Tocar em outro time ou jogo troca. Uma bolinha avisa quando sai gol em outra divisão, copa ou grupo.
+- No mata-mata há prorrogação quando o campeonato usa, e os pênaltis saem um por um.
+- Dá para pausar, acelerar até 4x e pular para o fim. O botão amarelo continua jogando na hora.
+- Vale na liga e nos torneios avulsos. Nos avulsos, "Só um jogo" foi para o menu "...", como já era na liga.
+- Dados: o placar sai do mesmo motor e é salvo antes de o relógio andar. Os minutos dos gols não são gravados. A chave continua `brocket-0-7`.
 
 ## 0.46.0
 
@@ -413,6 +422,7 @@ Os scripts são carregados pelo index.html nesta ordem:
 - `js/edicoes.js`: reabre edições encerradas e guarda as regras da próxima.
 - `js/torneio.js`: tela do torneio (tabela, jogos, mata-mata, campeão), escudos e imagens exportadas.
 - `js/telas-temporada.js`: telas das temporadas.
+- `js/ao-vivo.js`: a conta da rodada ao vivo, com os minutos dos gols. `js/telas-ao-vivo.js`: o relógio e a tela dela.
 - `js/trofeus.js`: o desenho de cada troféu e a escolha de qual usar.
 - `js/telas-trofeus.js`: galeria, página de cada taça e sala de troféus do time.
 - `js/telas-historico.js`: aba Histórico e página do time.
