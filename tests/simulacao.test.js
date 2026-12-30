@@ -198,7 +198,6 @@ test("acesso e rebaixamento trocam os times certos, por 30 temporadas",()=>{
   }
   assert.equal(s.number,31); assert.equal(s.history.length,30);
   assert.ok(all.some(id=>s.teams[id].power!==s.teams[id].base));
-  assert.ok(all.every(id=>Math.abs(s.teams[id].power-s.teams[id].base)<=20));
   x.save(); assert.ok(x.store.get("brocket-0-7").length<1500000);
 });
 test("temporada salva, recarregada e em backup continua de onde parou",()=>{
@@ -1406,6 +1405,12 @@ test("guinada: rara, de 6 pontos, para os dois lados, igual na prévia e na vira
   hit.forEach(id=>assert.equal(out[id],Math.min(100,before[id]+swing[id])));
   ids.filter(id=>!hit.includes(id)).forEach(id=>assert.ok(Math.abs(out[id]-before[id])<=3));
   x.advanceSeason(s); ids.forEach(id=>assert.equal(s.teams[id].power,out[id]));
+});
+test("a força não volta sozinha para a original",()=>{
+  const {x,s}=newBrasil(), ids=Object.keys(s.teams); x.simulateSeason(s);
+  const powers=()=>plain(x.seasonOutcome(s).powers), before=powers();
+  ids.forEach((id,i)=>{ s.teams[id].base=i%2?1:100; });
+  assert.deepEqual(powers(),before);
 });
 test("guinada: não existe quando a força é fixa",()=>{
   const {x,s}=newBrasil(brocket(),{fixedPower:true}), ids=Object.keys(s.teams); while(!ids.some(id=>x.powerSwing(s,id))) s.number++;

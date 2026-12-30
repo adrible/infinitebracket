@@ -1,7 +1,7 @@
 // Temporadas: divisões ligadas, acesso, rebaixamento e força que muda de um ano para o outro. Sem tela aqui.
 //
 // Uma liga com temporadas guarda:
-//   teams      {id: {id, name, short, crest, source, base, power, style, original}}, base é a força para onde o time tende a voltar;
+//   teams      {id: {id, name, short, crest, source, base, power, style, original}}, base é a força original (só os adversários de fora tendem a voltar para ela);
 //              original só existe com as forças embaralhadas: é a base de antes do primeiro sorteio;
 //              style só existe se o ataque ou a defesa foram corrigidos à mão
 //   divisions  [{name, competitionId, ids, up, turns, qualifiers}], da primeira para a última; up é quantos sobem para a divisão de cima;
@@ -301,14 +301,14 @@ function powerSwing(s,id,year=s.number){
   const draw=(crestHash(`guinada:${s.id}:${year}:${id}`)%10007)/10007;
   return draw<SWING_CHANCE/2 ? SWING_POWER : draw<SWING_CHANCE ? -SWING_POWER : 0;
 }
-// Quem terminou acima do esperado para a sua força sobe, quem terminou abaixo cai.
+// Quem terminou acima do esperado para a sua força sobe, quem terminou abaixo cai. O que muda fica: nada puxa de volta para a original.
 // A sorte sai do time e do ano: a prévia da virada e a virada de verdade dão sempre o mesmo número.
 function nextPower(s,rows){
   const n=rows.length, expected=new Map([...rows].sort((a,b)=>s.teams[b.id].power-s.teams[a.id].power).map((x,i)=>[x.id,i]));
   return rows.map((x,place)=>{
     const t=s.teams[x.id], surprise=(expected.get(x.id)-place)/Math.max(1,n-1);
     const luck=(crestHash(`${s.id}:${s.number}:${x.id}`)%2001)/1000-1;
-    const change=powerSwing(s,x.id) || clamp(Math.round(surprise*5+luck+(t.base-t.power)*.25),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
+    const change=powerSwing(s,x.id) || clamp(Math.round(surprise*5+luck),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
     return [x.id,clamp(t.power+change,1,100)];
   });
 }

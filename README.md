@@ -1,4 +1,10 @@
-# Brocket 0.39.0
+# Brocket 0.40.0
+
+## 0.40.0
+
+- A força dos times da liga não volta mais aos poucos para a original: o que um time ganha ou perde em uma temporada fica com ele, inclusive a guinada de 6 pontos.
+- Continua igual: até 3 pontos por ano conforme a campanha, e a guinada rara. Os adversários de fora das copas, que não jogam a liga, seguem perto da força original.
+- Vale da próxima virada de temporada em diante, também nas ligas já começadas. Nada muda nos dados salvos.
 
 ## 0.39.0
 
