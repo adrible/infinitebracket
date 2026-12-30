@@ -475,17 +475,6 @@ function accessMarkup(t){
 
 // ---------- Campeão ----------
 function championTeam(t){ return t.teams.find(x=>x.name===t.champion) || {name:t.champion}; }
-// Os troféus são pontos de luz, como em um placar de estádio.
-let trophyDots="";
-function trophyMarkup(){
-  if(!trophyDots) for(let r=0;r<37;r++) for(let c=0;c<40;c++){
-    const x=c*4+(r%2?2:0), y=r*4+2, dx=Math.abs(x-80), w=46-(Math.max(0,y-40)/38)**2*34;
-    const handle=y>=16&&y<=58&&dx>w&&Math.abs(Math.hypot(dx-46,y-34)-20)*2.6<=14;
-    const on=y>=10&&y<=78 ? dx<=w||handle : y<=78 ? false : y<=108 ? dx<=8 : y<=120 ? dx<=24 : y<=142 && dx<=36;
-    if(on) trophyDots+=`<circle cx="${x}" cy="${y}" r="${(1+1.55*(.5-.5*Math.sin((x-52)/19)*(y<78?1:.5))).toFixed(1)}"/>`;
-  }
-  return `<svg class="trophy" viewBox="0 0 160 146" width="196" height="179" role="img" aria-label="Troféu" fill="#FFCB2E">${trophyDots}</svg>`;
-}
 function teamRecord(t,id){
   const r={played:0,lost:0};
   allTournamentMatches(t).filter(m=>m.played).flatMap(m=>m.legs?.length===2?m.legs:[m]).forEach(m=>{
@@ -510,7 +499,7 @@ function championMarkup(t){
     text=b?(gap?`Terminou ${plural(gap,"ponto","pontos")} à frente de ${b.name}.`:`Empatou em pontos com ${b.name} e levou no desempate.`):"";
   }
   if(rec.played && !allTournamentMatches(t).some(m=>onlyAggregate(t,m))) text+=rec.lost?` ${plural(rec.lost,"derrota","derrotas")} em ${plural(rec.played,"jogo","jogos")}.`:` Nenhuma derrota em ${plural(rec.played,"jogo","jogos")}.`;
-  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div>${titleNumber(t)?`<p class="champion-times">${timesText(titleNumber(t))}</p>`:""}</div><div class="champion-body"><div class="champion-cup">${trophyMarkup()}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}</div>`;
+  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div>${titleNumber(t)?`<p class="champion-times">${timesText(titleNumber(t))}</p>`:""}</div><div class="champion-body"><div class="champion-cup">${TROPHY.svg(tournamentTrophy(t),{w:150})}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}</div>`;
 }
 // O nome ocupa a largura da tela, seja curto ou comprido.
 function fitChampionName(root){

@@ -1,4 +1,13 @@
-# Brocket 0.45.0
+# Brocket 0.46.0
+
+## 0.46.0
+
+- Galeria de troféus: cada competição tem a sua taça, desenhada a partir da taça real. Abre pelo botão no fim do Início ou em História, Títulos.
+- Toque em uma taça para ver quem está com ela e os campeões ano a ano. Sem campeão ainda, ela fica apagada.
+- Página do time: a sala de troféus substitui a lista de títulos, com quantas vezes e em que anos.
+- A tela do campeão e a imagem baixada mostram a taça da competição.
+- Uma competição com nome inventado ganha uma taça de liga ou de copa, com a cor tirada do nome.
+- Dados: nada novo é salvo. Os títulos já ganhos aparecem sozinhos. A chave continua `brocket-0-7`.
 
 ## 0.45.0
 
@@ -404,6 +413,8 @@ Os scripts são carregados pelo index.html nesta ordem:
 - `js/edicoes.js`: reabre edições encerradas e guarda as regras da próxima.
 - `js/torneio.js`: tela do torneio (tabela, jogos, mata-mata, campeão), escudos e imagens exportadas.
 - `js/telas-temporada.js`: telas das temporadas.
+- `js/trofeus.js`: o desenho de cada troféu e a escolha de qual usar.
+- `js/telas-trofeus.js`: galeria, página de cada taça e sala de troféus do time.
 - `js/telas-historico.js`: aba Histórico e página do time.
 - `js/telas.js`: as outras telas, os formulários e os botões.
 
