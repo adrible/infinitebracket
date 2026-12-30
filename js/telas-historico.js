@@ -6,7 +6,8 @@ let teamPageName="", teamPageBack="home", teamPageAll=false;
 function teamLink(t,size=22){ return `<span class="team" data-team="${escapeAttr(t.name)}" tabindex="0" role="link">${teamCrest(t,size)}<span class="team-name">${escapeHtml(t.name)}</span></span>`; }
 function openTeam(name){
   const from=document.body.dataset.screen;
-  if(from!=="teamPage" && from!=="duel") teamPageBack=from;
+  // Um time aberto pela taça que veio da página de outro time volta para onde o primeiro voltaria.
+  if(from!=="teamPage" && from!=="duel" && !(from==="trophy" && trophyBack==="teamPage")) teamPageBack=from;
   teamPageName=name; teamPageAll=false;
   go("teamPage");
 }
@@ -23,7 +24,7 @@ function titlesMarkup(s){
   const rows=titlesAll?t.rows:t.rows.slice(0,TITLES_LIMIT);
   const table=t.rows.length?`<table class="standings titles"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th>${split?t.parts.map(p=>`<th scope="col" class="part-name">${escapeHtml(p)}</th>`).join(""):""}<th scope="col">${split?"Total":"Títulos"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.place}</td><th scope="row">${teamLink(known.get(r.name)||namedTeam(r.name))}</th>${split?r.counts.map(n=>`<td>${n}</td>`).join(""):""}<td class="pts">${r.total}</td></tr>`).join("")}</tbody></table>`
     : `<small class="muted">Ninguém ganhou ainda.</small>`;
-  return `<section class="group tall titles-box">${chips}${table}${rows.length<t.rows.length?`<button class="secondary wide" data-titles-all>Ver os ${t.rows.length} times</button>`:""}</section>`;
+  return `<section class="group tall titles-box">${chips}${table}${rows.length<t.rows.length?`<button class="secondary wide" data-titles-all>Ver os ${t.rows.length} times</button>`:""}</section><button class="secondary wide" data-open-trophies>Galeria de troféus</button>`;
 }
 function championsMarkup(s){
   const years=seasonChronicle(s), who=id=>s.teams[id] || s.guests[id];
@@ -153,11 +154,11 @@ function renderTeamPage(){
   const played=h.w+h.d+h.l;
   setHeader(name,known.power?`Força ${known.power}`:"");
   $("#teamPage").innerHTML=`<div class="team-hero">${teamCrest(known,76)}<h2 class="headline">${escapeHtml(titles.length?`${plural(titles.length,"título conquistado","títulos conquistados")}`:h.campaigns.length?"Ainda em busca do primeiro título":"Nenhuma campanha encerrada")}</h2></div>
+  ${titles.length?teamTrophies(byCompetition):""}
   <div class="figures"><div><strong>${h.w}</strong><span>${h.w===1?"vitória":"vitórias"}</span></div><div><strong>${h.d}</strong><span>${h.d===1?"empate":"empates"}</span></div><div><strong>${h.l}</strong><span>${h.l===1?"derrota":"derrotas"}</span></div></div>
   ${rival?`<button class="secondary wide" data-open-duel="${escapeAttr(name)}" data-against="${escapeAttr(rival)}">Comparar com outro time</button>`:""}
   ${leagues.map((s,i)=>ladderMarkup(s,name,i,leagues.length>1)).join("")}
-  <div class="groups">${titles.length?`<section class="group"><h3>Títulos</h3>${Object.entries(byCompetition).sort((a,b)=>b[1].length-a[1].length).map(([c,years])=>`<div class="rank-row"><span class="grow"><span class="team-name">${escapeHtml(c)}</span><small>${escapeHtml(years.join(", "))}</small></span><strong>${years.length}</strong></div>`).join("")}</section>`:""}
-  ${sections.filter(x=>x.rows.length).map(x=>`<section class="group tall"><h3>${escapeHtml(x.title)}</h3>${campaignTable(teamPageAll?x.rows:x.rows.slice(0,LIMIT),!x.plain)}</section>`).join("")}
+  <div class="groups">${sections.filter(x=>x.rows.length).map(x=>`<section class="group tall"><h3>${escapeHtml(x.title)}</h3>${campaignTable(teamPageAll?x.rows:x.rows.slice(0,LIMIT),!x.plain)}</section>`).join("")}
   ${played?`<section class="group"><h3>Marcas</h3>${mark("Maior vitória",game(h.bestWin))}${mark("Maior derrota",game(h.worstLoss))}${mark("Quem mais enfrentou",h.rival&&`${h.rival.name}, ${plural(h.rival.times,"vez","vezes")}`)}${mark("Gols",`${h.gf} feitos, ${h.ga} sofridos`)}</section>`:""}</div>
   ${long&&!teamPageAll?`<button class="secondary wide" data-team-all>Ver todas as campanhas</button>`:""}
   <p class="lead">Conta todas as edições salvas. Em confrontos de ida e volta, a vitória é de quem avançou.</p>`;

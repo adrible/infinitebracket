@@ -23,6 +23,8 @@ function renderSeasons(){
   const screen=document.body.dataset.screen;
   if(screen==="teamPage") renderTeamPage();
   if(screen==="duel") renderDuel();
+  if(screen==="trophies") renderTrophies();
+  if(screen==="trophy") renderTrophy();
   if(screen==="season") renderSeason();
   if(screen==="seasonEnd") renderSeasonEnd();
   if(screen==="seasonPick") renderSeasonPick();

@@ -372,6 +372,23 @@ function seasonTitles(s,until=s.number){
   });
   return counts;
 }
+// Os campeões de uma competição da liga, do mais antigo para o mais novo: [{ label, champion }].
+// Conta o mesmo que seasonTitles; as edições de fora ficam onde aconteceram, entre as temporadas.
+function seasonWinners(s,part){
+  const list=[], who=id=>(s.teams[id]||s.guests[id])?.name, counted=new Set([...s.history.map(h=>h.number),s.number]);
+  seasonChronicle(s).filter(y=>y.number!==s.number).forEach(y=>list.push({at:y.number,label:`${y.number}`,champion:who(y.titles[part]?.champion)}));
+  const now=s.tournaments[part];
+  if(now.status==="finished") list.push({at:s.number,label:`${s.number}`,champion:now.champion});
+  const c=data.competitions.find(x=>x.id===[...s.divisions,...s.cups][part].competitionId), labels=new Map(c?editionLabels(c):[]), own=e=>e.season?.id===s.id && counted.has(e.season.number);
+  (c?.editions||[]).forEach((e,i)=>{ if(!own(e)) list.push({at:(c.editions.slice(i).find(own)?.season.number??Infinity)-.5,label:labels.get(e.id),champion:e.champion}); });
+  return list.filter(x=>x.champion).sort((a,b)=>a.at-b.at || 0).map(({label,champion})=>({label,champion}));
+}
+// Tudo o que vai para a galeria: [{ key, name, items: [{ key, name, trophy, winners }] }], as ligas e depois os outros campeonatos.
+function trophyShelves(){
+  const free=freeCompetitions().filter(c=>c.editions.length).map(c=>{ const labels=new Map(editionLabels(c)); return {key:`c:${c.id}`,name:c.name,trophy:competitionTrophy(c),winners:c.editions.filter(e=>e.champion).map(e=>({label:labels.get(e.id),champion:e.champion}))}; });
+  return [...data.seasons.map(s=>({key:s.id,name:s.name,items:[...s.divisions,...s.cups].map((d,i)=>({key:`s:${s.id}:${i}`,name:d.name,trophy:seasonTrophy(s,i),winners:seasonWinners(s,i)}))})),
+    ...(free.length?[{key:"",name:data.seasons.length?"Outros campeonatos":"Campeonatos",items:free}]:[])];
+}
 // Quantas vezes o campeão deste torneio já ganhou a competição, contando esta. 0: torneio avulso ou sem campeão.
 function titleNumber(t){
   if(!t.champion || t.cfg.saveMode==="single") return 0;

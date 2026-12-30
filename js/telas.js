@@ -39,7 +39,7 @@ function pool(){
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Copa ou torneio","newGame","newGame"], teamPicker:["Selecionar times","create","newGame"], groupBuilder:["Montar grupos","create","newGame"],
-  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonPick:["Liga com temporadas","newGame","newGame"], seasonCreate:["Liga com temporadas","seasonPick","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"],
+  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonPick:["Liga com temporadas","newGame","newGame"], seasonCreate:["Liga com temporadas","seasonPick","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"], trophies:["Galeria de troféus","home","home"], trophy:["Troféu","trophies","home"],
   teams:["Times",null,"teams"], settings:["Ajustes",null,"settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
@@ -55,6 +55,8 @@ function go(screen){
   $("#yearButton").hidden=true; closeYears(); closeMatch(); closeTeamSheet();
   if(screen==="teamPage"){ title=teamPageName; back=teamPageBack; tab=SCREENS[back][2]; }
   if(screen==="duel") tab=SCREENS[teamPageBack][2];
+  if(screen==="trophies") back=trophiesBack;
+  if(screen==="trophy") back=trophyBack;
   $$(".screen").forEach(s=>s.classList.toggle("active",s.id===screen));
   $$(".nav-btn").forEach(b=>{ const on=b.dataset.go===tab; b.classList.toggle("active",on); b.toggleAttribute("aria-current",on); });
   $("#backButton").hidden=!back; $("#backButton").dataset.go=back||"home";
@@ -153,7 +155,7 @@ function renderHome(){
   $("#homeCurrent").innerHTML=now ? continueCard(now) : `<h2 class="headline">Monte seu campeonato e veja quem leva a taça</h2>`;
   const row=x=>`<div class="list-row"><button class="comp" ${x.open}><span class="comp-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.text)}</small></span><span class="comp-side">${x.team?`${teamNameWithCrest(x.team,{size:20})}<small>${x.note}</small>`:""}</span>${CHEVRON}</button>${homeDeleting?x.trash:""}</div>`;
   const list=homeDeleting ? items : rest;
-  $("#homeCompetitions").innerHTML=`${items.length?`<div class="section-title"><h2>${homeDeleting?"Apagar qual?":rest.length?"Outros campeonatos":""}</h2><button class="link" data-home-delete aria-pressed="${homeDeleting}">${homeDeleting?"Pronto":"Apagar"}</button></div>`:""}${list.map(row).join("")}<button class="${items.length?"secondary wide":"big-action"}" data-go="newGame">Criar campeonato</button>`;
+  $("#homeCompetitions").innerHTML=`${items.length?`<div class="section-title"><h2>${homeDeleting?"Apagar qual?":rest.length?"Outros campeonatos":""}</h2><button class="link" data-home-delete aria-pressed="${homeDeleting}">${homeDeleting?"Pronto":"Apagar"}</button></div>`:""}${list.map(row).join("")}<button class="${items.length?"secondary wide":"big-action"}" data-go="newGame">Criar campeonato</button>${data.seasons.length||freeCompetitions().some(c=>c.editions.length)?`<button class="secondary wide" data-open-trophies>Galeria de troféus</button>`:""}`;
 }
 function continueCard(x){
   const side=(t,home)=>`<span class="game-team ${home?"home":""}">${teamCrest(t,30)}<span>${escapeHtml(t.name)}</span></span>`;
