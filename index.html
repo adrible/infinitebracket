@@ -51,71 +51,67 @@
       </section>
 
       <section id="create" class="screen">
-        <button class="big-action quick-generate-top" id="quickGenerateTop">Gerar torneio</button>
+        <div data-create-step="1">
+          <h2>Como vai ser?</h2>
+          <button class="pick" data-format="playoffs"><strong>Mata-mata</strong><span>Perdeu, está fora. O mais rápido.</span></button>
+          <button class="pick" data-format="groups"><strong>Grupos e mata-mata</strong><span>Os melhores de cada grupo seguem para o mata-mata.</span></button>
+          <button class="pick" data-format="league"><strong>Pontos corridos</strong><span>Todos contra todos. Ganha quem somar mais pontos.</span></button>
+          <select id="formatSelect" hidden><option value="playoffs">Mata-mata direto</option><option value="groups">Grupos + mata-mata</option><option value="league">Pontos corridos</option></select>
+          <h2>Ou comece de um pronto</h2>
+          <div id="readyList" class="ready-list"></div>
+        </div>
 
-        <div class="panel create-step">
-          <h3>Modelo</h3>
-          <div class="save-mode save-mode-first">
+        <div data-create-step="2">
+          <h2>Quem joga?</h2>
+          <div class="panel">
+            <label>Quantidade de times<select id="teamCount"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>32</option><option>36</option><option>40</option><option>48</option></select></label>
+            <div class="action-row quick-actions">
+              <button class="chip" id="pickStrongest">Mais fortes</button>
+              <button class="chip" id="pickRandom">Sortear</button>
+              <button class="chip" id="pickBalanced">Equilibrado</button>
+            </div>
+            <div id="selectedTeams" class="selected-crests"></div>
+            <div class="section-title tight"><small id="selectedCount">0/16</small><button class="link" data-go="teamPicker">Escolher um a um</button></div>
+          </div>
+          <div class="section-title"><h3>De onde vêm os times</h3><small id="poolCount">0 disponíveis</small></div>
+          <div id="packList" class="pack-grid"></div>
+        </div>
+
+        <div data-create-step="3">
+          <h2 class="headline" id="createTitle"></h2>
+          <div id="createCrests" class="crest-row"></div>
+          <p class="lead">Já está pronto para começar. Mude só o que quiser.</p>
+          <div class="sum">
+            <div class="sum-row"><span>Nome</span><b id="sum-name"></b><button class="link" data-create-open="name" aria-expanded="false">Mudar</button></div>
+            <div class="panel" data-create-panel="name" hidden>
+              <div class="save-mode save-mode-first">
             <label><input type="radio" name="saveMode" value="single" checked /> <span><strong>Torneio único</strong><small>Simula só este torneio, sem entrar no histórico.</small></span></label>
             <label><input type="radio" name="saveMode" value="history" /> <span><strong>Edição de campeonato</strong><small>Salva como edição e soma nas estatísticas.</small></span></label>
           </div>
-
-          <div id="competitionChoice" class="competition-choice" hidden>
+              <div id="competitionChoice" class="competition-choice" hidden>
             <label>Campeonato<select id="competitionSelect"></select></label>
             <small class="muted">Se a lista estiver vazia, crie um campeonato com várias edições em Criar.</small>
           </div>
-
-          <div class="form-grid">
-            <label id="singleNameField"><span id="singleNameLabel">Nome do torneio</span><input id="championshipName" value="Liga Mundial" placeholder="Ex: Liga Mundial" /></label>
-            <label>Nome da edição<input id="editionName" placeholder="Ex: 2026 ou Edição 1" /></label>
-            <label>Formato<select id="formatSelect"><option value="playoffs">Mata-mata direto</option><option value="groups">Grupos + mata-mata</option><option value="league">Pontos corridos</option></select></label>
-            <label>Quantidade de times<select id="teamCount"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>32</option><option>36</option><option>40</option><option>48</option></select></label>
-          </div>
-
-          <div id="templateSuggestion" class="template-suggestion" hidden>
+              <div class="form-grid">
+                <label id="singleNameField"><span id="singleNameLabel">Nome do torneio</span><input id="championshipName" value="Liga Mundial" placeholder="Ex: Liga Mundial" /></label>
+                <label>Nome da edição<input id="editionName" placeholder="Ex: 2026 ou Edição 1" /></label>
+              </div>
+              <div id="templateSuggestion" class="template-suggestion" hidden>
             <div>
-              <strong id="templateSuggestionTitle">Template encontrado</strong>
+              <strong id="templateSuggestionTitle">Competição conhecida</strong>
               <small id="templateSuggestionText">O Brocket reconheceu este campeonato.</small>
             </div>
             <div class="template-actions">
-              <button class="secondary" id="applyTemplateSuggestion" type="button">Aplicar template</button>
+              <button class="secondary" id="applyTemplateSuggestion" type="button">Usar regras e times prontos</button>
               <button class="primary" id="fetchTemplateOfficialCrests" type="button">Buscar escudos oficiais</button>
             </div>
           </div>
-
-          <div class="rule-group division-rule" data-rule-for="league groups">
-            <h4>Divisão</h4>
-            <div class="form-grid">
-              <label>Divisão<input id="divisionName" placeholder="Ex: Série A ou Principal" /></label>
-              <label>Tipo da divisão<select id="divisionTier"><option value="top" selected>Divisão máxima</option><option value="middle">Divisão intermediária</option><option value="bottom">Última divisão</option><option value="none">Sem divisão</option></select></label>
-              <label>Promovidos<select id="promotedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
-              <label>Rebaixados<select id="relegatedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
             </div>
-            <small class="muted">A divisão máxima não tem promovidos. A última não tem rebaixados.</small>
-          </div>
-
-        </div>
-
-        <div class="panel create-step">
-          <div class="section-title tight"><div><h3>Escolha dos times</h3></div><small id="poolCount">0 disponíveis</small></div>
-          <div id="packList" class="pack-grid"></div>
-
-          <div class="section-title tight"><h3>Montagem rápida</h3><small id="selectedCount">0/16</small></div>
-          <div class="action-row quick-actions">
-            <button class="secondary" id="pickStrongest">Mais fortes</button>
-            <button class="secondary" id="pickRandom">Sortear</button>
-            <button class="secondary" id="pickBalanced">Equilibrado</button>
-            <button class="secondary" data-go="teamPicker">Selecionar times</button>
-            <button class="secondary" data-go="groupBuilder">Montar grupos</button>
-          </div>
-
-          <div id="selectedTeams" class="team-list compact selected-summary"></div>
-        </div>
-
-        <div class="panel rules-panel create-step">
-          <div class="section-title tight"><div><h3>Regras do modelo</h3></div><small id="ruleHint">ajustadas pelo modelo</small></div>
-
-          <div class="rule-group" data-rule-for="all">
+            <div class="sum-row"><span>Formato</span><b id="sum-format"></b><button class="link" data-create-go="1">Mudar</button></div>
+            <div class="sum-row"><span>Times</span><b id="sum-teams"></b><button class="link" data-create-go="2">Mudar</button></div>
+            <div class="sum-row"><span>Regras</span><b id="sum-rules"></b><button class="link" data-create-open="rules" aria-expanded="false">Mudar</button></div>
+            <div class="panel rules-panel" data-create-panel="rules" hidden>
+              <div class="rule-group" data-rule-for="all">
             <h4>Realismo</h4>
             <div class="form-grid">
               <label>Chance de zebra<select id="upsetLevel"><option value="low">Baixa</option><option value="medium" selected>Média</option><option value="high">Alta</option><option value="chaos">Caótica</option></select></label>
@@ -167,14 +163,23 @@
               </select></label>
             </div>
           </div>
-        </div>
-
-        <div class="panel create-step">
-          <div class="section-title tight"><div><h3>Sorteio</h3></div><button class="link" id="reshufflePreview">Sortear de novo</button></div>
+              <div class="rule-group division-rule" data-rule-for="league groups">
+            <h4>Divisão</h4>
+            <div class="form-grid">
+              <label>Divisão<input id="divisionName" placeholder="Ex: Série A ou Principal" /></label>
+              <label>Tipo da divisão<select id="divisionTier"><option value="top" selected>Divisão máxima</option><option value="middle">Divisão intermediária</option><option value="bottom">Última divisão</option><option value="none">Sem divisão</option></select></label>
+              <label>Promovidos<select id="promotedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
+              <label>Rebaixados<select id="relegatedCount"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
+            </div>
+            <small class="muted">A divisão máxima não tem promovidos. A última não tem rebaixados.</small>
+          </div>
+            </div>
+          </div>
+          <div class="section-title"><h3>Sorteio</h3><button class="link" id="reshufflePreview">Sortear de novo</button></div>
           <div id="drawPreview" class="draw-preview"></div>
+          <button class="secondary wide" id="openGroupBuilder" data-go="groupBuilder">Montar os grupos à mão</button>
         </div>
-
-        <button class="big-action" id="generateTournament">Gerar torneio</button>
+        <div class="dock" id="createDock"><button class="primary" id="createNext">Continuar</button></div>
       </section>
 
       <section id="teamPicker" class="screen">
@@ -220,6 +225,7 @@
         <div id="tournamentDock" class="dock"></div>
       </section>
 
+      <section id="seasonPick" class="screen"></section>
       <section id="seasonCreate" class="screen"></section>
       <section id="season" class="screen"></section>
       <section id="seasonCups" class="screen"></section>
@@ -263,20 +269,24 @@
           <div class="action-row">
             <button class="primary" id="exportBackup">Salvar backup</button>
             <button class="secondary" id="openBackup">Abrir backup</button>
+            <button class="secondary" id="showRecovery" hidden>Ver dados recuperados</button>
           </div>
           <input id="backupFile" type="file" accept=".json,.txt,application/json,text/plain" aria-label="Arquivo de backup" hidden />
           <small id="backupStatus" class="muted"></small>
-          <h4>Backup em texto</h4>
-          <div class="action-row">
-            <button class="secondary" id="showBackupText">Mostrar texto</button>
-            <button class="secondary" id="importBackup">Importar texto</button>
-            <button class="secondary" id="showRecovery" hidden>Ver dados recuperados</button>
-          </div>
-          <textarea id="backupBox" class="backup-box" aria-label="Texto do backup" placeholder="O texto do backup aparece aqui. Para importar, cole o texto aqui."></textarea>
         </div>
         <div class="panel">
           <h3>Uso sem internet</h3>
           <p id="offlineStatus" class="muted" role="status"></p>
+        </div>
+        <details class="advanced" id="advanced">
+          <summary><span><strong>Avançado</strong><small>Backup em texto, importar campeonatos e escudos do Football-data.org</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+        <div class="panel">
+          <h3>Backup em texto</h3>
+          <div class="action-row">
+            <button class="secondary" id="showBackupText">Mostrar texto</button>
+            <button class="secondary" id="importBackup">Importar texto</button>
+          </div>
+          <textarea id="backupBox" class="backup-box" aria-label="Texto do backup" placeholder="O texto do backup aparece aqui. Para importar, cole o texto aqui."></textarea>
         </div>
         <div class="panel football-data-panel">
           <h3>Football-data.org</h3>
@@ -302,6 +312,7 @@
           </div>
           <textarea id="championshipImportBox" class="backup-box" placeholder='{"competitions":[{"name":"Champions"}],"packs":[{"name":"Champions","teams":[{"name":"Liverpool","power":88,"short":"LIV","crest":"https://..."}]}],"crests":{"Liverpool":"https://..."}}'></textarea>
         </div>
+        </details>
         <div class="danger-zone">
           <strong>Zona de perigo</strong>
           <small>Apaga todos os campeonatos, torneio atual, times e pacotes personalizados deste navegador.</small>
