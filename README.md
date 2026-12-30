@@ -1,4 +1,11 @@
-# Brocket 0.35.0
+# Brocket 0.36.0
+
+## O que mudou na 0.36.0
+
+- Resumo da liga com mais detalhes: cada divisão mostra o começo da tabela (os do mata-mata, ou os 4 primeiros, mais o seu time quando está fora deles), e cada competição abre os jogos da última rodada ali mesmo.
+- O seu time mostra vitórias, empates, derrotas, gols e os últimos 5 jogos na divisão.
+- "Se acabasse hoje" já vem aberto. Competições encerradas mostram a final e a tabela, também nas temporadas passadas.
+- Nada muda nos dados salvos.
 
 ## 0.35.0
 
