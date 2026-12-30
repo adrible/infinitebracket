@@ -1,4 +1,10 @@
-# Brocket 0.44.0
+# Brocket 0.45.0
+
+## 0.45.0
+
+- Tela de abertura: ao abrir o Brocket, as placas do placar giram, a de cima caindo sobre a de baixo, até formar BROCKET. Tem as cores do ícone e dura menos de 2 segundos, com o site abrindo por baixo.
+- Um toque pula a abertura. Com "Reduzir movimento" ligado no aparelho, ela não aparece.
+- Nada muda nos dados salvos.
 
 ## 0.44.0
 
