@@ -1,4 +1,11 @@
-# Brocket 0.46.0
+# Brocket 0.47.0
+
+## 0.47.0
+
+- Melhor campanha: nas divisões em que o mata-mata decide o título, quem termina a primeira fase em 1º lugar agora aparece ao lado do campeão. Está no Resumo, na tela do campeão e na imagem baixada, na virada de temporada, em História (Temporadas e Títulos) e na página do time.
+- Ela conta separado e não soma nos títulos. Vale desde o fim da primeira fase, antes de sair o campeão.
+- Na disputa de acesso, a lista com a média das colocações passa a se chamar "Campanhas na disputa", para não confundir com esta.
+- Dados: nada novo é salvo. As temporadas já encerradas aparecem sozinhas. A chave continua `brocket-0-7`.
 
 ## 0.46.0
 

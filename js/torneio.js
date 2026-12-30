@@ -462,7 +462,7 @@ function bracketMarkup(t,inLeague=false){
 const knockoutPlaceName=n=>n===1?"campeão":n===2?"vice":`${n}º`;
 function accessCampaigns(t){
   const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${c.league}º na primeira fase${c.knockout===null?"":`, ${knockoutPlaceName(c.knockout)} no mata-mata`}</small></span><strong>${String(c.average).replace(".",",")}</strong></div>`).join("");
-  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média das colocações nas duas fases, e a menor é a melhor. Quem cai na semifinal conta como 3º, e nas quartas como 5º. Na média igual, vale a posição na tabela.</p></section>`;
+  return `<section class="group"><h3>Campanhas na disputa</h3>${rows}<p class="lead">Conta a média das colocações nas duas fases, e a menor é a melhor. Quem cai na semifinal conta como 3º, e nas quartas como 5º. Na média igual, vale a posição na tabela.</p></section>`;
 }
 function accessMarkup(t){
   const up=promotedIds(t), who=id=>t.teams.find(x=>x.id===id), leader=t.league.table[0].id, champion=championTeam({...t,champion:playedFinal(t)?.winner.name||t.champion}).id;
@@ -474,6 +474,11 @@ function accessMarkup(t){
 }
 
 // ---------- Campeão ----------
+// O líder da primeira fase, quando o campeão sai do mata-mata.
+function bestCampaignMarkup(t){
+  const x=bestCampaign(t); if(!x) return "";
+  return `<div class="best-campaign"><small>Melhor campanha da primeira fase</small><div class="rank-row">${teamLink(x,28)}<strong>${plural(x.pts,"ponto","pontos")}</strong></div></div>`;
+}
 function championTeam(t){ return t.teams.find(x=>x.name===t.champion) || {name:t.champion}; }
 function teamRecord(t,id){
   const r={played:0,lost:0};
@@ -499,7 +504,7 @@ function championMarkup(t){
     text=b?(gap?`Terminou ${plural(gap,"ponto","pontos")} à frente de ${b.name}.`:`Empatou em pontos com ${b.name} e levou no desempate.`):"";
   }
   if(rec.played && !allTournamentMatches(t).some(m=>onlyAggregate(t,m))) text+=rec.lost?` ${plural(rec.lost,"derrota","derrotas")} em ${plural(rec.played,"jogo","jogos")}.`:` Nenhuma derrota em ${plural(rec.played,"jogo","jogos")}.`;
-  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div>${titleNumber(t)?`<p class="champion-times">${timesText(titleNumber(t))}</p>`:""}</div><div class="champion-body"><div class="champion-cup">${TROPHY.svg(tournamentTrophy(t),{w:150})}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}</div>`;
+  return `<div class="champion"><div class="champion-title"><h2 class="champion-name">${escapeHtml(t.champion)}</h2><div class="flaps" role="img" aria-label="Campeão">${[..."CAMPEÃO"].map(x=>`<b class="tile flap">${x}</b>`).join("")}</div>${titleNumber(t)?`<p class="champion-times">${timesText(titleNumber(t))}</p>`:""}</div><div class="champion-body"><div class="champion-cup">${TROPHY.svg(tournamentTrophy(t),{w:150})}</div><div class="champion-text">${teamCrest(champ,70)}<p>${escapeHtml(text)}</p></div></div>${path.length?`<div class="champion-path">${path.map(([a,b,c])=>`<div><small>${escapeHtml(a)}</small><strong>${escapeHtml(b)}</strong><span>${escapeHtml(c)}</span></div>`).join("")}</div>`:""}${bestCampaignMarkup(t)}</div>`;
 }
 // O nome ocupa a largura da tela, seja curto ou comprido.
 function fitChampionName(root){

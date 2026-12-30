@@ -24,15 +24,20 @@ function titlesMarkup(s){
   const rows=titlesAll?t.rows:t.rows.slice(0,TITLES_LIMIT);
   const table=t.rows.length?`<table class="standings titles"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th>${split?t.parts.map(p=>`<th scope="col" class="part-name">${escapeHtml(p)}</th>`).join(""):""}<th scope="col">${split?"Total":"Títulos"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.place}</td><th scope="row">${teamLink(known.get(r.name)||namedTeam(r.name))}</th>${split?r.counts.map(n=>`<td>${n}</td>`).join(""):""}<td class="pts">${r.total}</td></tr>`).join("")}</tbody></table>`
     : `<small class="muted">Ninguém ganhou ainda.</small>`;
-  return `<section class="group tall titles-box">${chips}${table}${rows.length<t.rows.length?`<button class="secondary wide" data-titles-all>Ver os ${t.rows.length} times</button>`:""}</section><button class="secondary wide" data-open-trophies>Galeria de troféus</button>`;
+  return `<section class="group tall titles-box">${chips}${table}${rows.length<t.rows.length?`<button class="secondary wide" data-titles-all>Ver os ${t.rows.length} times</button>`:""}</section>${campaignsMarkup(s,tables.indexOf(t))}<button class="secondary wide" data-open-trophies>Galeria de troféus</button>`;
+}
+// Quem mais terminou a primeira fase em 1º, só nas divisões em que o mata-mata decide o título.
+function campaignsMarkup(s,part){
+  const rows=bestCampaignTable(s,part); if(!rows.length) return "";
+  return `<section class="group"><h3>Melhores campanhas</h3>${rows.slice(0,TITLES_LIMIT).map(r=>`<div class="rank-row"><span class="grow">${teamLink(knownTeam(r.name))}<small>${escapeHtml(r.years.join(", "))}</small></span><strong>${r.years.length}</strong></div>`).join("")}<p class="lead">Quem terminou a primeira fase em 1º lugar. Não conta como título.</p></section>`;
 }
 function championsMarkup(s){
   const years=seasonChronicle(s), who=id=>s.teams[id] || s.guests[id];
   if(!years.length) return `<div class="empty-card"><strong>Nenhuma temporada encerrada</strong><small>Os campeões aparecem aqui quando todas as competições do ano terminarem.</small></div>`;
   const names=list=>list.map(m=>escapeHtml(who(m.id)?.name||"")).filter(Boolean).join(", ");
   return `<div class="groups">${years.map(y=>`<section class="group year"><div class="group-head"><h3>Temporada ${y.number}</h3><button class="link" data-season-year="${y.number}">Ver tudo</button></div>${y.titles.map(t=>{
-    const x=who(t.champion), vice=who(t.runnerUp);
-    return x?`<div class="year-line"><small>${escapeHtml(t.name)}</small><div>${teamLink(x,24)}${vice?`<small class="vice">vice: ${escapeHtml(vice.name)}</small>`:""}</div></div>`:"";
+    const x=who(t.champion), vice=who(t.runnerUp), best=who(t.best);
+    return x?`<div class="year-line"><small>${escapeHtml(t.name)}</small><div>${teamLink(x,24)}${vice?`<small class="vice">vice: ${escapeHtml(vice.name)}</small>`:""}${best?`<small class="vice">melhor campanha: ${escapeHtml(best.name)}</small>`:""}</div></div>`:"";
   }).join("")}${s.divisions.slice(0,-1).map((d,i)=>{
     const up=y.moves.filter(m=>m.to===i && m.from>i), down=y.moves.filter(m=>m.from===i && m.to>i);
     return up.length+down.length?`<div class="year-line"><small>Entre a ${i+1}ª e a ${i+2}ª</small><div>${up.length?`<small class="moved"><b class="delta up">Subiram:</b> ${names(up)}</small>`:""}${down.length?`<small class="moved"><b class="delta down">Caíram:</b> ${names(down)}</small>`:""}</div></div>`:"";
@@ -148,6 +153,9 @@ function renderTeamPage(){
   if(rest.length) sections.push({title:leagues.length?"Outros campeonatos":"Campanhas",rows:rest,plain:true});
   const byCompetition={};
   titles.forEach(c=>{ (byCompetition[c.competition] ||= []).push(c.season?c.season.number:c.label.replace(/^Temporada /,"")); });
+  const best={};
+  h.campaigns.filter(c=>c.best).forEach(c=>{ (best[c.competition] ||= []).push(c.season?c.season.number:c.label); });
+  const bestIn=Object.entries(best);
   const LIMIT=10, long=sections.some(x=>x.rows.length>LIMIT);
   const mark=(label,text)=>text?`<div class="rank-row"><span>${label}</span><small>${escapeHtml(text)}</small></div>`:"";
   const game=x=>x && `${x.own} a ${x.other} ${x.own>x.other?"em cima de":"para"} ${x.rival}`;
@@ -159,7 +167,7 @@ function renderTeamPage(){
   ${rival?`<button class="secondary wide" data-open-duel="${escapeAttr(name)}" data-against="${escapeAttr(rival)}">Comparar com outro time</button>`:""}
   ${leagues.map((s,i)=>ladderMarkup(s,name,i,leagues.length>1)).join("")}
   <div class="groups">${sections.filter(x=>x.rows.length).map(x=>`<section class="group tall"><h3>${escapeHtml(x.title)}</h3>${campaignTable(teamPageAll?x.rows:x.rows.slice(0,LIMIT),!x.plain)}</section>`).join("")}
-  ${played?`<section class="group"><h3>Marcas</h3>${mark("Maior vitória",game(h.bestWin))}${mark("Maior derrota",game(h.worstLoss))}${mark("Quem mais enfrentou",h.rival&&`${h.rival.name}, ${plural(h.rival.times,"vez","vezes")}`)}${mark("Gols",`${h.gf} feitos, ${h.ga} sofridos`)}</section>`:""}</div>
+  ${played?`<section class="group"><h3>Marcas</h3>${bestIn.map(([where,years])=>mark("Melhor campanha",`${where}: ${years.join(", ")}`)).join("")}${mark("Maior vitória",game(h.bestWin))}${mark("Maior derrota",game(h.worstLoss))}${mark("Quem mais enfrentou",h.rival&&`${h.rival.name}, ${plural(h.rival.times,"vez","vezes")}`)}${mark("Gols",`${h.gf} feitos, ${h.ga} sofridos`)}</section>`:""}</div>
   ${long&&!teamPageAll?`<button class="secondary wide" data-team-all>Ver todas as campanhas</button>`:""}
   <p class="lead">Conta todas as edições salvas. Em confrontos de ida e volta, a vitória é de quem avançou.</p>`;
 }

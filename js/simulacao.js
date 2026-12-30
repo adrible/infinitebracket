@@ -226,6 +226,8 @@ function advanceIfNeeded(t){
 // cfg.leagueQualifiers: quantos passam da tabela para o mata-mata. Sem ele, o líder da tabela é o campeão.
 // Em uma divisão com acesso sobem o líder da tabela, o campeão e quem vencer a disputa (t.access), até completar cfg.promotedCount.
 function leagueQualified(t){ return t.league.table.slice(0,t.cfg.leagueQualifiers).map(x=>t.teams.find(y=>y.id===x.id)); }
+// A melhor campanha: quem terminou em 1º na tabela que leva ao mata-mata. Não é o título. null: a primeira fase não acabou, ou o líder já é o campeão.
+function bestCampaign(t){ return t?.league && t.cfg.leagueQualifiers && (t.archived || t.status==="finished" || t.currentStage!=="league") ? t.league.table[0]||null : null; }
 function leaguePlace(t,id){ return t.league.table.findIndex(x=>x.id===id); }
 // Em ida e volta, a melhor campanha da tabela joga a segunda partida em casa.
 function knockoutMatch(t,a,b,stage){
