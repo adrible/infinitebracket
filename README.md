@@ -1,6 +1,6 @@
-# Brocket 0.45.0
+# Brocket 0.46.0
 
-## 0.45.0
+## 0.46.0
 
 - Galeria de troféus: cada competição tem a sua taça, desenhada a partir da taça real. Abre pelo botão no fim do Início ou em História, Títulos.
 - Toque em uma taça para ver quem está com ela e os campeões ano a ano. Sem campeão ainda, ela fica apagada.
@@ -8,6 +8,12 @@
 - A tela do campeão e a imagem baixada mostram a taça da competição.
 - Uma competição com nome inventado ganha uma taça de liga ou de copa, com a cor tirada do nome.
 - Dados: nada novo é salvo. Os títulos já ganhos aparecem sozinhos. A chave continua `brocket-0-7`.
+
+## 0.45.0
+
+- Tela de abertura: ao abrir o Brocket, as placas do placar giram, a de cima caindo sobre a de baixo, até formar BROCKET. Tem as cores do ícone e dura menos de 2 segundos, com o site abrindo por baixo.
+- Um toque pula a abertura. Com "Reduzir movimento" ligado no aparelho, ela não aparece.
+- Nada muda nos dados salvos.
 
 ## 0.44.0
 
