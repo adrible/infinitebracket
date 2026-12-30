@@ -279,6 +279,18 @@ small{font-size:13px;color:var(--mute)}
 .comp>.icon{grid-column:3}
 .comp-extra{grid-column:1/-1;padding-top:3px}
 .comp[aria-expanded="true"]>.icon{transform:rotate(90deg)}
+.comp-block{padding-bottom:18px}
+.comp-block .standings{margin-top:2px}
+.round-games{min-height:44px;font-size:15px}
+.round-name{display:block;padding:8px 0 2px}
+.my-numbers{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:6px;padding:10px 0 8px;border-top:1px solid var(--line)}
+.my-numbers b{display:block;font:700 26px/1 var(--display)}
+.my-numbers small{font-size:13px}
+.my-form{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;border-top:1px solid var(--line)}
+.my-form>div{display:flex;gap:4px}
+.my-form .tile{width:26px;height:28px;font-size:18px}
+.my-form .won{color:var(--amber)}
+.my-form .lost{color:var(--mute)}
 
 /* Escolher a temporada ou edição */
 .years{display:grid}

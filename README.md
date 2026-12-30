@@ -1,12 +1,19 @@
-# Brocket 0.36.0
+# Brocket 0.37.0
 
-## 0.36.0
+## 0.37.0
 
 - Guinada de força: ao fim de cada temporada, cada time tem 3% de chance de ganhar ou perder 6 pontos de força de uma vez, seja qual for a campanha. Subir e cair têm a mesma chance. Os outros continuam mudando até 3 pontos.
 - Depois de uma guinada, a força volta aos poucos para perto da original, como já acontecia.
 - O fim da temporada marca a guinada nas listas de quem mais ganhou e mais perdeu força.
 - Ligas com força fixa não têm guinada, e os adversários de fora das copas também não.
 - Dados: nada novo é salvo. A chave continua `brocket-0-7`.
+
+## O que mudou na 0.36.0
+
+- Resumo da liga com mais detalhes: cada divisão mostra o começo da tabela (os do mata-mata, ou os 4 primeiros, mais o seu time quando está fora deles), e cada competição abre os jogos da última rodada ali mesmo.
+- O seu time mostra vitórias, empates, derrotas, gols e os últimos 5 jogos na divisão.
+- "Se acabasse hoje" já vem aberto. Competições encerradas mostram a final e a tabela, também nas temporadas passadas.
+- Nada muda nos dados salvos.
 
 ## 0.35.0
 
