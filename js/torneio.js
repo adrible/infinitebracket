@@ -298,7 +298,7 @@ function standings(rows,tagOf,{delta=true,forms=null,mine=null,places=null,live=
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
 function legend(tags,names={},forms=null){
   const used=[...new Set(tags)].filter(Boolean);
-  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms&&[...forms.values()].some(formMark)?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}</div>`;
+  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}</div>`;
 }
 function leagueRows(t){ return t.league.table?.length ? t.league.table : t.league.teams; }
 // Nas temporadas, a tabela também marca quem está ficando com vaga na copa continental.
@@ -343,10 +343,11 @@ function matchTag(m){
 function sideState(m,side){ return !m.played ? "" : m.winner ? (m.winner.id===m[side].id?"won":"lost") : "drew"; }
 function gameRow(m){
   const side=(s)=>`<span class="game-team ${s} ${sideState(m,s)}">${teamCrest(m[s],22)}<span>${escapeHtml(m[s].name)}</span></span>`;
-  const tag=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
-  return `<div class="game ${m.archived?"closed":""}"${m.id?` data-sheet-game="${m.id}"`:""}>${side("home")}${m.played
+  // "Clássico" vai dentro do botão ou embaixo do placar: assim a linha tem sempre a mesma altura e a tela não pula entre rodadas.
+  const derby=isDerby(m.home,m.away), tag=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
+  return `<div class="game ${m.archived?"closed":""}${derby?" is-derby":""}"${m.id?` data-sheet-game="${m.id}"`:""}>${side("home")}${m.played
     ? `<span class="game-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>`
-    : `<button class="game-play" data-sim="${m.id}">Jogar</button>`}${side("away")}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag||(!m.allowDraw&&!m.archived)?`<small class="game-tag">${tag||"&nbsp;"}</small>`:""}${m.id?`<button class="sr" data-open-match="${m.id}">Ver a partida de ${escapeHtml(m.home.name)} e ${escapeHtml(m.away.name)}</button>`:""}</div>`;
+    : `<button class="game-play" data-sim="${m.id}">Jogar${derby?`<small>Clássico</small>`:""}</button>`}${side("away")}${derby&&m.played?`<span class="sr">Clássico</span>`:""}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag||(!m.allowDraw&&!m.archived)?`<small class="game-tag">${tag||"&nbsp;"}</small>`:""}${m.id?`<button class="sr" data-open-match="${m.id}">Ver a partida de ${escapeHtml(m.home.name)} e ${escapeHtml(m.away.name)}</button>`:""}</div>`;
 }
 // Tudo o que se joga, na ordem: as rodadas, as fases do mata-mata e a disputa de acesso.
 function gameSteps(t){
@@ -458,10 +459,10 @@ function bracketMarkup(t,inLeague=false){
 }
 
 // ---------- Disputa de acesso ----------
-const percent=x=>`${Math.round(x*100)}%`;
+const knockoutPlaceName=n=>n===1?"campeão":n===2?"vice":`${n}º`;
 function accessCampaigns(t){
-  const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${percent(c.league)} na primeira fase${c.knockout===null?"":` e ${percent(c.knockout)} no mata-mata`}</small></span><strong>${percent(c.average)}</strong></div>`).join("");
-  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média dos pontos ganhos, em porcentagem, nas duas fases. Na média igual, vale a posição na tabela.</p></section>`;
+  const rows=rankAccess(t,accessEntrants(t)).map(c=>`<div class="rank-row"><span class="grow">${teamLink(t.teams.find(x=>x.id===c.id))}<small>${c.league}º na primeira fase${c.knockout===null?"":`, ${knockoutPlaceName(c.knockout)} no mata-mata`}</small></span><strong>${String(c.average).replace(".",",")}</strong></div>`).join("");
+  return `<section class="group"><h3>Melhor campanha</h3>${rows}<p class="lead">É a média das colocações nas duas fases, e a menor é a melhor. Quem cai na semifinal conta como 3º, e nas quartas como 5º. Na média igual, vale a posição na tabela.</p></section>`;
 }
 function accessMarkup(t){
   const up=promotedIds(t), who=id=>t.teams.find(x=>x.id===id), leader=t.league.table[0].id, champion=championTeam({...t,champion:playedFinal(t)?.winner.name||t.champion}).id;
@@ -472,7 +473,6 @@ function accessMarkup(t){
   <p class="lead">Jogam a disputa os times do 2º ao 4º lugar da primeira fase e do mata-mata, menos quem já subiu. Jogo único, na casa da melhor campanha.</p>`;
 }
 
-// ---------- Ficha da partida ----------
 // ---------- Campeão ----------
 function championTeam(t){ return t.teams.find(x=>x.name===t.champion) || {name:t.champion}; }
 // Os troféus são pontos de luz, como em um placar de estádio.

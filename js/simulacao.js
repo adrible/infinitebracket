@@ -252,19 +252,19 @@ function startAccess(t){
   addAccessRound(t,accessEntrants(t));
   return true;
 }
-// Parte dos pontos possíveis que o time ganhou nas partidas, de 0 a 1. Ida e volta são dois jogos, e decisão nos pênaltis é empate. null: não jogou.
-function pointsShare(t,matches,id){
-  const games=matches.filter(m=>hasScore(m) && (m.home.id===id || m.away.id===id)).flatMap(m=>gamesOf(t,m));
-  const won=games.reduce((sum,g)=>{ const gap=(g.homeGoals-g.awayGoals)*(g.home.id===id?1:-1); return sum+(gap>0?3:gap?0:1); },0);
-  return games.length ? won/(3*games.length) : null;
+// Colocação no mata-mata: campeão 1, vice 2, semifinal 3, quartas 5. Quem cai na mesma fase divide a colocação. null: não jogou.
+function knockoutPlace(t,id){
+  if(playedFinal(t)?.winner.id===id) return 1;
+  const out=t.knockout.find(r=>r.matches.some(m=>m.loser?.id===id));
+  return out ? out.matches.length+(out.byes?.length||0)+1 : null;
 }
-// Campanha para a disputa de acesso: média do aproveitamento na primeira fase e no mata-mata.
+// Campanha para a disputa de acesso: média das colocações na primeira fase e no mata-mata. Quanto menor, melhor.
 function accessCampaign(t,id){
-  const league=pointsShare(t,t.league.rounds.flatMap(r=>r.matches),id)||0, knockout=pointsShare(t,t.knockout.flatMap(r=>r.matches),id);
-  return {id,league,knockout,average:knockout===null ? league : (league+knockout)/2};
+  const league=leaguePlace(t,id)+1, knockout=knockoutPlace(t,id);
+  return {id,league,knockout,average:(league+(knockout??league))/2};
 }
 // Da melhor para a pior. Na média igual, vale a posição na tabela.
-function rankAccess(t,ids){ return ids.map(id=>accessCampaign(t,id)).sort((a,b)=>Math.abs(b.average-a.average)>1e-9 ? b.average-a.average : leaguePlace(t,a.id)-leaguePlace(t,b.id)); }
+function rankAccess(t,ids){ return ids.map(id=>accessCampaign(t,id)).sort((a,b)=>a.average-b.average || a.league-b.league); }
 // A cada fase, a melhor campanha pega a pior e joga em casa. Se a chave não fecha, os melhores esperam.
 function addAccessRound(t,ids){
   const teams=rankAccess(t,[...ids]).map(c=>t.teams.find(x=>x.id===c.id)), {byes,prelim}=splitPreliminary(teams);
@@ -492,10 +492,27 @@ function matchBoosts(t){
 }
 function formMark(value){ return value>=FORM_MARK ? "good" : value<=-FORM_MARK ? "bad" : ""; }
 
+// Clássicos: rivalidades conhecidas, pelo nome do time. Em cada grupo, todos são rivais de todos.
+// Nos clássicos de verdade, jogar em casa ajuda um terço a menos e saem menos gols. O favorito pesa quase igual.
+const DERBY_EDGE=HOME_EDGE*2/3, DERBY_GOALS=.94;
+const DERBIES=`Flamengo/Fluminense/Vasco/Botafogo; Corinthians/Palmeiras/São Paulo/Santos; Grêmio/Internacional; Atlético-MG/Cruzeiro/América-MG; Athletico-PR/Coritiba; Bahia/Vitória; Ceará/Fortaleza;
+Sport/Náutico/Santa Cruz; Goiás/Vila Nova/Atlético-GO; Avaí/Figueirense; Remo/Paysandu; Guarani/Ponte Preta; CRB/CSA; ABC/América-RN; Juventude/Caxias;
+Arsenal/Tottenham/Chelsea; Liverpool/Everton; Liverpool/Manchester United; Manchester United/Manchester City; Manchester United/Leeds United; Newcastle/Sunderland; Chelsea/Fulham; Fulham/Brentford; Brighton/Crystal Palace;
+Real Madrid/Barcelona; Real Madrid/Atlético de Madrid; Barcelona/Espanyol; Sevilla/Betis; Athletic Bilbao/Real Sociedad; Valencia/Levante; Celta de Vigo/Deportivo La Coruña;
+Milan/Inter de Milão; Juventus/Inter de Milão; Juventus/Torino; Roma/Lazio;
+Borussia Dortmund/Schalke 04; Borussia Dortmund/Bayern München; Hamburgo/Werder Bremen; Colônia/Borussia Mönchengladbach; Colônia/Bayer Leverkusen;
+PSG/Marseille; PSG/Paris FC; Lille/Lens; Nice/Monaco; Benfica/Porto/Sporting; Ajax/Feyenoord/PSV; Celtic/Rangers; Galatasaray/Fenerbahçe;
+Boca Juniors/River Plate; Independiente/Racing; Peñarol/Nacional-URU; Colo-Colo/Universidad de Chile; Olimpia/Cerro Porteño; Atlético Nacional/Millonarios; Universitario/Sporting Cristal;
+América-MEX/Chivas; América-MEX/Cruz Azul; Monterrey/Tigres; Saprissa/Alajuelense; Al Ahly/Zamalek; Wydad Casablanca/Raja Casablanca; Simba SC/Young Africans; Al Hilal/Al Nassr; Al Ittihad/Al Ahli; Ulsan HD/Jeonbuk Hyundai;
+Brasil/Argentina; Argentina/Uruguai; Brasil/Uruguai; Inglaterra/Escócia; Inglaterra/Alemanha; Holanda/Alemanha; Holanda/Bélgica; Espanha/Portugal; Estados Unidos/México; Japão/Coreia do Sul`.split(";").map(g=>g.trim().split("/"));
+const derbyRivals=new Map();
+DERBIES.forEach(g=>g.forEach(x=>derbyRivals.set(x,new Set([...(derbyRivals.get(x)||[]),...g.filter(y=>y!==x)]))));
+function isDerby(a,b){ return !!derbyRivals.get(a?.name)?.has(b?.name); }
+
 // Gols esperados de cada lado. context: { neutral, form }, form é o mapa de matchBoosts.
 function expectedGoals(a,b,c,{neutral=false,form}={}){
-  const w=upsetLevel(c).weight, edge=neutral?0:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
-  const goals=(attack,defense,extra)=>scoreLevel(c).goals*Math.exp(w*(attack-defense)+extra);
+  const w=upsetLevel(c).weight, derby=isDerby(a,b), edge=neutral?0:derby?DERBY_EDGE:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
+  const base=scoreLevel(c).goals*(derby?DERBY_GOALS:1), goals=(attack,defense,extra)=>base*Math.exp(w*(attack-defense)+extra);
   return {home:goals(teamAttack(a),teamDefense(b),w*phase+edge),away:goals(teamAttack(b),teamDefense(a),-w*phase-edge)};
 }
 function gaussian(){ return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()); }
@@ -743,8 +760,6 @@ function applyManualResult(t,id,input){
       reopenTournament(t);
     }
     if(t.access && m.winner.id!==oldWinnerId){ dropAccess(); reopenTournament(t); }
-    // O placar muda a média: a disputa que ainda não começou é montada de novo.
-    else if(t.access && !playedLater(t.access)) startAccess(t);
   }
   advanceIfNeeded(t);
   applyPositionDeltas(t,before);

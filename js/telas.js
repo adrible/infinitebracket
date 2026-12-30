@@ -61,7 +61,7 @@ function go(screen){
   setHeader(title,"");
   document.body.dataset.screen=screen;
   rememberOpen(screen);
-  window.scrollTo(0,0);
+  freeScroll(); window.scrollTo(0,0);
   renderAll();
 }
 
@@ -859,8 +859,25 @@ function toast(text){
 function commitTournament(t){
   saveEdition(t);
   save();
-  if(document.body.dataset.screen==="season") renderSeason();
-  renderTournament();
+  keepScroll(()=>{ if(document.body.dataset.screen==="season") renderSeason(); renderTournament(); });
+}
+// Redesenha depois de jogar sem a tela sair da altura em que a pessoa está.
+// No Resumo, um bloco de cima pode crescer ou encolher: vale o título ou a competição que está sendo lida.
+// Se o conteúdo novo é mais curto, sobra um espaço no fim da página até a próxima troca de tela.
+function freeScroll(){ $(".content").style.minHeight=""; }
+function keepScroll(draw){
+  const marks=()=>document.body.dataset.screen==="season" ? $$("#seasonBody .comp[data-season-part],#seasonBody h3,#seasonBody [data-moves]") : [];
+  const key=el=>el.dataset.seasonPart ?? el.textContent, top=el=>el.getBoundingClientRect().top;
+  const mark=window.scrollY>0 && marks().filter(el=>top(el)<window.innerHeight*.4).at(-1), before=mark && {key:key(mark),top:top(mark)};
+  let y=window.scrollY;
+  freeScroll(); draw();
+  const same=before && marks().find(el=>key(el)===before.key);
+  // Bloco novo inteiro em cima, como na primeira rodada: seguir o título levaria a tela para longe.
+  const moved=same ? window.scrollY+top(same)-before.top-y : 0;
+  if(Math.abs(moved)<window.innerHeight/2) y=Math.max(0,Math.round(y+moved));
+  const missing=y+window.innerHeight-document.documentElement.scrollHeight;
+  if(missing>0) $(".content").style.minHeight=`${$(".content").offsetHeight+missing}px`;
+  window.scrollTo(0,y);
 }
 // Joga as partidas e deixa o seletor da liga na rodada que acabou de ser jogada.
 function simulateMatches(t,matches,play=()=>playMatches(t,matches)){

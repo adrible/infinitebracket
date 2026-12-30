@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","temporadas.js","edicoes.js"].map(f=>fs.re
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["teamGames","pointsByPlace","scopedTable","teamLadder","powerSwing","rankAccess","pointsShare","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -717,10 +717,9 @@ test("liga europeia: 40 times, turno único, 8 no mata-mata, final única, por 2
       assert.deepEqual([...x.accessEntrants(t)].sort(),[...pool].sort());
       assert.ok(pool.size>3-direct.size && pool.size<=6);
       t.access.flatMap(r=>[...r.matches]).forEach(m=>{ assert.ok(!m.legs?.length); });
-      // Quem joga em casa, e quem espera, tem a melhor média das duas fases (0.34.0).
-      const games=x.playedGames(t), share=(id,f)=>{ const own=games.filter(g=>f(g.stage) && (g.home.id===id||g.away.id===id)); return own.reduce((n,g)=>{ const d=(g.homeGoals-g.awayGoals)*(g.home.id===id?1:-1); return n+(d>0?3:d?0:1); },0)/(3*own.length); };
-      const average=id=>(share(id,z=>z.startsWith("Rodada "))+share(id,z=>["Quartas","Semifinal","Final"].includes(z)))/2;
-      const better=(p,q)=>average(p)-average(q)>1e-9 || Math.abs(average(p)-average(q))<=1e-9 && place(p)<place(q);
+      // Quem joga em casa, e quem espera, tem a melhor média das colocações nas duas fases (0.42.0).
+      const fall=id=>final.loser.id===id ? 2 : semis.includes(id) ? 3 : 5, average=id=>(place(id)+1+fall(id))/2;
+      const better=(p,q)=>average(p)<average(q) || average(p)===average(q) && place(p)<place(q);
       t.access.forEach(r=>{
         r.matches.forEach(m=>assert.ok(better(m.home.id,m.away.id),"joga em casa quem tem a melhor média"));
         (r.byes||[]).forEach(z=>r.matches.forEach(m=>assert.ok(better(z.id,m.home.id),"espera quem tem a melhor média")));
@@ -1374,22 +1373,17 @@ test("o seu time: fica salvo, passa de ano e de desligar e ligar, e sai se for d
 });
 
 // ---------- Melhor campanha na disputa de acesso (0.34.0) ----------
-test("disputa de acesso: mudar um placar do mata-mata refaz a ordem só se ela ainda não começou",()=>{
+test("disputa de acesso: vale a colocação, e mudar um placar sem mudar o vencedor não mexe nela",()=>{
   for(let n=0;n<12;n++){
     const {x,s}=newEuropa(), t=s.tournaments[1]; until(x,t,"access");
-    const order=()=>x.rankAccess(t,[...x.accessEntrants(t)]).map(c=>c.id).join(), home=()=>t.access[0].matches.map(m=>m.home.id+m.away.id).join();
-    const final=t.knockout[2].matches[0], score=(m,w,l)=>x.applyManualResult(t,m.id,m.winner.id===m.home.id ? {homeGoals:w,awayGoals:l,decision:"normal"} : {homeGoals:l,awayGoals:w,decision:"normal"});
-    score(final,3,0); assert.equal(t.access.length,1); assert.equal(t.currentStage,"access");
-    const rank=order().split(","); t.access[0].matches.forEach(m=>assert.ok(rank.indexOf(m.home.id)<rank.indexOf(m.away.id)));
-    x.playMatches(t,[t.access[0].matches[0]]);
-    const drawn=home(); if(t.status!=="finished") assert.equal(score(final,4,0).discarded,0); assert.equal(home(),drawn);
+    const shown=()=>JSON.stringify([x.rankAccess(t,[...x.accessEntrants(t)]),t.access[0].matches.map(m=>[m.id,m.home.id,m.away.id])]), final=t.knockout[2].matches[0], old=shown();
+    const r=x.applyManualResult(t,final.id,final.winner.id===final.home.id ? {homeGoals:9,awayGoals:0,decision:"normal"} : {homeGoals:0,awayGoals:9,decision:"normal"});
+    assert.equal(r.discarded,0); assert.equal(shown(),old);
+    assert.equal(x.knockoutPlace(t,final.winner.id),1); assert.equal(x.knockoutPlace(t,final.loser.id),2);
+    t.knockout[1].matches.forEach(m=>assert.equal(x.knockoutPlace(t,m.loser.id),3)); t.knockout[0].matches.forEach(m=>assert.equal(x.knockoutPlace(t,m.loser.id),5));
+    assert.equal(x.knockoutPlace(t,t.league.table[8].id),null);
     x.playAll(t); assert.equal([...x.promotedIds(t)].length,3);
   }
-});
-test("disputa de acesso: pênaltis contam como empate na média, e a ida e a volta são dois jogos",()=>{
-  const x=brocket(), A={id:"a",name:"A"}, B={id:"b",name:"B"}, one={home:A,away:B,homeGoals:1,awayGoals:1,played:true,stage:"Final"};
-  const two={home:A,away:B,homeGoals:2,awayGoals:3,played:true,stage:"Semifinal",legs:[{home:A,away:B,homeGoals:2,awayGoals:0},{home:B,away:A,homeGoals:3,awayGoals:0}]};
-  assert.ok(Math.abs(x.pointsShare({cfg:{}},[one,two],"a")-4/9)<1e-9); assert.equal(x.pointsShare({cfg:{}},[one],"c"),null);
 });
 
 // ---------- Guinada de força (0.39.0) ----------
@@ -1417,7 +1411,25 @@ test("guinada: não existe quando a força é fixa",()=>{
   x.simulateSeason(s); const out=x.seasonOutcome(s).powers; ids.forEach(id=>assert.equal(out[id],s.teams[id].power));
 });
 
-// ---------- Fichas, recortes da tabela e ano a ano (0.42.0) ----------
+// ---------- Clássicos (0.41.0) ----------
+test("clássicos: todos os nomes da lista existem nos times do Brocket, e a rivalidade vale nos dois sentidos",()=>{
+  const x=brocket(), known=new Set(Object.values(x.packs).flatMap(p=>p.teams.map(t=>t[0]))), t=name=>({name});
+  assert.deepEqual(plain(x.DERBIES).flat().filter(n=>!known.has(n)),[]);
+  for(const [a,b,yes] of [["Flamengo","Vasco",true],["Grêmio","Internacional",true],["Flamengo","Palmeiras",false],["Manchester City","Liverpool",false],["Flamengo","Flamengo",false],["Time criado","Flamengo",false]]){
+    assert.equal(x.isDerby(t(a),t(b)),yes); assert.equal(x.isDerby(t(b),t(a)),yes);
+  }
+});
+test("clássicos: a casa ajuda um terço a menos e saem 6% menos gols, com o mesmo peso do favorito",()=>{
+  const x=brocket(), t=(name,power=80)=>({id:name,name,power,style:0}), c={upset:"medium",realism:"realistic"}, near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ${b}`);
+  const edge=g=>Math.log(g.home/g.away)/2, mean=g=>Math.sqrt(g.home*g.away), run=(a,b,ctx)=>x.expectedGoals(a,b,c,ctx);
+  const derby=run(t("Flamengo"),t("Vasco")), other=run(t("Flamengo"),t("Bahia"));
+  near(edge(derby),edge(other)*2/3); near(mean(derby),mean(other)*.94);
+  // Em campo neutro ninguém joga em casa: só os gols mudam.
+  const final=run(t("Flamengo"),t("Vasco"),{neutral:true}); near(edge(final),0); near(final.home,mean(derby));
+  near(edge(run(t("Flamengo",90),t("Vasco")))-edge(derby),edge(run(t("Flamengo",90),t("Bahia")))-edge(other));
+});
+
+// ---------- Fichas, recortes da tabela e ano a ano (0.43.0) ----------
 test("tabela por recorte: casa e fora somam a tabela inteira, e os últimos 5 não passam de 5 jogos",()=>{
   const t=create("league",20,{leagueTurns:"double"}); for(let i=0;i<9;i++) b.playMatches(t,b.currentRoundMatches(t));
   const by=scope=>new Map(b.scopedTable(t,scope).map(x=>[x.id,x])), home=by("home"), away=by("away"), last=by("last"), before=plain(t.league.table);
