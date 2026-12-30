@@ -587,7 +587,7 @@ document.addEventListener("click",e=>{
   if(!$("#tournamentMenu").hidden) toggleMenu(false);
   const tab=hit("[data-tournament-tab]"); if(tab){ tournamentTab=tab.dataset.tournamentTab; renderTournament(); return; }
   const phase=hit("[data-phase]"); if(phase){ selectedPhase=phase.dataset.phase; renderTournament(); return; }
-  const sort=hit("[data-table-sort]"); if(sort){ const key=sort.dataset.tableSort; tableSort=tableSort===key ? "pts" : key; renderTournament(); $(`[data-table-sort="${key}"]`)?.focus({preventScroll:true}); return; }
+  const sort=hit("[data-table-sort]"); if(sort){ const key=sort.dataset.tableSort; tableSort=tableSort===key ? "pts" : key; withMotion(renderTournament,{scores:false}); $(`[data-table-sort="${key}"]`)?.focus({preventScroll:true}); return; }
   const round=hit("[data-round]"); if(round){ selectedRound=Number(round.dataset.round); renderTournament(); return; }
   const open=hit("[data-open-match]"); if(open){ openMatch(open.dataset.openMatch,sheetPartOf(open)); return; }
   if(hit("[data-close-match]") || e.target.id==="matchSheet"){ closeMatch(); return; }
@@ -597,7 +597,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{
   if(e.target.matches("[data-round-select]")){ selectedRound=Number(e.target.value); renderTournament(); }
-  if(e.target.matches("[data-table-scope]")){ tableScope=e.target.value; renderTournament(); $("[data-table-scope]")?.focus({preventScroll:true}); }
+  if(e.target.matches("[data-table-scope]")){ tableScope=e.target.value; withMotion(renderTournament,{scores:false}); $("[data-table-scope]")?.focus({preventScroll:true}); }
   if(e.target.matches("[data-phase-select]")){ selectedPhase=e.target.value; renderTournament(); }
 });
 document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; toggleMenu(false); if(!$("#yearSheet").hidden){ closeYears(); return; } if(!$("#manualResultModal").hidden) closeManualResult(); else{ closeMatch(); closeTeamSheet(); } });

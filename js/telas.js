@@ -865,7 +865,8 @@ function commitTournament(t){
 // No Resumo, um bloco de cima pode crescer ou encolher: vale o título ou a competição que está sendo lida.
 // Se o conteúdo novo é mais curto, sobra um espaço no fim da página até a próxima troca de tela.
 function freeScroll(){ $(".content").style.minHeight=""; }
-function keepScroll(draw){
+function keepScroll(draw){ withMotion(()=>drawInPlace(draw)); }
+function drawInPlace(draw){
   const marks=()=>document.body.dataset.screen==="season" ? $$("#seasonBody .comp[data-season-part],#seasonBody h3,#seasonBody [data-moves]") : [];
   const key=el=>el.dataset.seasonPart ?? el.textContent, top=el=>el.getBoundingClientRect().top;
   const mark=window.scrollY>0 && marks().filter(el=>top(el)<window.innerHeight*.4).at(-1), before=mark && {key:key(mark),top:top(mark)};

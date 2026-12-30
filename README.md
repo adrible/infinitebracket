@@ -1,4 +1,13 @@
-# Brocket 0.43.0
+# Brocket 0.44.0
+
+## 0.44.0
+
+- Ao jogar a rodada ou ordenar a tabela, os times deslizam até o lugar novo, e o placar dos jogos vira. A página não sai do lugar, e a chave do mata-mata continua parada.
+- Botões, linhas da tabela e jogos reagem ao toque, e as fichas sobem de baixo.
+- A faixa das divisões some aos poucos na borda, em vez de cortar o nome.
+- História, Temporadas: a competição fica à esquerda e o campeão à direita, com a mesma informação em menos altura.
+- Com "Reduzir movimento" ligado no aparelho, nada disso se mexe.
+- Nada muda nos dados salvos.
 
 ## 0.43.0
 

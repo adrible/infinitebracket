@@ -31,10 +31,10 @@ function championsMarkup(s){
   const names=list=>list.map(m=>escapeHtml(who(m.id)?.name||"")).filter(Boolean).join(", ");
   return `<div class="groups">${years.map(y=>`<section class="group year"><div class="group-head"><h3>Temporada ${y.number}</h3><button class="link" data-season-year="${y.number}">Ver tudo</button></div>${y.titles.map(t=>{
     const x=who(t.champion), vice=who(t.runnerUp);
-    return x?`<div class="list-card"><div class="grow">${teamLink(x,30)}<small>${escapeHtml(t.name)}${vice?`, vice: ${escapeHtml(vice.name)}`:""}</small></div></div>`:"";
+    return x?`<div class="year-line"><small>${escapeHtml(t.name)}</small><div>${teamLink(x,24)}${vice?`<small class="vice">vice: ${escapeHtml(vice.name)}</small>`:""}</div></div>`:"";
   }).join("")}${s.divisions.slice(0,-1).map((d,i)=>{
     const up=y.moves.filter(m=>m.to===i && m.from>i), down=y.moves.filter(m=>m.from===i && m.to>i);
-    return up.length+down.length?`<p>${up.length?`<span class="moved"><b class="delta up">Subiram para a ${escapeHtml(d.name)}:</b> ${names(up)}.</span>`:""}${down.length?`<span class="moved"><b class="delta down">Caíram:</b> ${names(down)}.</span>`:""}</p>`:"";
+    return up.length+down.length?`<div class="year-line"><small>Entre a ${i+1}ª e a ${i+2}ª</small><div>${up.length?`<small class="moved"><b class="delta up">Subiram:</b> ${names(up)}</small>`:""}${down.length?`<small class="moved"><b class="delta down">Caíram:</b> ${names(down)}</small>`:""}</div></div>`:"";
   }).join("")}</section>`).join("")}</div>`;
 }
 
