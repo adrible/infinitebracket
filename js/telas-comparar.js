@@ -59,9 +59,16 @@ function firstChartIds(t){
   const ids=t.league.table.slice(0,CHART_TEAMS).map(x=>x.id), mine=myTeamOf(t);
   return mine && !ids.includes(mine) && t.league.table.some(x=>x.id===mine) ? [...ids.slice(0,CHART_TEAMS-1),mine] : ids;
 }
+// O jogo do time naquela rodada: "2 a 1 contra MIL".
+function roundGame(t,id,round){
+  const m=t.league.rounds[round]?.matches.find(m=>m.home.id===id || m.away.id===id); if(!m?.played) return "";
+  const home=m.home.id===id;
+  return escapeHtml(`${home?m.homeGoals:m.awayGoals} a ${home?m.awayGoals:m.homeGoals} contra ${teamShort(home?m.away:m.home)}`);
+}
 function chartKeys(t,positions,round){
   const teams=new Map(t.teams.map(x=>[x.id,x]));
-  return `<small>Depois da rodada ${(round??positions[t.teams[0].id].length-1)+1}</small>${chartIds(t).map((id,i)=>id?`<span><i class="line-${i}"></i>${escapeHtml(teams.get(id).name)}, ${positions[id].at(round===null?-1:round)}º</span>`:"").join("")}`;
+  const at=round??positions[t.teams[0].id].length-1;
+  return `<small>${round===null?"Depois da":"Na"} rodada ${at+1}</small>${chartIds(t).map((id,i)=>id?`<i class="line-${i}"></i><span>${positions[id][at]}º ${escapeHtml(teams.get(id).name)}</span><em>${roundGame(t,id,at)}</em>`:"").join("")}`;
 }
 function chartMarkup(t){
   if(!t.league?.rounds.length || t.league.table.length<2) return "";
