@@ -332,7 +332,8 @@ function matchTag(m){
 function sideState(m,side){ return !m.played ? "" : m.winner ? (m.winner.id===m[side].id?"won":"lost") : "drew"; }
 function gameRow(m){
   const side=(s)=>`<span class="game-team ${s} ${sideState(m,s)}">${teamCrest(m[s],22)}<span>${escapeHtml(m[s].name)}</span></span>`;
-  const tag=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
+  const result=m.played ? matchTag(m) : hasScore(m) ? `ida: ${m.legs[0].homeGoals} a ${m.legs[0].awayGoals}` : "";
+  const tag=[isDerby(m.home,m.away)&&`<b class="derby">Clássico</b>`,result].filter(Boolean).join(", ");
   return `<div class="game ${m.archived?"closed":""}">${side("home")}${m.played
     ? `<span class="game-score"><b class="tile">${m.homeGoals}</b><b class="tile">${m.awayGoals}</b></span>`
     : `<button class="game-play" data-sim="${m.id}">Jogar</button>`}${side("away")}${m.archived?"":`<button class="icon-btn game-edit" data-edit-match="${m.id}" aria-label="${m.played?"Editar":"Digitar"} placar de ${escapeAttr(m.home.name)} e ${escapeAttr(m.away.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg></button>`}${tag||(!m.allowDraw&&!m.archived)?`<small class="game-tag">${tag||"&nbsp;"}</small>`:""}</div>`;
@@ -470,7 +471,7 @@ function renderMatchSheet(){
   const row=s=>`<div class="sheet-team ${sideState(m,s)}">${teamCrest(m[s],36)}<strong>${escapeHtml(m[s].name)}</strong><b class="tile big">${shownGoals(m,s)}</b></div>`;
   const leg=(name,l)=>`<p><span>${name}</span>${escapeHtml(l.home.name)} ${l.homeGoals} a ${l.awayGoals} ${escapeHtml(l.away.name)}</p>`;
   const tag=matchTag(m);
-  const info=[m.legs?.length&&leg("Ida",m.legs[0])+(m.legs[1]?leg("Volta",m.legs[1]):""),tag&&`<p><span>Decisão</span>${tag}</p>`,onlyAggregate(t,m)&&`<p>Foram dois jogos. Só a soma dos placares ficou guardada.</p>`].filter(Boolean).join("");
+  const info=[isDerby(m.home,m.away)&&`<p><span>Clássico</span>Costuma ser mais equilibrado.</p>`,m.legs?.length&&leg("Ida",m.legs[0])+(m.legs[1]?leg("Volta",m.legs[1]):""),tag&&`<p><span>Decisão</span>${tag}</p>`,onlyAggregate(t,m)&&`<p>Foram dois jogos. Só a soma dos placares ficou guardada.</p>`].filter(Boolean).join("");
   $("#matchSheetBody").innerHTML=`<div class="section-title"><h3>${phaseLabel(m.stage)}${m.legs?.length===2||onlyAggregate(t,m)?", placar somado":m.legs?.length?", depois da ida":""}</h3><button class="link" data-close-match>Fechar</button></div>${row("home")}${row("away")}${info?`<div class="sheet-info">${info}</div>`:""}${m.archived?"":`<div class="action-row">${m.played?"":`<button class="primary" data-sim="${m.id}">Jogar${isTwoLegged(t,m)?hasScore(m)?" volta":" ida":""}</button>`}<button class="secondary" data-edit-match="${m.id}">${m.played?"Editar placar":"Digitar placar"}</button></div>`}`;
 }
 

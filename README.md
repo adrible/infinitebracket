@@ -1,4 +1,11 @@
-# Brocket 0.40.0
+# Brocket 0.41.0
+
+## 0.41.0
+
+- Clássicos: em jogos entre rivais conhecidos, como Flamengo x Fluminense, Gre-Nal ou Real Madrid x Barcelona, jogar em casa ajuda um terço a menos e saem um pouco menos gols. O favorito continua com o mesmo peso.
+- O jogo aparece marcado como "Clássico", antes e depois de jogar.
+- Vale para os jogos que ainda não aconteceram, também nos campeonatos já começados. Zebra e realismo continuam iguais.
+- Dados: nada novo é salvo. A chave continua `brocket-0-7`.
 
 ## 0.40.0
 

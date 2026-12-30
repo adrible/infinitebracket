@@ -492,10 +492,27 @@ function matchBoosts(t){
 }
 function formMark(value){ return value>=FORM_MARK ? "good" : value<=-FORM_MARK ? "bad" : ""; }
 
+// Clássicos: rivalidades conhecidas, pelo nome do time. Em cada grupo, todos são rivais de todos.
+// Nos clássicos de verdade, jogar em casa ajuda um terço a menos e saem menos gols. O favorito pesa quase igual.
+const DERBY_EDGE=HOME_EDGE*2/3, DERBY_GOALS=.94;
+const DERBIES=`Flamengo/Fluminense/Vasco/Botafogo; Corinthians/Palmeiras/São Paulo/Santos; Grêmio/Internacional; Atlético-MG/Cruzeiro/América-MG; Athletico-PR/Coritiba; Bahia/Vitória; Ceará/Fortaleza;
+Sport/Náutico/Santa Cruz; Goiás/Vila Nova/Atlético-GO; Avaí/Figueirense; Remo/Paysandu; Guarani/Ponte Preta; CRB/CSA; ABC/América-RN; Juventude/Caxias;
+Arsenal/Tottenham/Chelsea; Liverpool/Everton; Liverpool/Manchester United; Manchester United/Manchester City; Manchester United/Leeds United; Newcastle/Sunderland; Chelsea/Fulham; Fulham/Brentford; Brighton/Crystal Palace;
+Real Madrid/Barcelona; Real Madrid/Atlético de Madrid; Barcelona/Espanyol; Sevilla/Betis; Athletic Bilbao/Real Sociedad; Valencia/Levante; Celta de Vigo/Deportivo La Coruña;
+Milan/Inter de Milão; Juventus/Inter de Milão; Juventus/Torino; Roma/Lazio;
+Borussia Dortmund/Schalke 04; Borussia Dortmund/Bayern München; Hamburgo/Werder Bremen; Colônia/Borussia Mönchengladbach; Colônia/Bayer Leverkusen;
+PSG/Marseille; PSG/Paris FC; Lille/Lens; Nice/Monaco; Benfica/Porto/Sporting; Ajax/Feyenoord/PSV; Celtic/Rangers; Galatasaray/Fenerbahçe;
+Boca Juniors/River Plate; Independiente/Racing; Peñarol/Nacional-URU; Colo-Colo/Universidad de Chile; Olimpia/Cerro Porteño; Atlético Nacional/Millonarios; Universitario/Sporting Cristal;
+América-MEX/Chivas; América-MEX/Cruz Azul; Monterrey/Tigres; Saprissa/Alajuelense; Al Ahly/Zamalek; Wydad Casablanca/Raja Casablanca; Simba SC/Young Africans; Al Hilal/Al Nassr; Al Ittihad/Al Ahli; Ulsan HD/Jeonbuk Hyundai;
+Brasil/Argentina; Argentina/Uruguai; Brasil/Uruguai; Inglaterra/Escócia; Inglaterra/Alemanha; Holanda/Alemanha; Holanda/Bélgica; Espanha/Portugal; Estados Unidos/México; Japão/Coreia do Sul`.split(";").map(g=>g.trim().split("/"));
+const derbyRivals=new Map();
+DERBIES.forEach(g=>g.forEach(x=>derbyRivals.set(x,new Set([...(derbyRivals.get(x)||[]),...g.filter(y=>y!==x)]))));
+function isDerby(a,b){ return !!derbyRivals.get(a?.name)?.has(b?.name); }
+
 // Gols esperados de cada lado. context: { neutral, form }, form é o mapa de matchBoosts.
 function expectedGoals(a,b,c,{neutral=false,form}={}){
-  const w=upsetLevel(c).weight, edge=neutral?0:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
-  const goals=(attack,defense,extra)=>scoreLevel(c).goals*Math.exp(w*(attack-defense)+extra);
+  const w=upsetLevel(c).weight, derby=isDerby(a,b), edge=neutral?0:derby?DERBY_EDGE:HOME_EDGE, phase=(form?.get(a.id)||0)-(form?.get(b.id)||0);
+  const base=scoreLevel(c).goals*(derby?DERBY_GOALS:1), goals=(attack,defense,extra)=>base*Math.exp(w*(attack-defense)+extra);
   return {home:goals(teamAttack(a),teamDefense(b),w*phase+edge),away:goals(teamAttack(b),teamDefense(a),-w*phase-edge)};
 }
 function gaussian(){ return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()); }
