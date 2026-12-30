@@ -64,9 +64,12 @@ small{font-size:13px;color:var(--mute)}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;min-height:52px;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;background:var(--board)}
 .topbar h1{flex:1;min-width:0;padding-left:8px;font:700 26px/1.1 var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .icon-btn:not([hidden])+h1{padding-left:0}
+.year-btn{flex:none;display:flex;align-items:center;gap:8px;max-width:45%;min-height:44px;padding:0 12px;border-radius:4px;background:var(--field);font-weight:600;font-size:15px}
+.year-btn>span:not(.sr){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.year-btn .icon{width:14px;height:14px;color:var(--amber);stroke-width:3}
 #pageSubtitle{flex:none;max-width:45%;padding-right:8px;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .desktop-nav{display:none}
-.bottom-nav{position:fixed;inset:auto 0 0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + var(--safe));background:var(--board)}
+.bottom-nav{position:fixed;inset:auto 0 0;z-index:20;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 6px calc(4px + var(--safe));background:var(--board)}
 .bottom-nav .nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:50px;font-size:11.5px;font-weight:500;color:var(--mute)}
 .bottom-nav .icon{width:20px;height:20px}
 .nav-btn.active,.bottom-nav .nav-btn.active{color:var(--amber);font-weight:700}
@@ -79,20 +82,22 @@ small{font-size:13px;color:var(--mute)}
 .content{max-width:1120px;margin:0 auto;padding:0 14px calc(var(--nav) + var(--safe) + 20px)}
 .screen{display:none}
 .screen.active{display:flex;flex-direction:column;gap:14px;padding-top:12px}
-#tournament.active{gap:0;padding:10px 0 calc(var(--dock) + 16px)}
+#tournament.active{gap:0;padding:0 0 calc(var(--dock) + 16px)}
+#tournamentHeadline{padding-top:12px}
 .headline{font-size:35px;line-height:.98;padding-bottom:7px}
 .headline>span{display:block}
-@media (max-width:599px){ .headline.steady{height:76px;align-content:safe end;overflow:hidden} }
+@media (max-width:599px){ .headline.steady{height:76px;overflow:hidden} #tournamentHeadline.steady{height:88px} }
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .dock{position:fixed;inset:auto 0 calc(var(--nav) + var(--safe));z-index:10;display:flex;gap:8px;padding:10px 14px;background:var(--field-dark);border-top:2px solid var(--line)}
 .dock .primary{flex:1}
 
 /* Abas */
-/* Por cima do conteúdo: a área de toque do nome do campeão passa do tamanho da letra. */
-.tabs{position:relative;z-index:1;display:flex;border-bottom:2px solid var(--chalk);overflow-x:auto;scrollbar-width:none}
+/* Presas embaixo do título, da largura da tela. */
+.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:9;display:flex;margin:0 -14px;padding:0 8px;background:var(--board);overflow-x:auto;scrollbar-width:none}
 .tabs:empty{display:none}
-.tab{flex:1 0 auto;min-height:44px;padding:0 10px;font-weight:600;font-size:16px;border-radius:4px 4px 0 0}
-.tab.active{background:var(--chalk);color:var(--board)}
+.tab{flex:1 0 auto;min-height:46px;padding:4px 10px 0;font-weight:600;font-size:16px;color:var(--mute);border-bottom:4px solid transparent}
+.tab.active{color:var(--chalk);border-color:var(--amber);font-weight:700}
+.tabs .tab:focus-visible{outline-offset:-4px}
 #tournamentBody{padding-top:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none}
 .chip{flex:none;min-height:44px;padding:0 16px;border-radius:4px;font-weight:600;background:var(--field-dark)}
@@ -248,20 +253,38 @@ small{font-size:13px;color:var(--mute)}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav) + var(--dock) + var(--safe) + 10px);z-index:50;transform:translateX(-50%);width:max-content;max-width:min(90vw,420px);padding:12px 16px;border-radius:4px;background:var(--chalk);color:var(--board);font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 
 /* Início */
-.next-match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px 8px;width:100%;padding:12px;background:var(--field-dark);border:3px solid var(--chalk);border-radius:6px}
-.next-match small,.next-match em,.next-champion{grid-column:1/-1}
-.next-match small{font-size:14px}
-.next-match em{min-height:46px;display:grid;place-items:center;border-radius:4px;background:var(--amber);color:var(--board);font-style:normal;font-weight:700;font-size:17px}
-.next-side{display:grid;justify-items:center;gap:6px}
-.next-side strong{font:700 22px/1 var(--display)}
-.next-score{display:flex;align-items:center;gap:8px;color:var(--mute)}
-.next-champion{display:flex;align-items:center;justify-content:center;gap:12px}
-.next-champion strong{font:800 44px/1 var(--display)}
-.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.quick-card{display:grid;align-content:start;gap:5px;padding:12px 10px;text-align:left;background:var(--field-dark);border-radius:6px}
-.quick-card .icon{color:var(--amber);width:26px;height:26px;margin-bottom:4px}
-.quick-card strong{font:700 21px/1 var(--display)}
-.quick-card small{line-height:1.25}
+.continue{display:grid;gap:12px;padding:14px;background:var(--field-dark);border:3px solid var(--chalk);border-radius:6px}
+.continue .primary{min-height:52px;font-size:18px}
+.continue-top{display:grid;grid-template-columns:minmax(0,1fr) 18px;align-items:center;gap:10px;min-height:44px;text-align:left}
+.continue-top strong{display:block;padding-bottom:3px;font:700 30px/1 var(--display)}
+.continue-top small{font-size:14px}
+.continue-game{display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line);text-align:center}
+.continue-game>div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;min-height:40px}
+.continue-game>.alone{grid-template-columns:auto;justify-content:center}
+#homeCurrent{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#homeCompetitions>.secondary,#homeCompetitions>.big-action{margin-top:16px}
+#homeCompetitions .list-row .comp{flex:1;border-top:0}
+.pick{display:grid;gap:10px;padding:16px 14px;text-align:left;background:var(--field-dark);border-radius:6px}
+.pick strong{font:700 28px/1 var(--display)}
+.pick>span{color:var(--mute);line-height:1.35}
+.pick .crest-row{gap:10px 12px;padding:0}
+
+/* Linhas que abrem uma competição */
+.comp{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:0 10px;width:100%;min-height:60px;padding:8px 0;border-top:1px solid var(--line);text-align:left}
+.comp-name strong{display:block;font:700 23px/1.05 var(--display)}
+.comp small{display:block;line-height:1.3}
+.comp-side{display:grid;justify-items:end;gap:1px;max-width:190px;min-width:0;text-align:right}
+.comp-side .team{max-width:100%}
+.comp .icon,.continue-top .icon{width:16px;color:var(--mute)}
+.comp>.icon{grid-column:3}
+.comp-extra{grid-column:1/-1;padding-top:3px}
+.comp[aria-expanded="true"]>.icon{transform:rotate(90deg)}
+
+/* Escolher a temporada ou edição */
+.years{display:grid}
+.year-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;min-height:56px;border-top:1px solid var(--line);text-align:left}
+.year-row b{font:700 24px/1 var(--display)}
+.year-row[aria-current] b{color:var(--amber)}
 
 /* Listas */
 .list,.team-list{display:grid}
@@ -293,12 +316,17 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 #season.active,#seasonEnd.active{padding-bottom:calc(var(--dock) + 8px)}
 #season.active{gap:0}
 #seasonBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-#season .tabs{margin-top:-8px}
-.context{padding-bottom:8px}
-.context .round-nav{padding:0}
-.context .chips{margin-right:-14px;padding:10px 14px 4px 0}
-.part>small{display:block;padding-bottom:6px}
-.part .games+.standings{margin-top:10px}
+#season.active{padding-top:0}
+#seasonBody{padding-top:12px}
+#seasonBody>.chips{margin:-4px -14px 0 0;padding:0 14px 0 0}
+#seasonBody>.fit{gap:6px} .fit .chip{padding:0 10px}
+/* Sem caixa própria, para as abas ficarem presas na tela inteira. */
+.context{display:contents}
+.context .chips{margin-right:-14px;padding:12px 14px 6px 0}
+.story+.story{margin-top:26px}
+.champion+.story{margin-top:26px}
+.story>h2{padding-bottom:6px}
+.story>select{margin:4px 0 8px}
 .rank-row .move-to{font-size:16px}
 #seasonBody .figures{margin:0}
 .big-game{padding:10px 12px;background:var(--field-dark);border-radius:6px;text-align:center}
@@ -306,7 +334,6 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .big-game .game-edit,.big-game .game-tag{display:none}
 .big-game p{color:var(--mute);font-size:14px}
 .campaign{padding:0 0 8px;font-size:15px;line-height:1.35}
-.round-games{width:100%;text-align:left}
 .highlight{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:52px;padding:6px 0;border-top:1px solid var(--line)}
 .highlight small{display:block;line-height:1.3}
 .highlight>b{max-width:190px;font:700 26px/1 var(--display);color:var(--amber);text-align:right}
@@ -345,6 +372,7 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .my-head .grow{flex:1;min-width:0}
 .my-head strong{display:block;font:700 24px/1.05 var(--display);color:var(--amber)}
 .my-team>small{display:block;padding:4px 0 6px}
+.my-team .my-last{padding-bottom:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .my-team .big-game{min-height:112px;display:grid;align-content:center}
 .my-team .big-game p{min-height:40px}
 
@@ -465,15 +493,14 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .export-champion header strong{font-size:28px}
 
 /* Celular */
-@media (max-width:480px){ .final-side strong{font-size:22px} .final-side .small-name{font-size:17px} .tree-final{min-height:68px;padding:8px 10px} .final-side{gap:6px} .tab{padding:0 7px} }
+@media (max-width:480px){ .final-side strong{font-size:22px} .final-side .small-name{font-size:17px} .tree-final{min-height:68px;padding:8px 10px} .final-side{gap:6px} .tab{padding:4px 7px 0} }
 @media (max-width:359px){ .game .crest{max-width:18px;max-height:20px} }
 
 /* Celular estreito */
 @media (max-width:359px){
-  .quick-grid{grid-template-columns:minmax(0,1fr)}
   .style-fields{gap:6px 8px} .style-fields input{width:44px}
   .form-grid{grid-template-columns:minmax(0,1fr)}
-  .tab{padding:0 7px;font-size:15px}
+  .tab{padding:4px 5px 0;font-size:15px}
   .game{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 34px;gap:0 4px}
   .game-team{gap:4px;font-size:17px}
   .game-play{padding:0 7px}
@@ -501,8 +528,8 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
   .menu{right:max(14px,calc((100% - 1120px)/2 + 14px))}
   .bottom-nav{display:none}
   .headline{font-size:52px}
-  #tournament .headline{padding-top:10px}
-  .tabs .tab{flex:0 0 auto;padding:0 26px}
+  .tabs{top:60px;margin:0;padding:0 8px;border-radius:0 0 6px 6px}
+  .tabs .tab{flex:0 0 auto;padding:4px 26px 0}
   .dock{justify-content:center;padding:10px 14px}
   .dock .primary{flex:0 1 420px}
   .standings th,.standings td{height:30px;font-size:16px}
@@ -516,9 +543,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
   .hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))} .stat:last-child{grid-column:auto}
   .form-grid,.pack-grid,.preview-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .available-list{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
-  .quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .quick-card{padding:18px}
-  .next-match{max-width:640px}
+  .continue,.pick,#homeBackup,#homeCompetitions,#season .my-team{max-width:760px}
   .modal{align-items:center}
   .modal-card{border:3px solid var(--chalk);border-radius:6px;padding:12px 20px 20px}
   .modal .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -526,7 +551,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 }
 @media (hover:hover){
   .primary:hover,.big-action:hover{background:#FFD95F}
-  .secondary:hover,.quick-card:hover,button.list-card:hover,.team-pick:hover{background:var(--line)}
+  .secondary:hover,.pick:hover,button.list-card:hover,.team-pick:hover{background:var(--line)}
 }
 @media (min-width:900px){
   #teamPage .groups{grid-template-rows:auto 1fr}
