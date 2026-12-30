@@ -651,3 +651,21 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 @keyframes veil{from{background:rgba(3,16,11,0)}}
 @keyframes rise{from{transform:translateY(60%)}}
 @keyframes settle{from{transform:translateY(24px);opacity:0}}
+
+/* Abertura: o placar do ícone, com uma placa por letra */
+.opening{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--board);touch-action:none;user-select:none;-webkit-user-select:none}
+.plates{--h:min(19vw,132px);display:flex;gap:calc(var(--h)*.075)}
+.plate{position:relative;width:calc(var(--h)*.62);height:var(--h)}
+/* A fenda no meio e os dois pinos, como no ícone. */
+.plate::before{content:"";position:absolute;inset:calc(50% - 1px) 0;z-index:20;height:2px;background:var(--board)}
+.plate::after{content:"";position:absolute;inset:43% -3% auto;z-index:21;height:14%;border:solid var(--chalk);border-width:0 calc(var(--h)*.035);border-radius:2px}
+.half{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:var(--field);backface-visibility:hidden}
+.half.top{top:0;border-radius:calc(var(--h)*.07) calc(var(--h)*.07) 0 0;transform-origin:bottom;box-shadow:inset 0 2px var(--line)}
+.half.bottom{bottom:0;border-radius:0 0 calc(var(--h)*.07) calc(var(--h)*.07);background:var(--field-dark);transform-origin:top;box-shadow:inset 0 -2px var(--field)}
+.char{position:absolute;left:0;right:0;height:var(--h);font:800 calc(var(--h)*.98)/var(--h) var(--display);text-align:center;color:var(--amber)}
+.top .char{top:0}
+.bottom .char{bottom:0}
+.falls{animation:falls var(--turn) ease-in both}
+.lands{animation:lands var(--turn) ease-out both}
+@keyframes falls{from{transform:perspective(400px) rotateX(0)}to{transform:perspective(400px) rotateX(-90deg)}}
+@keyframes lands{from{transform:perspective(400px) rotateX(90deg)}to{transform:perspective(400px) rotateX(0)}}
