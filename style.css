@@ -266,6 +266,8 @@ small{font-size:13px;color:var(--mute)}
 .champion-path div+div{border-left:1px solid var(--mute)}
 .champion-path strong{display:block;margin:3px 0 4px;font:700 28px/1 var(--display);color:var(--amber);white-space:nowrap}
 .champion-path span{display:block;font-weight:600;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+.best-campaign .rank-row{border-top:0}
+.best-line{display:block;padding-top:2px}
 
 /* Números */
 .figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 6px;padding:12px 0;background:var(--field-dark);border-radius:6px;text-align:center}

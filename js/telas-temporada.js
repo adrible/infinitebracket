@@ -180,7 +180,7 @@ function leagueStory(t){
   const block=(title,html)=>`<section class="story"><h2>${title}</h2>${html}</section>`, only=!t.knockout.length;
   const table=t.league ? leagueMarkup(t) : t.groups.length ? groupsMarkup(t) : "";
   const access=t.access?.length ? block("Disputa de acesso",accessMarkup(t)) : "", bracket=only ? "" : block("Mata-mata",bracketMarkup(t,true));
-  return [t.status==="finished"&&championMarkup(t),t.status==="finished"?bracket+access:access+bracket,table&&(only?table:block(t.league?"Primeira fase":"Grupos",table)),tournamentStarted(t)&&block("Números",numbersMarkup(t))].filter(Boolean).join("");
+  return [t.status==="finished"&&championMarkup(t),t.status==="finished"?bracket+access:access+bracket,table&&(only?table:block(t.league?"Primeira fase":"Grupos",(t.status==="finished"?"":bestCampaignMarkup(t))+table)),tournamentStarted(t)&&block("Números",numbersMarkup(t))].filter(Boolean).join("");
 }
 // Rodapé de um campeonato normal: jogar outra edição e, em pontos corridos, ligar as temporadas.
 function competitionDock(c,extra=""){
@@ -272,14 +272,14 @@ function partRow(i,name,sub,team,note,extra=""){
 }
 function championRow(t,i,name){
   const times=timesText(titleNumber(t));
-  return partRow(i,name,t.runnerUp?`Vice: ${t.runnerUp}`:"Encerrada",championTeam(t),`campeão${times?` ${times}`:""}`,campaignText(t));
+  return partRow(i,name,t.runnerUp?`Vice: ${t.runnerUp}`:"Encerrada",championTeam(t),`campeão${times?` ${times}`:""}`,campaignText(t)+bestCampaignText(t));
 }
 function seasonPartRow(s,t,i,name){
   if(t.status==="finished") return championRow(t,i,name);
   if(t.league){
     const [a,b]=leagueRows(t), started=tournamentStarted(t);
     const where=t.currentStage==="league" ? started ? `Rodada ${roundsPlayed(t)} de ${t.league.rounds.length}` : `${t.teams.length} times` : statusLine(t);
-    return partRow(i,name,where,started?a:null,!started ? "por começar" : `líder, ${plural(a.pts,"ponto","pontos")}`);
+    return partRow(i,name,where,started?a:null,!started ? "por começar" : `${bestCampaign(t)?"melhor campanha":"líder"}, ${plural(a.pts,"ponto","pontos")}`);
   }
   const at=cupNextRound(s,t), last=lastResults(t), when=seasonRound(s)===null ? "agora" : at>leagueRounds(s) ? "na fase final das divisões" : `na rodada ${at}`;
   return partRow(i,name,last?`Volta ${when}`:`Começa ${when}`,null,last?last.name:`${t.teams.length} times`);
@@ -290,6 +290,10 @@ const countText=(n,none,one,many)=>n?plural(n,one,many):none;
 function campaignText(t){
   const champion=championTeam(t), r=recordOf(t,champion.id), place=t.league && t.knockout.length ? leagueRows(t).findIndex(x=>x.name===t.champion)+1 : 0;
   return [place?`${place}º na primeira fase.`:"",r?`${countText(r.w,"Nenhuma vitória","vitória","vitórias")}, ${countText(r.d,"nenhum empate","empate","empates")} e ${countText(r.l,"nenhuma derrota","derrota","derrotas")}.`:""].filter(Boolean).join(" ");
+}
+function bestCampaignText(t){
+  const x=bestCampaign(t); if(!x) return "";
+  return `<span class="best-line">${x.name===t.champion?"Também fez a melhor campanha":`Melhor campanha: <b>${escapeHtml(x.name)}</b>`}, ${plural(x.pts,"ponto","pontos")}</span>`;
 }
 // O começo da tabela: os que vão ao mata-mata, ou os 4 primeiros. O seu time entra embaixo quando está fora deles.
 function topTable(t){
@@ -429,7 +433,7 @@ function renderSeasonEnd(){
   const row=x=>`<div class="rank-row">${crestName(x.t)}<small>${Math.abs(x.now-x.t.power)>MAX_POWER_CHANGE?"Guinada: ":""}${x.t.power} para <b class="delta ${x.now>x.t.power?"up":"down"} move-to">${x.now}</b></small></div>`;
   const some=(title,list)=>list.length?`<section class="group"><h3>${title}</h3>${list.slice(0,5).map(row).join("")}</section>`:"";
   $("#seasonEnd").innerHTML=`<h2 class="headline">${escapeHtml(title)}</h2>
-  <div class="list">${[...s.divisions,...s.cups].map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small></div></div>`).join("")}</div>
+  <div class="list">${[...s.divisions,...s.cups].map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small>${bestCampaign(s.tournaments[i])?`<small>Melhor campanha: ${escapeHtml(bestCampaign(s.tournaments[i]).name)}</small>`:""}</div></div>`).join("")}</div>
   ${s.teams[s.myTeam]?`<section class="group my-team"><h3>${escapeHtml(s.teams[s.myTeam].name)}</h3>${goalMarkup(s,s.myTeam)}</section>`:""}
   ${berthsMarkup(s,out)}
   <div class="groups">${movesMarkup(s,out.moves)}${s.fixedPower?"":some("Mais ganharam força",changes.filter(x=>x.now>x.t.power))+some("Mais perderam força",changes.filter(x=>x.now<x.t.power).reverse())}</div>

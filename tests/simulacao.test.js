@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","edicoes.js",
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["watchRound","liveRows","liveTags","liveGame","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["watchRound","liveRows","liveTags","liveGame","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1517,4 +1517,40 @@ test("ao vivo: numa liga com copas, conta só o que foi jogado e não muda o que
       assert.ok(comps.every(c=>c.group!==null || c.games.length===c.t.league?.rounds.at(0).matches.length || !c.rows));
     }
   }
+});
+
+// ---------- Melhor campanha da primeira fase (0.47.0) ----------
+test("melhor campanha: é o líder da tabela, separada do título, e bate em todos os anos",()=>{
+  const x=brocket(), s=x.createSeasons(europa2()).season, leaders=[[],[]];
+  assert.equal(x.bestCampaign(s.tournaments[0]),null);
+  assert.equal(x.seasonCampaigns(s,0).length,0);
+  while(s.tournaments[0].currentStage==="league"){ assert.equal(x.bestCampaign(s.tournaments[0]),null); x.playSeasonRound(s); }
+  // Vale desde o fim da primeira fase, antes de sair o campeão.
+  assert.ok(!s.tournaments[0].champion);
+  assert.equal(x.seasonCampaigns(s,0).length,1);
+  for(let y=0;y<4;y++){
+    x.simulateSeason(s);
+    s.divisions.forEach((d,i)=>leaders[i].push(s.tournaments[i].league.table[0].name));
+    for(let k=0;k<2;k++){
+      const year=x.seasonChronicle(s)[0], name=id=>(s.teams[id]||s.guests[id]).name;
+      s.divisions.forEach((d,i)=>{
+        assert.deepEqual([...x.seasonCampaigns(s,i)].map(r=>r.team),leaders[i]);
+        assert.equal(name(year.titles[i].best),leaders[i].at(-1));
+        assert.equal([...x.bestCampaignTable(s,i)].reduce((n,r)=>n+r.years.length,0),leaders[i].length);
+        assert.equal([...x.titleTables(s)[i].rows].reduce((n,r)=>n+r.total,0),leaders[i].length);
+      });
+      assert.equal(year.titles.at(-1).best,undefined);
+      if(!k) x.advanceSeason(s);
+    }
+  }
+  const c=x.data.competitions.find(k=>k.id===s.divisions[0].competitionId);
+  c.editions.forEach((e,i)=>assert.equal(x.bestCampaign(x.editionTournament(c,e)).name,leaders[0][i]));
+  assert.equal([...x.teamHistory(leaders[0][0]).campaigns].filter(k=>k.best && k.competition===c.name).length,leaders[0].filter(n=>n===leaders[0][0]).length);
+});
+test("melhor campanha: sem mata-mata o líder já é o campeão e nada a mais aparece",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESET,number:1}).season; x.simulateSeason(s);
+  s.tournaments.forEach(t=>assert.equal(x.bestCampaign(t),null));
+  assert.equal(x.seasonCampaigns(s,0).length,0);
+  assert.ok(x.seasonChronicle(s)[0].titles.every(t=>!("best" in t)));
+  assert.ok([...x.teamHistory(s.tournaments[0].champion).campaigns].every(c=>!c.best));
 });
