@@ -1,6 +1,6 @@
 // Tela da rodada ao vivo: o relógio, o placar grande e a tabela que se mexe a cada gol. A conta fica em ao-vivo.js.
-// Milésimos de segundo por minuto de jogo: com as paradas, a normal dura uns 2 minutos e meio, a lenta uns 4 e a rápida uns 45 segundos.
-const LIVE_PACES={slow:["Lenta",1800],normal:["Normal",880],fast:["Rápida",340]}, LIVE_PACE="brocket-live-pace", LIVE_BEAT=1100; // fora dos dados salvos
+// Milésimos de segundo por minuto de jogo: num dia de jogos, com as paradas, a normal dura uns 2 minutos, a lenta uns 4 e a rápida menos de 1.
+const LIVE_PACES={slow:["Lenta",1800],normal:["Normal",940],fast:["Rápida",340]}, LIVE_PACE="brocket-live-pace", LIVE_BEAT=1100; // fora dos dados salvos
 const PENS_PART=9; // depois das partes com relógio, a disputa de pênaltis
 let live=null, livePace="normal", liveView="match"; // a aba escolhida vale para a próxima rodada
 try{ const saved=localStorage.getItem(LIVE_PACE); if(LIVE_PACES[saved]) livePace=saved; }catch{}

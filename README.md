@@ -8,6 +8,10 @@
 - As punições aparecem no Resumo, na manchete, na tabela, na ficha e na página do clube, e ficam guardadas nas temporadas encerradas.
 - Dados: o torneio e a edição ganham o campo `penalties` só quando alguém perde pontos. A chave continua `brocket-0-7`.
 
+## 0.52.1
+
+- Rodada ao vivo: a velocidade normal dura uns 2 minutos por dia de jogos, a lenta uns 4 e a rápida menos de 1.
+
 ## 0.52.0
 
 - Finanças dos clubes nas ligas com temporadas: cada um tem caixa, orçamento e gastos, em euros ou em reais. O dinheiro é sorteado sem olhar a força e não muda a força.

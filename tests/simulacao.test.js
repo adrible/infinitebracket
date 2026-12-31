@@ -912,7 +912,7 @@ test("ida sem a volta: guarda ao salvar, não entra no histórico e aceita placa
   assert.equal(out.discarded,t.league.table.slice(0,8).map(x=>x.id).join()===old?0:4);
 });
 test("simular a rodada em uma divisão joga as outras: quem está atrás alcança, quem está na frente espera",()=>{
-  const {x,s}=newEuropa(), [a,c]=s.tournaments, played=t=>x.allTournamentMatches(t).filter(m=>m.played).length;
+  const {x,s}=newEuropa(), [a,c]=s.tournaments, played=t=>x.allTournamentMatches(t).filter(m=>m.played).length+x.teamsBehind(t).size/2; // um adiado conta na rodada de onde saiu
   x.playDivisionRound(s,c); assert.deepEqual([played(a),played(c)],[10,10]);
   x.playMatches(a,x.currentRoundMatches(a)); x.playMatches(a,x.currentRoundMatches(a));
   x.playDivisionRound(s,c); assert.deepEqual([played(a),played(c)],[30,20]);
@@ -1325,7 +1325,7 @@ test("posições por rodada: a última é a da tabela, cada rodada tem todas as 
   x.playMatches(t,[x.currentRoundMatches(t)[0]]); assert.ok(Object.values(x.positionsByRound(t)).every(p=>!p.length));
   for(let i=0;i<7;i++) x.playSeasonRound(s);
   const check=(t,n)=>{ const p=x.positionsByRound(t); t.league.table.forEach((r,i)=>{ assert.equal(p[r.id].length,n); assert.equal(p[r.id].at(-1),i+1); }); for(let k=0;k<n;k++) assert.deepEqual(Object.values(p).map(v=>v[k]).sort((a,b)=>a-b),Array.from(t.league.table,(_,i)=>i+1)); return p; };
-  check(t,x.currentRoundMatches(t).length?t.league.rounds.filter(r=>r.matches.every(m=>m.played)).length:0);
+  check(t,x.currentRoundMatches(t).length?t.league.rounds.filter(r=>r.matches.every(m=>m.played || m.late)).length:0);
   x.simulateSeason(s); const end=check(t,19); x.advanceSeason(s);
   const {c,e}=x.seasonEdition(s,2027,0), old=check(x.editionTournament(c,e),19);
   Object.keys(end).forEach(id=>assert.equal(old[id].at(-1),end[id].at(-1)));
