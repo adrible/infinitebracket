@@ -1,4 +1,8 @@
-# Brocket 0.52.0
+# Brocket 0.52.1
+
+## 0.52.1
+
+- Rodada ao vivo: a velocidade normal dura uns 2 minutos por dia de jogos, a lenta uns 4 e a rápida menos de 1.
 
 ## 0.52.0
 
