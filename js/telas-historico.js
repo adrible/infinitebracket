@@ -164,6 +164,7 @@ function renderTeamPage(){
   $("#teamPage").innerHTML=`<div class="team-hero">${teamCrest(known,76)}<h2 class="headline">${escapeHtml(titles.length?`${plural(titles.length,"título conquistado","títulos conquistados")}`:h.campaigns.length?"Ainda em busca do primeiro título":"Nenhuma campanha encerrada")}</h2></div>
   ${titles.length?teamTrophies(byCompetition):""}
   <div class="figures"><div><strong>${h.w}</strong><span>${h.w===1?"vitória":"vitórias"}</span></div><div><strong>${h.d}</strong><span>${h.d===1?"empate":"empates"}</span></div><div><strong>${h.l}</strong><span>${h.l===1?"derrota":"derrotas"}</span></div></div>
+  ${leagues.map(s=>clubMoneyMarkup(s,id)).join("")}
   ${rival?`<button class="secondary wide" data-open-duel="${escapeAttr(name)}" data-against="${escapeAttr(rival)}">Comparar com outro time</button>`:""}
   ${leagues.map((s,i)=>ladderMarkup(s,name,i,leagues.length>1)).join("")}
   <div class="groups">${sections.filter(x=>x.rows.length).map(x=>`<section class="group tall"><h3>${escapeHtml(x.title)}</h3>${campaignTable(teamPageAll?x.rows:x.rows.slice(0,LIMIT),!x.plain)}</section>`).join("")}

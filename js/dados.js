@@ -117,6 +117,7 @@ function teamCrestUrl(t){
 function escapeHtml(v){ return `${v??""}`.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 function escapeAttr(v){ return escapeHtml(v).replace(/`/g,"&#96;"); }
 
+const MONEY_SIGNS=["€","R$"]; // moedas das finanças dos clubes (js/financas.js)
 const starter = { competitions:[], customTeams:[], customPacks:[], crests:{}, footballDataToken:"", activeTournament:null, seasons:[], openSeason:null };
 
 const RECOVERY = "brocket-0-7-recuperacao";
@@ -148,6 +149,8 @@ function sanitizeLoadedData(d){
     s.guests=isObject(s.guests) ? s.guests : {};
     Object.entries(s.guests).forEach(([id,x])=>{ x.id=id; x.power=Number(x.power)||70; x.base=Number(x.base)||x.power; });
     s.cups=objects(s.cups).filter(c=>["national","continental","super"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
+    // Finanças incompletas: a liga continua sem elas, e a pessoa pode ligar de novo.
+    if("money" in s && !(isObject(s.money) && MONEY_SIGNS.includes(s.money.sign) && isObject(s.money.clubs) && Object.keys(s.teams).every(id=>isObject(s.money.clubs[id]) && ["size","cash","fixed","cost","budget"].every(k=>Number.isFinite(s.money.clubs[id][k]))))) delete s.money;
     // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
     try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); }catch{ s.tournaments=null; }
   };
