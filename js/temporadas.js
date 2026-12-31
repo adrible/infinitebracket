@@ -283,11 +283,25 @@ function seasonRound(s){
   return open.length ? Math.min(...open.map(divisionStep))+1 : null;
 }
 // Em que rodada da temporada uma copa joga a próxima fase.
-function cupNextRound(s,t){ const {done,total}=cupSteps(t); return Math.min(seasonRounds(s),Math.ceil((done+1)*seasonRounds(s)/total)); }
-function playSeasonRound(s){
+function cupNextRound(s,t){ return cupSlots(s,t)[cupSteps(t).done] ?? seasonRounds(s); }
+// As rodadas da temporada em que uma copa joga, na ordem das fases dela. Duas copas não caem na mesma semana.
+// A última copa da lista termina na última rodada; as finais das outras são logo antes.
+function cupSlots(s,cup){
+  const rounds=seasonRounds(s), steps=s.tournaments.slice(s.divisions.length).flatMap((t,i)=>{ const {total}=cupSteps(t); return Array.from({length:total},(_,k)=>({t,i,k,at:Math.ceil((k+1)*rounds/total)})); });
+  steps.sort((a,b)=>b.at-a.at || b.i-a.i || b.k-a.k);
+  let free=rounds; const out=[];
+  steps.forEach(x=>{ const at=Math.max(1,Math.min(x.at,free)); free=at-1; if(x.t===cup) out[x.k]=at; });
+  return out;
+}
+// Quem joga na próxima rodada da temporada.
+function dueTournaments(s){
   const round=seasonRound(s);
-  const due=s.tournaments.filter(t=>t.status!=="finished" && (t.league ? divisionStep(t)+1===round : round===null || cupNextRound(s,t)<=round));
+  return s.tournaments.filter(t=>t.status!=="finished" && (t.league ? divisionStep(t)+1===round : round===null || cupNextRound(s,t)<=round));
+}
+function playSeasonRound(s){
+  const due=dueTournaments(s);
   due.forEach(t=>{ playMatches(t,currentRoundMatches(t)); saveEdition(t); });
+  postponeGames(s);
   return due;
 }
 // A rodada de uma divisão, junto com as outras: quem está atrás alcança, quem está na frente espera.
@@ -568,11 +582,11 @@ function goalState(s,id){
 function nextGameOf(s,id){
   const own=m=>!m.played && (m.home.id===id || m.away.id===id), league=seasonRound(s)!==null;
   const list=s.tournaments.map((t,part)=>{
-    const m=t.status==="finished" ? null : t.currentStage==="league" ? t.league.rounds.flatMap(r=>r.matches).find(own)
+    const m=t.status==="finished" ? null : t.currentStage==="league" ? leagueGames(t).find(own)
       : t.currentStage==="groups" ? t.groups.flatMap(g=>g.matches).filter(own).sort((a,b)=>roundNumber(a.stage)-roundNumber(b.stage))[0]
       : allTournamentMatches(t).find(own);
     if(!m) return null;
-    const round=t.league ? t.currentStage==="league" ? roundNumber(m.stage) : divisionStep(t)+1 : league ? cupNextRound(s,t) : 0;
+    const round=t.league ? t.currentStage==="league" ? gameRound(m) : divisionStep(t)+1 : league ? cupNextRound(s,t) : 0;
     return {t,part,m,round};
   }).filter(Boolean).sort((a,b)=>a.round-b.round || a.part-b.part);
   return list.length ? {...list[0],also:list[1]?.round===list[0].round ? list[1] : null} : null;
