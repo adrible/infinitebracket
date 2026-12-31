@@ -778,3 +778,40 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;flex:
 .lands{animation:lands var(--turn) ease-out both}
 @keyframes falls{from{transform:perspective(400px) rotateX(0)}to{transform:perspective(400px) rotateX(-90deg)}}
 @keyframes lands{from{transform:perspective(400px) rotateX(90deg)}to{transform:perspective(400px) rotateX(0)}}
+
+/* Retrospectiva da temporada: telas cheias, e as mesmas telas viram imagem */
+.retro-open{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:62px;margin:4px 0 14px;padding:8px 14px;border-radius:4px;background:var(--chalk);color:var(--board);text-align:left}
+.retro-open strong{display:block;font:700 25px/1 var(--display)} .retro-open small{color:#3D5A4C;font-size:14px}
+#retro:not([hidden]){position:fixed;inset:0;z-index:45;background:var(--board);touch-action:manipulation}
+.retro-frame{position:relative;height:100%;max-width:430px;margin:0 auto;overflow:hidden}
+.retro-page{--ink:var(--chalk);--soft:var(--mute);position:absolute;inset:0;display:flex;flex-direction:column;background:var(--field);color:var(--ink)}
+.retro-page.amber{--ink:var(--board);--soft:#4A3F0C;background:var(--amber)} .retro-page.board{background:var(--board)} .retro-page.chalk{--ink:var(--board);--soft:#3D5A4C;background:var(--chalk)}
+.retro-page.sky{--ink:var(--board);--soft:#0F3550;background:#8CC1FF} .retro-page.red{--soft:#FFE3DA;background:#A82A10}
+.retro-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:calc(76px + env(safe-area-inset-top,0px)) 24px 10px;overflow:hidden}
+.retro-fit{flex:none;display:flex;flex-direction:column;gap:14px}
+.retro-page>footer{flex:none;height:calc(104px + var(--safe));padding:4px 24px;font:700 20px/1 var(--display);color:var(--soft)}
+.retro-page h2{font-size:52px;line-height:.92;overflow-wrap:break-word} .retro-page h2.huge{font-size:84px;line-height:.86} .retro-page h3{font-size:28px} .retro-page p+h3{padding-top:12px}
+.retro-page p{text-wrap:balance;font-size:17px;color:var(--soft)} .retro-page .retro-lead{font-size:21px;font-weight:600;line-height:1.25;color:var(--ink)} .retro-page small{font-size:15px;color:var(--soft)}
+.retro-team{display:flex;align-items:center;gap:9px;min-width:0} .retro-team b{min-width:0;font:700 28px/1 var(--display)}
+.retro-year{display:grid;grid-template-columns:repeat(4,1fr);gap:7px} .retro-year span{display:grid;place-items:center;height:164px;border-radius:6px;background:var(--board);color:var(--chalk);font:800 158px/1 var(--display)}
+.cover h2{font-size:58px} .retro-crests{display:flex;flex-wrap:wrap;gap:10px 14px;padding-top:14px}
+.champ .retro-fit{align-items:center;text-align:center} .retro-cup{display:grid;place-items:center;height:250px}
+.retro-line{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:2px solid var(--line)} .cups .retro-line{justify-content:flex-start} .red .retro-line{border-color:#D9694F}
+.retro-line>div{display:grid;gap:5px;min-width:0} .retro-line strong{flex:none;display:grid;justify-items:end;font:800 54px/.9 var(--display)} .retro-line strong small{max-width:124px;text-align:right;font:400 14px/1.3 var(--text)}
+.board .retro-line strong{color:var(--amber)}
+.retro-game{display:grid;gap:6px} .retro-game>div{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;align-items:center;gap:10px} .retro-game b{font:700 32px/.95 var(--display)}
+.retro-game i{display:grid;place-items:center;height:70px;border-radius:5px;background:var(--board);color:var(--chalk);font:800 62px/1 var(--display)}
+.halves .retro-body{padding:0} .halves .retro-fit{flex:1 0 auto;gap:0}
+.retro-half{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:18px 24px} .retro-half.rose{--soft:#4A3F0C;padding-top:calc(66px + env(safe-area-inset-top,0px));background:var(--amber);color:var(--board)}
+.retro-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px} .retro-cols>div{display:grid;align-content:start;gap:9px} .halves .retro-team b{font-size:24px}
+.many .retro-cols>div{gap:4px} .many .retro-team b{font-size:18px} .many h2{font-size:40px}
+.retro-three{display:grid;grid-template-columns:repeat(3,1fr);width:100%} .retro-three div{display:grid} .retro-three b{font:800 66px/1 var(--display);color:var(--amber)}
+.retro-page .retro-tag{padding:7px 12px;border-radius:4px;background:var(--board);color:var(--chalk);font-weight:600}
+.retro-main{display:flex;align-items:center;gap:14px;padding-bottom:6px} .retro-fact{display:grid;grid-template-columns:118px minmax(0,1fr);align-items:center;gap:10px;padding:9px 0;border-top:2px solid #D4A51C} .retro-page .retro-fact b{font:700 22px/1.05 var(--display)}
+.retro-bars{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;gap:4px;padding:3px;border-radius:6px;background:rgba(6,33,23,.55)} .retro-bars i{flex:1;height:4px;border-radius:2px;background:rgba(251,247,230,.35)} .retro-bars .on{background:var(--chalk)}
+.retro-close{position:absolute;top:calc(26px + env(safe-area-inset-top,0px));right:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:4px;background:var(--board);color:var(--chalk)}
+.retro-side{position:absolute;top:0;bottom:calc(68px + var(--safe));left:0;width:35%} .retro-side.next{left:35%;width:65%} .retro-side:focus-visible{outline-offset:-4px}
+.retro-dock{position:absolute;inset:auto 0 0;display:flex;gap:8px;padding:10px 14px calc(12px + var(--safe));background:var(--board)} .retro-dock>*{flex:1}
+@media (max-height:720px){ .retro-body{padding-top:calc(62px + env(safe-area-inset-top,0px));padding-bottom:0} .retro-page>footer{height:calc(92px + var(--safe))} }
+.retro-sheet{position:fixed;left:-9999px;top:0;width:390px;height:693.34px;overflow:hidden}
+.retro-sheet .retro-body{padding:30px 26px 6px} .retro-sheet .halves .retro-body{padding:0} .retro-sheet .retro-half.rose{padding-top:18px} .retro-sheet .retro-page>footer{height:44px}
