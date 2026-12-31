@@ -334,6 +334,7 @@ function leagueClinches(t){
   const at=(n,spots)=>{
     const all=leagueGames(t).map(m=>[m,m.played && gameRound(m)<=n]), rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
     all.forEach(([m,counts])=>{ if(counts) applyStats(rows,m); });
+    losePoints(t,rows,n);
     rows.forEach(x=>x.gd=x.gf-x.ga);
     return clinchedIds(rows,all.filter(x=>!x[1]).map(x=>x[0]),spots,t.cfg);
   };
@@ -556,10 +557,16 @@ function updateGroupTable(t,m){ const g=t.groups.find(x=>x.matches.some(mm=>mm.i
 function sortGroup(g,cfg){ g.teams.forEach(x=>x.gd=x.gf-x.ga); g.table=[...g.teams].sort((a,b)=>compareRows(a,b,cfg)); }
 function applyStats(rows,m){ const h=rows.find(x=>x.id===m.home.id), a=rows.find(x=>x.id===m.away.id); h.gf+=m.homeGoals; h.ga+=m.awayGoals; a.gf+=m.awayGoals; a.ga+=m.homeGoals; if(m.homeGoals>m.awayGoals){h.pts+=3;h.w++;a.l++;} else if(m.homeGoals<m.awayGoals){a.pts+=3;a.w++;h.l++;} else {h.pts++;a.pts++;h.d++;a.d++;} }
 
+// Tira da tabela os pontos das punições (js/financas.js) dadas até a rodada pedida. x.lost marca a linha de quem perdeu.
+function losePoints(t,rows,until=Infinity){
+  (t.penalties||[]).filter(p=>p.round<=until).forEach(p=>{ const x=rows.find(r=>r.id===p.id); if(x){ x.pts-=p.points; x.lost=(x.lost||0)+p.points; } });
+}
 function recalcLeague(t){
   if(!t.league) return;
+  t.league.teams.forEach(x=>delete x.lost);
   t.league.teams.forEach(tm=>Object.assign(tm,{pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
   t.league.rounds.flatMap(r=>r.matches).filter(m=>m.played).forEach(m=>applyStats(t.league.teams,m));
+  losePoints(t,t.league.teams);
   sortLeague(t);
 }
 
@@ -660,6 +667,7 @@ function playMatches(t,matches){
     seen.add(m.home.id).add(m.away.id);
     playMatch(t,m,form);
   });
+  judgeClubs(t);
   advanceIfNeeded(t);
   applyPositionDeltas(t,before);
 }

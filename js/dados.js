@@ -151,8 +151,9 @@ function sanitizeLoadedData(d){
     s.cups=objects(s.cups).filter(c=>["national","continental","super"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
     // Finanças incompletas: a liga continua sem elas, e a pessoa pode ligar de novo.
     if("money" in s && !(isObject(s.money) && MONEY_SIGNS.includes(s.money.sign) && isObject(s.money.clubs) && Object.keys(s.teams).every(id=>isObject(s.money.clubs[id]) && ["size","cash","fixed","cost","budget"].every(k=>Number.isFinite(s.money.clubs[id][k]))))) delete s.money;
+    if(s.money) Object.values(s.money.clubs).forEach(c=>{ if(![3,6].includes(c.points)) delete c.points; c.debt=Number(c.debt)||0; if(!c.debt) delete c.debt; });
     // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
-    try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); }catch{ s.tournaments=null; }
+    try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); s.tournaments.forEach(t=>{ if("penalties" in t) t.penalties=objects(t.penalties).filter(p=>p.id && Number(p.points)>0 && Number(p.round)>0); }); }catch{ s.tournaments=null; }
   };
   d.seasons=objects(d.seasons).filter(validSeason);
   d.seasons.forEach(repairSeason);
@@ -597,7 +598,7 @@ function buildEdition(t){
   const table=t.league?.table, playoff=t.cfg.leagueQualifiers;
   const tagged=tag=>table?.filter((x,i)=>leagueRowTag(t,x,i)===tag).map(x=>x.name)||[];
   const names=t.teams.map(x=>x.name), matches=flattenMatches(t), season=t.cfg.season;
-  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format)+(playoff?" e mata-mata":""), ...(playoff?{leagueQualifiers:playoff}:{}), ...(t.league&&!playoff?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {rules:rulesOf(t.cfg),matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null};
+  return {name:t.cfg.name, championshipName:t.cfg.championshipName, divisionName:t.cfg.divisionName, format:formatLabel(t.cfg.format)+(playoff?" e mata-mata":""), ...(playoff?{leagueQualifiers:playoff}:{}), ...(t.league&&!playoff?{}:{legs:t.cfg.legs}), ...(t.groups.length?{groupOrder:t.groups.map(g=>g.table.map(x=>x.name))}:{}), tiePreset:t.cfg.tiePreset, champion:t.champion, runnerUp:t.runnerUp, teams:names, ...(season ? {season,...packEditionMatches(names,matches)} : {rules:rulesOf(t.cfg),matches}), promoted:tagged("promoted"), relegated:tagged("relegated"), leagueTable:table?.map(x=>({team:x.name,pts:x.pts,w:x.w,d:x.d,l:x.l,gf:x.gf,ga:x.ga,gd:x.gd}))||null, ...(t.penalties?.length?{penalties:t.penalties.map(({id,...p})=>({...p,team:t.teams.find(x=>x.id===id)?.name}))}:{})};
 }
 function savedEdition(t){
   if(t.cfg.saveMode==="single" || !t.editionId) return null;

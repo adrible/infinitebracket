@@ -27,6 +27,7 @@ function editionTournament(c,e){
     const played=new Set(r.matches.flatMap(m=>[m.home.id,m.away.id]));
     r.byes=next.matches.flatMap(m=>[m.home,m.away]).filter(x=>!played.has(x.id));
   });
+  if(Array.isArray(e.penalties)) t.penalties=e.penalties.filter(p=>byName.has(p?.team)).map(p=>({...p,id:byName.get(p.team).id,points:Number(p.points)||0}));
   t.promoted=(e.promoted||[]).map(n=>byName.get(n)?.id).filter(Boolean);
   const access=stages(matches.filter(m=>isAccessStage(m.stage)));
   if(access.length) t.access=access.map((r,i)=>{
@@ -46,6 +47,7 @@ function editionLeague(t,e,rounds){
   const league={teams:t.teams.map(blankStats),table:[],rounds};
   if(e.leagueTable?.length) league.table=e.leagueTable.map(r=>({...t.teams.find(x=>x.name===r.team),...Object.fromEntries(ROW_NUMBERS.map(k=>[k,Number(r[k])||0]))}));
   else{ rounds.flatMap(r=>r.matches).forEach(m=>applyStats(league.teams,m)); league.table=sortedRows(league.teams,t.cfg); }
+  league.table.forEach(x=>{ const lost=(t.penalties||[]).filter(p=>p.id===x.id).reduce((n,p)=>n+p.points,0); if(lost) x.lost=lost; });
   return league;
 }
 function sortedRows(rows,cfg){ rows.forEach(x=>{ x.gd=x.gf-x.ga; x.sortSeed=0; }); return [...rows].sort((a,b)=>compareRows(a,b,cfg)); }
@@ -140,7 +142,7 @@ function scopedTable(t,scope){
   const games=new Map(t.league.teams.map(x=>[x.id,[]]));
   leagueGames(t).forEach(m=>{ if(!m.played) return; games.get(m.home.id)?.push([true,m.homeGoals,m.awayGoals]); games.get(m.away.id)?.push([false,m.awayGoals,m.homeGoals]); });
   const rows=t.league.teams.map(x=>{
-    const row={...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,posDelta:0}, own=games.get(x.id);
+    const row={...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,posDelta:0,lost:0}, own=games.get(x.id);
     (scope==="last" ? own.slice(-LAST_GAMES) : own.filter(g=>g[0]===(scope==="home"))).forEach(([,gf,ga])=>{
       const r=gf>ga?"w":gf<ga?"l":"d"; row[r]++; row.pts+=RESULT_POINTS[r]; row.gf+=gf; row.ga+=ga;
     });
@@ -213,6 +215,7 @@ function positionsByRound(t){
   const rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0})), out=Object.fromEntries(rows.map(x=>[x.id,[]]));
   rounds.forEach((r,i)=>{
     r.forEach(m=>applyStats(rows,m)); rows.forEach(x=>{ x.gd=x.gf-x.ga; });
+    rows.forEach(x=>{ x.pts-=(t.penalties||[]).filter(p=>p.id===x.id && p.round===i+1).reduce((n,p)=>n+p.points,0); });
     // Com a fase terminada, a última posição é a da tabela, que já resolveu os empates.
     const order=open<0 && i===rounds.length-1 && t.league.table.length===rows.length ? t.league.table : [...rows].sort((a,b)=>compareRows(a,b,t.cfg));
     order.forEach((x,k)=>out[x.id].push(k+1));

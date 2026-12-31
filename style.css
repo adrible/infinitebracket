@@ -535,6 +535,8 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 /* Finanças */
 .money{flex:none;font:700 21px/1 var(--display);white-space:nowrap}
 .owes{color:var(--rust)}
+.penalty{padding:9px 0;border-top:1px solid var(--line)} .penalty>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.penalty b{flex:none;font:700 21px/1 var(--display);color:var(--rust)} .penalty p{padding-top:2px;color:var(--mute);font-size:14px}
 .rank-row.is-mine .team-name{color:var(--amber)}
 .club-money{margin-bottom:16px} .club-money .lead{padding-bottom:10px}
 .bars{display:grid;gap:9px;padding-bottom:12px}

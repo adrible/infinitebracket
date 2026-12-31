@@ -42,7 +42,7 @@ function renderTeamSheet(){
   <div class="team-top">${arrow(rows[at-1],"Time de cima na tabela","M5 15l7-7 7 7")}${teamCrest(x,48)}<div><strong>${escapeHtml(x.name)}</strong><small>${games.length?`${at+1}º lugar${inLeague?"":" no grupo"}, ${plural(x.pts||0,"ponto","pontos")}`:"Ainda não jogou"}</small></div>${arrow(rows[at+1],"Time de baixo na tabela","M5 9l7 7 7-7")}</div>
   ${last.length?`<h4>${last.length>1?`Últimos ${last.length} jogos`:"Último jogo"}</h4>${lastGamesMarkup(last)}`:""}
   ${places.length>1?`<h4>Posição rodada a rodada</h4>${trailMarkup(places,rows.length)}`:""}
-  <div>${next?`<div class="rank-row"><span>Próximo jogo</span><span class="next-game">${teamCrest(rival,20)}<span class="team-name">${escapeHtml(rival.name)}</span><small>${neutral?"campo neutro":atHome?"em casa":"fora"}</small></span></div>`:""}${home+away?`<div class="rank-row"><span>Pontos</span><small>${home} em casa, ${away} fora</small></div>`:""}</div>
+  <div>${next?`<div class="rank-row"><span>Próximo jogo</span><span class="next-game">${teamCrest(rival,20)}<span class="team-name">${escapeHtml(rival.name)}</span><small>${neutral?"campo neutro":atHome?"em casa":"fora"}</small></span></div>`:""}${home+away?`<div class="rank-row"><span>Pontos</span><small>${home} em casa, ${away} fora${x.lost?`, ${plural(x.lost,"perdido","perdidos")} por punição`:""}</small></div>`:""}</div>
   <button class="secondary wide" data-team-page="${escapeAttr(x.name)}">Abrir a página do time</button>`;
 }
 

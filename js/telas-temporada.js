@@ -200,7 +200,7 @@ function showContext(box,html){
 function seasonHeadline(s){
   if(!seasonStarted(s)) return `A temporada ${s.number} vai começar`;
   if(seasonFinished(s)) return `${s.tournaments[0].champion} é campeão da ${s.divisions[0].name} ${timesText(titleNumber(s.tournaments[0]))}`;
-  const first=s.tournaments[0], sure=clinchNews(s) || clinchHeadline(first,{names:{own:s.divisions[0].name}});
+  const first=s.tournaments[0], sure=clinchNews(s) || penaltyNews(s) || clinchHeadline(first,{names:{own:s.divisions[0].name}});
   return sure || (tournamentStarted(first) ? headline(first) : headline(s.tournaments.find(tournamentStarted)));
 }
 // O que alguma divisão decidiu na última rodada jogada, da primeira para a última.
@@ -385,7 +385,7 @@ function lastResults(t){
 function seasonYearMarkup(s){
   const y=yearNumbers(s,s.tournaments);
   const names=seasonParts(s,s.number);
-  const parts=`${myTeamMarkup(s)}${calendarMarkup(s)}${moneyRow(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
+  const parts=`${myTeamMarkup(s)}${calendarMarkup(s)}${moneyRow(s)}${penaltiesMarkup(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -399,7 +399,7 @@ function pastYearMarkup(s){
   const list=names.map((_,i)=>{ const x=seasonEdition(s,seasonYear,i); return x ? editionTournament(x.c,x.e) : null; }), numbers=yearNumbers(s,list,seasonYear);
   pastParts=list;
   const top=y.titles[0], champion=s.teams[top?.champion] || s.guests[top?.champion];
-  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><section class="group"><h3>Competições</h3>${names.map((name,i)=>list[i] ? competitionBlock(championRow(list[i],i,name),list[i],i) : partRow(i,name,"Esta edição foi apagada",null,"")).join("")}</section>${yearFigures(numbers)}<div class="groups">${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
+  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><section class="group"><h3>Competições</h3>${names.map((name,i)=>list[i] ? competitionBlock(championRow(list[i],i,name),list[i],i) : partRow(i,name,"Esta edição foi apagada",null,"")).join("")}</section>${pastPenalties(s,list)}${yearFigures(numbers)}<div class="groups">${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
 }
 function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
@@ -493,7 +493,7 @@ function renderSeasonLink(){
   ${option("national",n.on,n.name,"Mata-mata com os melhores da temporada anterior.")}
   ${option("continental",k.on,k.name,`${plural(k.spots,"vaga","vagas")} pela ${first}, com adversários de fora.`)}
   ${option("power",!d.fixedPower,"A força dos times muda","Quem vai melhor que o esperado ganha força no ano seguinte.")}
-  ${option("money",d.money,"Finanças dos clubes","Orçamento, prêmios e dívidas. O dinheiro não muda a força.")}</div>
+  ${option("money",d.money,"Finanças dos clubes","Orçamento, prêmios e dívidas. Quem deve demais é punido e pode perder pontos.")}</div>
   <button class="link start" data-link-more>Mudar divisões, vagas e nomes</button>
   <div class="dock"><button class="primary" data-season-action="create">Ligar e começar temporada ${d.number}</button></div>`;
 }
@@ -525,7 +525,7 @@ function renderSeasonCreate(){
   ${d.divisions.length<4?`<button class="secondary wide" data-season-add>Adicionar divisão</button>`:""}<p class="lead">No mata-mata, os confrontos são em ida e volta e a final é em jogo único. Com ele sobem até 3: o líder da tabela, o campeão e o vencedor de uma disputa entre o 2º e o 4º lugar das duas fases. Para usar times seus, crie um pacote em Times.</p>`)}
   ${row("cups","Copas",cups||"Nenhuma",()=>cupsPanel(d,d.divisions[0].name))}
   ${row("powers","Forças",`${d.fixedPower?"Sempre as mesmas":"Mudam a cada temporada"}${d.shuffle?", embaralhadas":""}`,()=>`<div class="panel"><div class="switches"><label><input type="checkbox" data-draft="fixedPower" ${d.fixedPower?"":"checked"} /> A força muda a cada temporada</label><label><input type="checkbox" data-draft="shuffle" ${d.shuffle?"checked":""} /> Começar com as forças embaralhadas</label></div></div>`)}
-  ${row("money","Finanças",d.money?"Ligadas":"Desligadas",()=>`<div class="panel"><div class="switches"><label><input type="checkbox" data-draft="money" ${d.money?"checked":""} /> Os clubes têm orçamento, prêmios e dívidas</label></div><small>O dinheiro é sorteado, sem olhar a força.</small></div>`)}
+  ${row("money","Finanças",d.money?"Ligadas":"Desligadas",()=>`<div class="panel"><div class="switches"><label><input type="checkbox" data-draft="money" ${d.money?"checked":""} /> Os clubes têm orçamento, prêmios e dívidas</label></div><small>O dinheiro é sorteado, sem olhar a força. Quem deve demais entra em transfer ban e pode perder pontos.</small></div>`)}
   ${row("team","Seu time",mine?.name||"Nenhum",()=>all.length ? `<div class="panel"><label>O time que você acompanha<select data-draft="myTeam"><option value="">Nenhum time</option>${d.divisions.map((x,i)=>`<optgroup label="${escapeAttr(x.name)}">${options(picked[i].map(t=>[t.id,t.name]).sort((a,b)=>a[1].localeCompare(b[1])),d.myTeam)}</optgroup>`).join("")}</select></label></div>` : `<p class="lead">Faltam times em uma das divisões. Ajuste em Divisões primeiro.</p>`)}</div>
   <div class="dock"><button class="primary" data-season-action="create">${d.linked?`Ligar e começar temporada ${escapeHtml(d.number)}`:"Começar"}</button></div>`;
 }

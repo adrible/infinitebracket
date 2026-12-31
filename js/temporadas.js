@@ -324,7 +324,8 @@ function nextPower(s,rows){
   return rows.map((x,place)=>{
     const t=s.teams[x.id], surprise=(expected.get(x.id)-place)/Math.max(1,n-1);
     const luck=(crestHash(`${s.id}:${s.number}:${x.id}`)%2001)/1000-1;
-    const change=powerSwing(s,x.id) || clamp(Math.round(surprise*5+luck),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
+    const free=powerSwing(s,x.id) || clamp(Math.round(surprise*5+luck),-MAX_POWER_CHANGE,MAX_POWER_CHANGE);
+    const change=s.money?.clubs[x.id]?.ban ? Math.min(0,free) : free; // com transfer ban, o clube não ganha força
     return [x.id,clamp(t.power+change,1,100)];
   });
 }
@@ -347,7 +348,7 @@ function seasonOutcome(s){
 }
 function advanceSeason(s){
   if(!seasonFinished(s)) return false;
-  const out=seasonOutcome(s), money=s.money && closeMoney(s);
+  const out=seasonOutcome(s), money=s.money && closeMoney(s,out.moves);
   const id=(t,name)=>t.teams.find(x=>x.name===name)?.id;
   fillCups(s,leagueTournaments(s).map(t=>t.league.table.map(x=>x.id)),nationalChampionId(s));
   s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power]),...(t.cfg.leagueQualifiers?{champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}:{})}))});
