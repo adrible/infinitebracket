@@ -1,4 +1,11 @@
-# Brocket 0.53.0
+# Brocket 0.54.0
+
+## 0.54.0
+
+- Chance ao vivo, no alto da aba Partida: começa pela força e pela fase dos times e muda com o placar e o tempo. Cada gol diz quanto a chance mudou. Quando o jogo decide a vaga, é a chance de passar, com a ida, a prorrogação e os pênaltis na conta.
+- Antes do jogo: posição, pontos, para onde cada time vai se vencer ou perder, força, últimos jogos e último encontro. A bola rola sozinha em 8 segundos; "Esperar", ou um toque em outro jogo, segura o começo.
+- Resumo no fim: o seu time, quem passou, a zebra, a virada, a goleada, o gol no fim e quem mais subiu e caiu. Só entra o que aconteceu, e tocar em um jogo abre a partida dele.
+- Dados: a chance não muda o resultado e nada novo é gravado. A chave continua `brocket-0-7`.
 
 ## 0.53.0
 

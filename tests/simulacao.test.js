@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","financas.js"
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","liveChance","liveRecap","kickOdds","livePercent","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1496,9 +1496,15 @@ function checkLive(x,tournaments,play,seen){
     assert.ok(events.every(e=>e.kind==="corner" ? !e.text : e.text && !/[{}]|undefined/.test(e.text)));
     assert.equal(end.possession[0]+end.possession[1],100);
     [0,1].forEach(k=>assert.ok(g.goals[k]<=end.target[k] && end.target[k]<=end.shots[k]));
+    // A chance soma 1, só conhece o que já aconteceu e, no fim, dá certeza para quem levou.
+    const sure=p=>Math.abs(p[0]+(p[1]||0)+p[2]-1)<1e-9 && p.every(v=>v===null || v>=0 && v<=1);
+    [0,1000,1040,...(g.et?[2010]:[])].forEach(at=>{ const p=x.liveChance(g,at), past={...g,list:g.list.filter(o=>o.at<=at),goals:null,winner:null,pens:null,kicks:[]}; assert.ok(sure(p)); assert.equal(p[1]===null,g.odds.decides); assert.deepEqual([...x.liveChance(past,at)],[...p]); });
+    const last=x.liveChance(g,g.et?2999:1999,g.pens?99:0), who=g.odds.decides ? g.winner===g.home.name?0:2 : g.goals[0]===g.goals[1]?1:g.goals[0]>g.goals[1]?0:2;
+    assert.ok(last[who]>.999);
+    assert.equal(g.past.last.length,2); assert.ok(g.past.last.every(l=>l.length<=5));
   }));
   comps.filter(c=>c.rows).forEach(c=>{
-    const table=c.group===null?c.t.league.table:c.t.groups.find(g=>g.name===c.group).table, rows=x.liveRows(c);
+    const table=c.group===null?c.t.league.table:c.t.groups.find(g=>g.name===c.group).table, rows=(c.done=true,x.liveRows(c));
     assert.deepEqual(plain(rows.map(r=>[r.id,r.pts,r.gd])),plain(table.map(r=>[r.id,r.pts,r.gd])));
     assert.equal(x.liveTags(comps,c,rows,false).length,rows.length);
     assert.ok(!x.liveTags(comps,c,rows,false).includes("champion"));
@@ -1716,4 +1722,41 @@ test("punições: escalação irregular é rara, sai duas rodadas depois e nunca
   const [p]=t.penalties; assert.equal(p.id,id); assert.ok([3,4,6].includes(p.points) && p.points===3+p.won); assert.ok(p.clause>=0 && p.clause<x.CLAUSES.length); rightPoints(t);
   const z=brocket(), w=z.createSeasons({...z.SEASON_PRESETS.europa,number:1}).season;
   for(let y=0;y<5;y++){ z.simulateSeason(w); assert.ok(w.tournaments.every(k=>!k.penalties)); z.advanceSeason(w); }
+});
+// ---------- Chance ao vivo, antes do jogo e resumo (0.54.0) ----------
+test("chance ao vivo: quando diz uma porcentagem, é perto dela que acontece",()=>{
+  const {x,s}=newEuropa(), bins=Array.from({length:5},()=>[0,0,0]);
+  for(let y=0;y<4;y++){
+    while(!x.seasonFinished(s)){
+      const read=x.watchRound(s.tournaments,s.tournaments.map((_,i)=>`T${i}`)); x.playSeasonRound(s);
+      read().filter(c=>c.rows).forEach(c=>c.games.forEach(g=>[0,1000].forEach(at=>{ const p=x.liveChance(g,at)[0], b=bins[Math.min(4,Math.floor(p*5))]; b[0]++; b[1]+=p; b[2]+=g.goals[0]>g.goals[1]; })));
+    }
+    x.advanceSeason(s);
+  }
+  bins.filter(b=>b[0]>300).forEach(([n,p,won])=>assert.ok(Math.abs(p-won)/n<5*Math.sqrt(.25/n),`${n}: ${p/n} e ${won/n}`));
+});
+test("chance ao vivo: nos pênaltis, vale o que já foi cobrado",()=>{
+  const k=(side,ok)=>({side,ok});
+  assert.ok(Math.abs(b.kickOdds([],0)-.5)<.02);
+  assert.ok(b.kickOdds([k(0,true),k(1,false)],0)>.7); assert.ok(b.kickOdds([k(0,false),k(1,true)],0)<.3);
+  assert.equal(b.kickOdds([k(0,true),k(1,false),k(0,true),k(1,false),k(0,true),k(1,false)],0),1);
+  assert.deepEqual([0,.001,.5,.999,1].map(b.livePercent),[0,1,50,99,100]);
+});
+test("resumo da rodada: zebra, virada, goleada e gol no fim batem com os jogos",()=>{
+  const {x,s}=newEuropa(), kinds=new Set();
+  for(let y=0;y<2;y++){
+    while(!x.seasonFinished(s)){
+      const read=x.watchRound(s.tournaments,s.tournaments.map((_,i)=>`T${i}`)); x.playSeasonDay(s); const comps=read(); comps.forEach(c=>{ c.done=true; c.games.forEach(g=>{ g.now=[...g.goals]; }); });
+      const list=x.liveRecap(comps); assert.ok(list.every(r=>r.team || !/undefined|NaN|null/.test(r.text)));
+      list.forEach(r=>{ kinds.add(r.kind);
+        if(r.kind==="rout") assert.ok(Math.abs(r.g.goals[0]-r.g.goals[1])>2);
+        if(r.kind==="late") assert.ok(r.g.list.some(o=>o.at>=1040));
+        if(r.kind==="pens") assert.ok(r.g.pens && r.g.winner);
+        if(["upset","turn"].includes(r.kind)) assert.ok(r.g.odds.decides || r.g.goals[0]!==r.g.goals[1]);
+        if(r.kind==="up") assert.ok(r.to<r.from); if(r.kind==="down") assert.ok(r.to>r.from);
+      });
+    }
+    x.advanceSeason(s);
+  }
+  assert.ok(["upset","turn","rout","late","up","down"].every(k=>kinds.has(k)),[...kinds].join());
 });
