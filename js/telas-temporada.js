@@ -357,10 +357,10 @@ function myTeamMarkup(s){
   const next=nextGameOf(s,x.id), parts=seasonParts(s,s.number), where=n=>`${parts[n.part]}, ${stageText(n.m.stage).toLowerCase()}`;
   const game=next ? `${gameRow(next.m)}<p>${derbyNote(next.m)}${escapeHtml(`${where(next)}${next.m.legs?.length?`, volta. Ida: ${next.m.legs[0].homeGoals} a ${next.m.legs[0].awayGoals}`:""}${next.also?`. Na mesma rodada: ${where(next.also)}`:""}`)}</p>`
     : `<p>${seasonFinished(s)?"A temporada acabou.":"Nenhum jogo marcado por enquanto."}</p>`;
-  const done=lastResults(t)?.matches.find(m=>m.home.id===x.id||m.away.id===x.id), shown=done && (done.played?done:done.legs[0]);
+  const shown=playedGames(t).filter(g=>!g.sum && (g.home.id===x.id || g.away.id===x.id)).at(-1);
   const before=shown ? `Último: ${shown.home.name} ${shown.homeGoals} a ${shown.awayGoals} ${shown.away.name}` : "";
   return `<section class="group my-team"><div class="my-head">${teamCrest(x,44)}<div class="grow" data-team="${escapeAttr(x.name)}" tabindex="0" role="link"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(now)}</small></div><button class="link" data-pick-team aria-expanded="${pickingTeam}">${pickingTeam?"Fechar":"Trocar"}</button></div>
-  ${pickingTeam?myTeamPicker(s):""}${goalMarkup(s,x.id)}${myFormMarkup(t,x,row)}<small class="my-last">${escapeHtml(before)||"&nbsp;"}</small><small>Próximo jogo</small><div class="big-game" ${next?`data-part="${next.part}"`:""}>${game}</div></section>`;
+  ${pickingTeam?myTeamPicker(s):""}${goalMarkup(s,x.id)}${myFormMarkup(t,x,row)}<small class="my-last">${escapeHtml(before)||"&nbsp;"}</small><small>${next?`Próximo jogo: ${slotText(s,next.t,next.m)}`:"Próximo jogo"}</small><div class="big-game" ${next?`data-part="${next.part}"`:""}>${game}</div></section>`;
 }
 function stageText(stage,leg){ return (/^Grupo /.test(stage) ? `Grupos, rodada ${roundNumber(stage)}` : phaseLabel(stage))+(leg?leg===1?", ida":", volta":""); }
 function highlightsMarkup(s,y,names){
@@ -375,7 +375,7 @@ function highlightsMarkup(s,y,names){
 function lastResults(t){
   const access=t.access?.filter(r=>r.matches.some(m=>m.played)).at(-1);
   if(access) return {name:phaseLabel(access.name),matches:access.matches.filter(m=>m.played)};
-  if(t.league && !t.knockout.some(r=>r.matches.some(hasScore))){ const r=t.league.rounds.filter(x=>x.matches.some(m=>m.played)).at(-1); return r && {name:r.name,matches:r.matches.filter(m=>m.played)}; }
+  if(t.league && !t.knockout.some(r=>r.matches.some(hasScore))){ const n=lastLeagueRound(t); return n ? {name:`Rodada ${n}`,matches:leagueGames(t).filter(m=>m.played && gameRound(m)===n)} : null; }
   const phase=t.knockout.filter(r=>r.matches.some(hasScore)).at(-1), games=phase?.matches.filter(hasScore);
   if(phase) return {name:phaseLabel(phase.name)+(games.some(m=>m.played)?"":", ida"),matches:games};
   const played=t.groups.flatMap(g=>g.matches.filter(m=>m.played)), last=Math.max(0,...played.map(m=>roundNumber(m.stage)));
@@ -384,7 +384,7 @@ function lastResults(t){
 function seasonYearMarkup(s){
   const y=yearNumbers(s,s.tournaments);
   const names=seasonParts(s,s.number);
-  const parts=`${myTeamMarkup(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
+  const parts=`${myTeamMarkup(s)}${calendarMarkup(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -538,6 +538,11 @@ const SEASON_ACTIONS={
     if(document.body.dataset.screen==="tournament"){ selectedRound=null; selectedPhase=null; keepScroll(renderTournament); }
     else if(document.body.dataset.screen==="season") keepScroll(renderSeason);
     else go("season");
+  },
+  day(s){
+    playSeasonDay(s); justPlayed=true; save();
+    if(document.body.dataset.screen==="tournament"){ selectedRound=null; selectedPhase=null; keepScroll(renderTournament); }
+    else keepScroll(renderSeason);
   },
   live(s){ liveSeason(s); },
   simulate(s){

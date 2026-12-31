@@ -6,13 +6,13 @@ try{ liveSpeed=LIVE_SPEEDS.find(x=>x===Number(localStorage.getItem(LIVE_SPEED)))
 
 // Joga e salva a rodada como o botão amarelo, e só então conta como ela foi.
 // top: o jogo que começa no placar grande. O do time da pessoa vem antes dele.
-function openLive({tournaments,names,title,play,back,mine=null,top=null,berths=null}){
+function openLive({tournaments,names,title,play,back,day=false,mine=null,top=null,berths=null}){
   const read=watchRound(tournaments,names);
   play();
   const comps=read(); if(!comps.length) return;
   comps.forEach((c,i)=>{ c.i=i; if(berths && c.t===tournaments[0]) c.berths=berths; });
   const games=comps.flatMap(c=>c.games), first=games.find(g=>mine && (g.home.id===mine || g.away.id===mine)) || games.find(g=>g.id===top) || games[0], comp=comps[first.comp];
-  live={title:title.charAt(0).toUpperCase()+title.slice(1),back,comps,games,mine,top:first,comp,view:comp.rows?"table":"games",part:0,min:0,kick:0,state:"play",text:"Bola rolando",timer:0,endedAt:0};
+  live={title:title.charAt(0).toUpperCase()+title.slice(1),back,day,comps,games,mine,top:first,comp,view:comp.rows?"table":"games",part:0,min:0,kick:0,state:"play",text:"Bola rolando",timer:0,endedAt:0};
   if(first.first) live.text=`Na ida: ${first.home.name} ${first.first[0]} a ${first.first[1]} ${first.away.name}`;
   drawLive();
   $("#live").hidden=false; $(".app").inert=true;
@@ -21,7 +21,7 @@ function openLive({tournaments,names,title,play,back,mine=null,top=null,berths=n
 }
 function liveSeason(s){
   const cup=s.cups.find(c=>c.kind==="continental"), champion=cup && nationalChampionId(s); // o campeão da copa nacional de antes da rodada
-  openLive({tournaments:s.tournaments,names:seasonParts(s,s.number),title:seasonRound(s)===null?"Copas":seasonStepName(s),play:()=>SEASON_ACTIONS.round(s),back:"Voltar à liga",
+  openLive({tournaments:s.tournaments,names:seasonParts(s,s.number),title:dayText(nextDay(s)[0].day),play:()=>SEASON_ACTIONS.day(s),back:"Voltar à liga",day:true,
     mine:s.teams[s.myTeam]?.id,top:bigGame(s)?.m?.id,berths:cup && (ids=>continentalBerths(s,ids,champion))});
 }
 // Torneio avulso. No placar grande começa o jogo entre os mais bem colocados ou, sem tabela, entre os mais fortes.
@@ -111,7 +111,7 @@ function drawLiveTop(){
 }
 function liveTableRow(c,x){
   const g=c.games.find(g=>g.home.id===x.id || g.away.id===x.id), away=g?.away.id===x.id, rival=g && (away ? g.home : g.away);
-  return `<tr data-id="${escapeAttr(x.id)}"${g?` data-live-game="${g.id}"`:""}><td><span class="pos"></span></td><th scope="row"><span class="team"${g?` tabindex="0" role="button"`:""}>${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===live.mine?`<span class="sr">, o seu time</span>`:""}<span class="move"></span></span></th><td>${g?`<span class="live-now" data-side="${away?1:0}"><b></b><i>a</i><b></b>${teamCrest(rival,16)}<span class="sr">contra ${escapeHtml(rival.name)}</span></span>`:`<small>folga</small>`}</td><td class="pts"></td><td class="gd"></td></tr>`;
+  return `<tr data-id="${escapeAttr(x.id)}"${g?` data-live-game="${g.id}"`:""}><td><span class="pos"></span></td><th scope="row"><span class="team"${g?` tabindex="0" role="button"`:""}>${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===live.mine?`<span class="sr">, o seu time</span>`:""}<span class="move"></span></span></th><td>${g?`<span class="live-now" data-side="${away?1:0}"><b></b><i>a</i><b></b>${teamCrest(rival,16)}<span class="sr">contra ${escapeHtml(rival.name)}</span></span>`:`<small>${live.day?"outro dia":"folga"}</small>`}</td><td class="pts"></td><td class="gd"></td></tr>`;
 }
 function liveGameRow(g){
   const side=(t,cls)=>`<span class="game-team ${cls}">${teamCrest(t,22)}<span>${escapeHtml(t.name)}</span></span>`;

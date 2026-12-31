@@ -138,7 +138,7 @@ function pointsByPlace(t,id){
 const LAST_GAMES=5;
 function scopedTable(t,scope){
   const games=new Map(t.league.teams.map(x=>[x.id,[]]));
-  t.league.rounds.forEach(r=>r.matches.forEach(m=>{ if(!m.played) return; games.get(m.home.id)?.push([true,m.homeGoals,m.awayGoals]); games.get(m.away.id)?.push([false,m.awayGoals,m.homeGoals]); }));
+  leagueGames(t).forEach(m=>{ if(!m.played) return; games.get(m.home.id)?.push([true,m.homeGoals,m.awayGoals]); games.get(m.away.id)?.push([false,m.awayGoals,m.homeGoals]); });
   const rows=t.league.teams.map(x=>{
     const row={...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,posDelta:0}, own=games.get(x.id);
     (scope==="last" ? own.slice(-LAST_GAMES) : own.filter(g=>g[0]===(scope==="home"))).forEach(([,gf,ga])=>{
@@ -209,10 +209,10 @@ function headToHead(a,b){
 // ---------- Posição rodada a rodada ----------
 // { id: [posição depois de cada rodada] }. Só entram as rodadas completas, na ordem.
 function positionsByRound(t){
-  const open=t.league.rounds.findIndex(r=>r.matches.some(m=>!m.played)), rounds=t.league.rounds.slice(0,open<0?undefined:open);
+  const list=leagueGames(t), all=t.league.rounds.map((_,i)=>list.filter(m=>gameRound(m)===i+1)), open=all.findIndex(r=>r.some(m=>!m.played)), rounds=all.slice(0,open<0?undefined:open);
   const rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0})), out=Object.fromEntries(rows.map(x=>[x.id,[]]));
   rounds.forEach((r,i)=>{
-    r.matches.forEach(m=>applyStats(rows,m)); rows.forEach(x=>{ x.gd=x.gf-x.ga; });
+    r.forEach(m=>applyStats(rows,m)); rows.forEach(x=>{ x.gd=x.gf-x.ga; });
     // Com a fase terminada, a última posição é a da tabela, que já resolveu os empates.
     const order=open<0 && i===rounds.length-1 && t.league.table.length===rows.length ? t.league.table : [...rows].sort((a,b)=>compareRows(a,b,t.cfg));
     order.forEach((x,k)=>out[x.id].push(k+1));

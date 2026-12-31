@@ -286,20 +286,22 @@ function formBadge(value){
   return mark ? `<span class="phase ${mark}">${mark==="good"?"boa":"má"}<span class="sr"> fase</span></span>` : "";
 }
 function openForms(t){ return t.status==="finished" ? null : teamForms(t); }
+// A última rodada dos pontos corridos com algum jogo jogado, contando um adiado na data nova. 0: nenhuma.
+function lastLeagueRound(t){ return Math.max(0,...leagueGames(t).filter(m=>m.played).map(gameRound)); }
 const COLUMNS=[["pts","P","pontos",x=>x.pts||0],["j","J","jogos",x=>(x.w||0)+(x.d||0)+(x.l||0)],["w","V","vitórias",x=>x.w||0],["d","E","empates",x=>x.d||0],["l","D","derrotas",x=>x.l||0],["gf","GP","gols marcados",x=>x.gf||0],["gd","SG","saldo de gols",x=>(x.gf||0)-(x.ga||0)]];
 // live: as colunas viram botões que ordenam, e o nome da coluna dos times pode ser o seletor de jogos.
-function standings(rows,tagOf,{delta=true,forms=null,mine=null,places=null,live=null}={}){
+function standings(rows,tagOf,{delta=true,forms=null,mine=null,places=null,live=null,behind=null}={}){
   const extra=k=>k==="gf"?"extra":"", sorted=k=>live&&live.sort===k?"sorted":"", cls=(...names)=>{ const c=names.filter(Boolean).join(" "); return c?` class="${c}"`:""; };
   const head=([k,short,name])=>live ? `<th scope="col"${cls(extra(k))}><button data-table-sort="${k}" aria-pressed="${live.sort===k}" aria-label="Ordenar por ${name}">${short}</button></th>` : `<th scope="col"${cls(extra(k))}>${short}</th>`;
   return `<table class="standings${live?" live":""}"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">${live?.scope||"Time"}</th>${COLUMNS.map(head).join("")}</tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-sheet-team="${escapeAttr(x.id)}"><td><span class="pos">${(places?places[i]:i)+1}</span></td><th scope="row"><span class="team" tabindex="0" role="button">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th>${COLUMNS.map(([k,,,value])=>`<td${cls(k==="pts"&&"pts",extra(k),sorted(k))}>${k==="gd"?signed(value(x)):value(x)}</td>`).join("")}</tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-sheet-team="${escapeAttr(x.id)}"><td><span class="pos">${(places?places[i]:i)+1}</span></td><th scope="row"><span class="team" tabindex="0" role="button">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th>${COLUMNS.map(([k,,,value])=>`<td${cls(k==="j"&&behind?.has(x.id)&&"behind",k==="pts"&&"pts",extra(k),sorted(k))}>${k==="gd"?signed(value(x)):value(x)}</td>`).join("")}</tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
-function legend(tags,names={},forms=null){
+function legend(tags,names={},forms=null,behind=0){
   const used=[...new Set(tags)].filter(Boolean);
-  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}</div>`;
+  return `<div class="legend">${used.length?`<p>${used.map(x=>`<span class="is-${x}"><i class="pos"></i>${escapeHtml(names[x]||TAG_NAMES[x])}</span>`).join("")}</p>`:""}<small>${TABLE_NOTE}</small>${forms?`<br><small>Boa ou má: fase nos últimos ${FORM_GAMES} jogos, que muda um pouco a força</small>`:""}${behind?`<br><small><b class="late">J em amarelo</b>: tem um jogo adiado para jogar</small>`:""}</div>`;
 }
 function leagueRows(t){ return t.league.table?.length ? t.league.table : t.league.teams; }
 // Nas temporadas, a tabela também marca quem está ficando com vaga na copa continental.
@@ -313,8 +315,9 @@ function leagueMarkup(t){
   const rows=all ? leagueRows(t) : scopedTable(t,tableScope), {tag,names}=leagueTags(t), forms=all ? openForms(t) : null, tags=rows.map((x,i)=>all?tag(x,i):"");
   // A posição, a cor e o time andam juntos quando a tabela é ordenada por outra coluna.
   const value=COLUMNS.find(c=>c[0]===tableSort)[3], order=[...rows.keys()]; if(tableSort!=="pts") order.sort((a,b)=>value(rows[b])-value(rows[a]) || a-b);
+  const behind=all ? teamsBehind(t) : new Set();
   const scope=played ? `<select data-table-scope aria-label="Jogos que a tabela conta">${options(TABLE_SCOPES.map(x=>x.slice(0,2)),tableScope)}</select>` : "";
-  return `<div class="with-side"><div>${standings(order.map(i=>rows[i]),(x,i)=>tags[order[i]],{delta:all,forms,mine:myTeamOf(t),places:order,live:{sort:tableSort,scope}})}${all ? legend(tags,names,forms) : `<div class="legend"><small>Posição contando só ${TABLE_SCOPES.find(x=>x[0]===tableScope)[2]}</small><br><small>${TABLE_NOTE}</small></div>`}</div><aside>${t.league.rounds.length?gamesMarkup(t,true):""}</aside></div>`;
+  return `<div class="with-side"><div>${standings(order.map(i=>rows[i]),(x,i)=>tags[order[i]],{delta:all,forms,mine:myTeamOf(t),places:order,behind,live:{sort:tableSort,scope}})}${all ? legend(tags,names,forms,behind.size) : `<div class="legend"><small>Posição contando só ${TABLE_SCOPES.find(x=>x[0]===tableScope)[2]}</small><br><small>${TABLE_NOTE}</small></div>`}</div><aside>${t.league.rounds.length?gamesMarkup(t,true):""}</aside></div>`;
 }
 function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
 function groupRules(t,info){
@@ -357,12 +360,13 @@ function gameSteps(t){
   return [...rounds,...[...t.knockout,...(t.access||[])].map(r=>({name:phaseLabel(r.name),byes:r.byes,matches:r.matches}))];
 }
 function currentStep(t){
+  if(t.currentStage==="league" && t.status!=="finished") return currentLeagueRoundIndex(t);
   const steps=gameSteps(t), open=steps.findIndex(x=>x.matches.some(m=>!m.played));
   if(open>=0) return open;
   return Math.max(0,steps.length-1-(t.access?.length||0));
 }
 // Depois de jogar, a aba Jogos abre nos resultados que acabaram de sair, e não na rodada seguinte.
-function lastPlayedStep(t){ const i=gameSteps(t).findLastIndex(x=>x.matches.some(hasScore)); return i<0 ? currentStep(t) : i; }
+function lastPlayedStep(t){ if(t.currentStage==="league" && tournamentStarted(t)) return lastLeagueRound(t)-1; const i=gameSteps(t).findLastIndex(x=>x.matches.some(hasScore)); return i<0 ? currentStep(t) : i; }
 function stepArrow(to,total,label,d){ return `<button class="icon-btn" data-round="${to}" aria-label="${label}" ${to<0||to>=total?"disabled":""}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`; }
 function gamesMarkup(t,onlyRounds=false){
   const steps=onlyRounds ? gameSteps(t).slice(0,roundTotal(t)) : gameSteps(t), total=steps.length;
@@ -370,8 +374,8 @@ function gamesMarkup(t,onlyRounds=false){
   if(selectedRound===null) selectedRound=justPlayed ? lastPlayedStep(t) : currentStep(t);
   const idx=clamp(Number(selectedRound)||0,0,total-1), step=steps[idx];
   const nav=`<div class="round-nav">${stepArrow(idx-1,total,"Rodada anterior","M15 5l-7 7 7 7")}<select data-round-select aria-label="Rodada ou fase">${steps.map((x,i)=>`<option value="${i}" ${i===idx?"selected":""}>${escapeHtml(x.name)}</option>`).join("")}</select>${stepArrow(idx+1,total,"Próxima rodada","M9 5l7 7-7 7")}</div>`;
-  if(!step.group) return nav+phaseList(step);
-  return `${nav}<div class="groups">${t.groups.map(g=>{
+  if(!step.group) return nav+calendarList(t,step);
+  return `${nav}${stepDate(t,step)}<div class="groups">${t.groups.map(g=>{
     const here=x=>roundNumber(x.stage)===step.group, rest=(g.byes||[]).filter(here);
     return `<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div><div class="games">${g.matches.filter(here).map(gameRow).join("")}${rest.map(b=>`<p class="game-rest">${escapeHtml(b.team.name)} descansa</p>`).join("")}</div></section>`;
   }).join("")}</div>`;
