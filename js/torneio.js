@@ -250,7 +250,7 @@ function renderTournament(){
 }
 function simulateLabel(t){ return t.currentStage==="access" ? "Jogar disputa de acesso" : t.currentStage==="knockout" ? `Jogar ${phaseText(t.knockout.at(-1).name,0)}${legSuffix(t)}` : `Jogar rodada ${currentRoundIndex(t)+1}`; }
 function dockMarkup(t,tab){
-  if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="simulate-next">Só um jogo</button>`;
+  if(t.status!=="finished") return `<button class="primary" data-action="simulate-round">${simulateLabel(t)}</button><button class="secondary" data-action="live" data-live-open>Ao vivo</button>`;
   const image=tab==="bracket"?"bracket":tab==="table"?"table":"champion";
   const c=historyOf(t), save=`<button class="secondary" data-export="${image}">Baixar imagem</button>`;
   if(c && !t.cfg.season && !leagueOf(c)) return competitionDock(c,save);
@@ -263,6 +263,7 @@ function imageButtons(t){
 function menuMarkup(t){
   const running=t.status!=="finished", c=!t.cfg.season && historyOf(t), own=c && !leagueOf(c);
   return [
+    running&&`<button data-action="simulate-next">Jogar só um jogo</button>`,
     running&&`<button data-action="simulate-all">Jogar tudo até o fim</button>`,
     imageButtons(t),
     !running&&historyOf(t)&&!t.cfg.season&&!leagueOf(historyOf(t))&&`<button data-change-edition="${escapeAttr(historyOf(t).id)}">Nova edição com outros times ou regras</button>`,
@@ -587,7 +588,7 @@ document.addEventListener("click",e=>{
   if(hit("[data-close-match]") || e.target.id==="matchSheet"){ closeMatch(); return; }
   const image=hit("[data-export]"); if(image){ exportImage(image.dataset.export); return; }
   const action=hit("[data-action]")?.dataset.action;
-  if(action) ({"simulate-round":simulateRound,"simulate-next":simulateNext,"simulate-all":simulateAll,"delete-tournament":deleteActiveTournament})[action]();
+  if(action) ({"simulate-round":simulateRound,live:liveRound,"simulate-next":simulateNext,"simulate-all":simulateAll,"delete-tournament":deleteActiveTournament})[action]();
 });
 document.addEventListener("change",e=>{
   if(e.target.matches("[data-round-select]")){ selectedRound=Number(e.target.value); renderTournament(); }

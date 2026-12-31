@@ -1,11 +1,11 @@
 // Testa a simulação sem navegador: node --test
 const test=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path"), vm=require("node:vm");
 
-const code=["dados.js","simulacao.js","temporadas.js","edicoes.js","trofeus.js"].map(f=>fs.readFileSync(path.join(__dirname,"../js",f),"utf8")).join("\n");
+const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","edicoes.js","trofeus.js"].map(f=>fs.readFileSync(path.join(__dirname,"../js",f),"utf8")).join("\n");
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["watchRound","liveRows","liveTags","liveGame","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1476,6 +1476,47 @@ test("galeria: nome conhecido, supercopa e competição inventada",()=>{
   assert.equal(id("Copa dos Amigos","national"),"copa");
   assert.deepEqual({...b.trophyFor("Minha liga")},{...b.trophyFor("Minha liga")});
   for(const k of b.TROPHY.ids) assert.match(b.TROPHY.svg({id:k}),/^<svg class="cup".*<\/svg>$/s);
+});
+
+// Joga as rodadas de um torneio contadas ao vivo e confere com o que ficou salvo.
+function checkLive(x,tournaments,play,seen){
+  const read=x.watchRound(tournaments,tournaments.map((_,i)=>`T${i}`)); play();
+  const comps=read(); assert.ok(comps.length);
+  comps.forEach(c=>c.games.forEach(g=>{
+    assert.deepEqual([0,1].map(k=>g.list.filter(o=>o.side===k).length),[...g.goals]);
+    if(g.first) seen.second=true;
+    if(g.et){ seen.extra=true; const at90=[0,1].map(k=>g.list.filter(o=>o.side===k&&o.part<2).length+(g.first?g.first[k]:0)); assert.equal(at90[0],at90[1]); }
+    else assert.ok(g.list.every(o=>o.part<2));
+    if(g.pens){ seen.pens=true; assert.deepEqual([0,1].map(k=>g.kicks.filter(o=>o.side===k&&o.ok).length),[...g.pens]); }
+    g.now=[...g.goals];
+  }));
+  comps.filter(c=>c.rows).forEach(c=>{
+    const table=c.group===null?c.t.league.table:c.t.groups.find(g=>g.name===c.group).table, rows=x.liveRows(c);
+    assert.deepEqual(plain(rows.map(r=>[r.id,r.pts,r.gd])),plain(table.map(r=>[r.id,r.pts,r.gd])));
+    assert.equal(x.liveTags(comps,c,rows,false).length,rows.length);
+    assert.ok(!x.liveTags(comps,c,rows,false).includes("champion"));
+    if(c.group===null) assert.deepEqual([...x.liveTags(comps,c,rows,true)],[...table].map((r,i)=>x.leagueRowTag(c.t,r,i)));
+  });
+  return comps;
+}
+test("ao vivo: gols, prorrogação, pênaltis e tabela terminam como o placar salvo",()=>{
+  const seen={};
+  for(const [format,n,extra] of [["league",20,{}],["league",7,{}],["league",12,{leagueQualifiers:8,legs:"two",extraTime:false}],["groups",32,{groupCount:8}],["groups",24,{groupCount:6,bestExtraQualifiers:4,legs:"two"}],...Array(12).fill(["playoffs",32,{}]),...Array(12).fill(["playoffs",16,{legs:"two"}]),["playoffs",32,{extraTime:false,penalties:false}]]){
+    const t=create(format,n,extra); let guard=0;
+    while(t.status!=="finished" && guard++<100) checkLive(b,[t],()=>b.playMatches(t,b.currentRoundMatches(t)),seen);
+    assert.equal(t.status,"finished");
+  }
+  assert.deepEqual(seen,{extra:true,pens:true,second:true});
+});
+test("ao vivo: numa liga com copas, conta só o que foi jogado e não muda o que é salvo",()=>{
+  for(const key of ["brasil","europa"]){
+    const g=brocket(), {season:s}=g.createSeasons(structuredClone(g.SEASON_PRESETS[key])), seen={};
+    while(!g.seasonFinished(s)){
+      let saved, comps=checkLive(g,s.tournaments,()=>{ g.playSeasonRound(s); saved=JSON.stringify(s); },seen);
+      assert.equal(JSON.stringify(s),saved);
+      assert.ok(comps.every(c=>c.group!==null || c.games.length===c.t.league?.rounds.at(0).matches.length || !c.rows));
+    }
+  }
 });
 
 // ---------- Melhor campanha da primeira fase (0.47.0) ----------
