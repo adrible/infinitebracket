@@ -1,6 +1,6 @@
 // Tela da rodada ao vivo: o relógio, o placar grande e a tabela que se mexe a cada gol. A conta fica em ao-vivo.js.
 // Milésimos de segundo por minuto de jogo: com as paradas, a normal dura uns 2 minutos e meio, a lenta uns 4 e a rápida uns 45 segundos.
-const LIVE_PACES={slow:["Lenta",1450],normal:["Normal",1100],fast:["Rápida",340]}, LIVE_PACE="brocket-live-pace"; // fora dos dados salvos
+const LIVE_PACES={slow:["Lenta",1800],normal:["Normal",880],fast:["Rápida",340]}, LIVE_PACE="brocket-live-pace", LIVE_BEAT=1100; // fora dos dados salvos
 const PENS_PART=9; // depois das partes com relógio, a disputa de pênaltis
 let live=null, livePace="normal", liveView="match"; // a aba escolhida vale para a próxima rodada
 try{ const saved=localStorage.getItem(LIVE_PACE); if(LIVE_PACES[saved]) livePace=saved; }catch{}
@@ -33,7 +33,7 @@ function liveRound(){
 }
 
 // ---------- O relógio ----------
-const liveRate=()=>LIVE_PACES[livePace][1]/LIVE_PACES.normal[1];
+const liveRate=()=>LIVE_PACES[livePace][1]/LIVE_BEAT;
 const liveParts=()=>live.games.some(g=>g.et)?3:2;
 function liveWait(ms){ clearTimeout(live.timer); if(live.state==="play") live.timer=setTimeout(stepLive,ms*liveRate()); }
 function stepLive(){
@@ -50,7 +50,7 @@ function stepLive(){
   const goals=goalsNow(), rest=live.part===0 && live.min===last, big=liveStory(live.top).events.some(e=>LIVE_BIG.has(e.kind) && e.at===liveAt(live.part,live.min));
   if(rest){ live.text="Intervalo"; live.note=""; }
   updateLive(goals);
-  liveWait(rest ? 4000 : goals.some(x=>x.g===live.top) ? 4000 : goals.length || big ? 2400 : LIVE_PACES.normal[1]);
+  liveWait(rest ? 4000 : goals.some(x=>x.g===live.top) ? 4000 : goals.length || big ? 2400 : LIVE_BEAT);
 }
 // Os gols deste minuto. O aviso é do jogo do placar grande, da competição na tela ou de outra, nesta ordem.
 function goalsNow(){
@@ -237,7 +237,7 @@ function updateLiveTable(goals){
   goals.filter(o=>o.g.comp===c.i).forEach(({g,x})=>lines.get((x.side?g.away:g.home).id)?.querySelector(".live-now").animate([{backgroundColor:"#FFCB2E",color:"#062117"},{backgroundColor:"#FFCB2E",color:"#062117",offset:.5},{}],{duration:1500}));
 }
 const LIVE_ACTIONS={
-  speed(){ const all=Object.keys(LIVE_PACES); livePace=all[(all.indexOf(livePace)+1)%all.length]; try{ localStorage.setItem(LIVE_PACE,livePace); }catch{} updateLive(); if(live.state==="play") liveWait(LIVE_PACES.normal[1]); },
+  speed(){ const all=Object.keys(LIVE_PACES); livePace=all[(all.indexOf(livePace)+1)%all.length]; try{ localStorage.setItem(LIVE_PACE,livePace); }catch{} updateLive(); if(live.state==="play") liveWait(LIVE_BEAT); },
   pause(){ const paused=live.state==="pause"; live.state=paused?"play":"pause"; if(paused) liveWait(200); else clearTimeout(live.timer); updateLive(); },
   skip:endLive,
   // Se a rodada acabou neste instante, o toque era para "Pular", que virou este botão.
