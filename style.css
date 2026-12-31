@@ -251,7 +251,7 @@ small{font-size:13px;color:var(--mute)}
 .shelf-label .team{justify-content:center;gap:4px;margin-top:3px}
 .shelf-label .team-name{font-size:16px;color:var(--mute)}
 .shelf-label small{display:block;margin-top:3px;line-height:1.25;overflow-wrap:anywhere}
-.won{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:3px;background:var(--amber);color:var(--board);font:700 19px/1.15 var(--display)}
+.shelf-label .won{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:3px;background:var(--amber);color:var(--board);font:700 19px/1.15 var(--display)}
 .waiting .cup{filter:brightness(0);opacity:.45}
 .trophy-stage{display:flex;justify-content:center;padding:14px 0 0;border-bottom:3px solid var(--chalk);border-radius:6px 6px 0 0;background:radial-gradient(70% 80% at 50% 12%,#2B7D5B,var(--field-dark) 55%,var(--board))}
 .trophy-holder{display:flex;align-items:center;gap:12px;min-height:74px;padding:12px 14px;border-top:5px solid var(--line);border-radius:0 0 6px 6px;background:var(--board)}

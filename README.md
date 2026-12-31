@@ -1,6 +1,6 @@
-# Brocket 0.49.0
+# Brocket 0.50.0
 
-## 0.49.0
+## 0.50.0
 
 - Finanças dos clubes nas ligas com temporadas: cada um tem caixa, orçamento e gastos, em euros ou em reais. O dinheiro é sorteado sem olhar a força e não muda a força.
 - Entram televisão, sócios e patrocínio, o prêmio pela colocação e o prêmio por fase das copas. Saem os gastos do ano. O que sobra acima de 60% do orçamento vira obra no clube.
@@ -8,6 +8,11 @@
 - Embaralhar agora é só as forças, só o dinheiro ou os dois.
 - Ligas novas começam com as finanças ligadas. As que já existem não mudam: dá para ligar em Times e forças.
 - Dados: a liga ganha o campo `money` quando as finanças estão ligadas. A chave continua `brocket-0-7`.
+
+## 0.48.1
+
+- Na aba Jogos, o nome de quem venceu volta a aparecer sem a caixa amarela em volta.
+- Em "Últimos jogos", no Resumo, o V das vitórias volta a aparecer.
 
 ## 0.48.0
 
