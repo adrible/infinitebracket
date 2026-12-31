@@ -1,8 +1,9 @@
 // Tela da rodada ao vivo: o relógio, o placar grande e a tabela que se mexe a cada gol. A conta fica em ao-vivo.js.
-const LIVE_TICK=400, LIVE_SPEEDS=[1,2,4], LIVE_SPEED="brocket-live-speed"; // a velocidade fica fora dos dados salvos
+// Milésimos de segundo por minuto de jogo: com as paradas, a normal dura uns 2 minutos e meio, a lenta uns 4 e a rápida uns 45 segundos.
+const LIVE_PACES={slow:["Lenta",1800],normal:["Normal",880],fast:["Rápida",340]}, LIVE_PACE="brocket-live-pace", LIVE_BEAT=1100; // fora dos dados salvos
 const PENS_PART=9; // depois das partes com relógio, a disputa de pênaltis
-let live=null, liveSpeed=1;
-try{ liveSpeed=LIVE_SPEEDS.find(x=>x===Number(localStorage.getItem(LIVE_SPEED))) || 1; }catch{}
+let live=null, livePace="normal", liveView="match"; // a aba escolhida vale para a próxima rodada
+try{ const saved=localStorage.getItem(LIVE_PACE); if(LIVE_PACES[saved]) livePace=saved; }catch{}
 
 // Joga e salva a rodada como o botão amarelo, e só então conta como ela foi.
 // top: o jogo que começa no placar grande. O do time da pessoa vem antes dele.
@@ -12,8 +13,7 @@ function openLive({tournaments,names,title,play,back,day=false,mine=null,top=nul
   const comps=read(); if(!comps.length) return;
   comps.forEach((c,i)=>{ c.i=i; if(berths && c.t===tournaments[0]) c.berths=berths; });
   const games=comps.flatMap(c=>c.games), first=games.find(g=>mine && (g.home.id===mine || g.away.id===mine)) || games.find(g=>g.id===top) || games[0], comp=comps[first.comp];
-  live={title:title.charAt(0).toUpperCase()+title.slice(1),back,day,comps,games,mine,top:first,comp,view:comp.rows?"table":"games",part:0,min:0,kick:0,state:"play",text:"Bola rolando",timer:0,endedAt:0};
-  if(first.first) live.text=`Na ida: ${first.home.name} ${first.first[0]} a ${first.first[1]} ${first.away.name}`;
+  live={title:title.charAt(0).toUpperCase()+title.slice(1),back,day,comps,games,mine,top:first,comp,part:0,min:0,kick:0,state:"play",text:"Bola rolando",note:"",timer:0,endedAt:0};
   drawLive();
   $("#live").hidden=false; $(".app").inert=true;
   $("#livePause").focus({preventScroll:true});
@@ -33,41 +33,74 @@ function liveRound(){
 }
 
 // ---------- O relógio ----------
+const liveRate=()=>LIVE_PACES[livePace][1]/LIVE_BEAT;
 const liveParts=()=>live.games.some(g=>g.et)?3:2;
-function liveWait(ms){ clearTimeout(live.timer); if(live.state==="play") live.timer=setTimeout(stepLive,ms/liveSpeed); }
+function liveWait(ms){ clearTimeout(live.timer); if(live.state==="play") live.timer=setTimeout(stepLive,ms*liveRate()); }
 function stepLive(){
   if(live?.state!=="play") return;
   if(live.part===PENS_PART){ kickLive(); return; }
-  const p=LIVE_PARTS[live.part], last=p.cap-p.base+p.add, next=(part,text,wait)=>{ live.part=part; live.min=0; live.text=text; updateLive(); liveWait(wait); };
+  const p=LIVE_PARTS[live.part], last=p.cap-p.base+p.add, next=(part,text,wait)=>{ live.part=part; live.min=0; live.text=text; live.note=""; updateLive(); liveWait(wait); };
   if(live.min>=last){
-    if(live.part+1<liveParts()) next(live.part+1,live.part?"Prorrogação":"Começa o segundo tempo",700);
-    else if(live.games.some(g=>g.kicks.length)) next(PENS_PART,"Disputa de pênaltis",1100);
+    if(live.part+1<liveParts()) next(live.part+1,live.part?"Prorrogação":"Começa o segundo tempo",1500);
+    else if(live.games.some(g=>g.kicks.length)) next(PENS_PART,"Disputa de pênaltis",2000);
     else endLive();
     return;
   }
   live.min++;
-  const goals=goalsNow(), rest=live.part===0 && live.min===last;
-  if(rest) live.text="Intervalo";
+  const goals=goalsNow(), rest=live.part===0 && live.min===last, big=liveStory(live.top).events.some(e=>LIVE_BIG.has(e.kind) && e.at===liveAt(live.part,live.min));
+  if(rest){ live.text="Intervalo"; live.note=""; }
   updateLive(goals);
-  liveWait(rest ? 1600 : goals.some(x=>x.g===live.top) ? 1700 : LIVE_TICK);
+  liveWait(rest ? 4000 : goals.some(x=>x.g===live.top) ? 4000 : goals.length || big ? 2400 : LIVE_BEAT);
 }
 // Os gols deste minuto. O aviso é do jogo do placar grande, da competição na tela ou de outra, nesta ordem.
 function goalsNow(){
-  const at=liveAt(live.part,live.min), out=[];
+  const at=liveAt(live.part,live.min), out=[], before=liveZones();
   live.games.forEach(g=>g.list.filter(x=>x.at===at).forEach(x=>{ g.now[x.side]++; out.push({g,x}); }));
   const said=out.find(o=>o.g===live.top) || out.find(o=>o.g.comp===live.comp.i) || out[0];
-  if(said) live.text=`${liveLabel(said.x.part,said.x.min)}' Gol: ${said.g.home.name} ${said.g.now[0]} a ${said.g.now[1]} ${said.g.away.name}`;
+  const chance=liveStory(live.top).events.find(e=>e.at===at && e.kind!=="corner" && e.kind!=="goal");
+  if(said){
+    live.text=`${liveLabel(said.x.part,said.x.min)}' Gol: ${said.g.home.name} ${said.g.now[0]} a ${said.g.now[1]} ${said.g.away.name}`;
+    live.note=zoneNews(before,liveZones());
+  }else if(chance){ live.text=`${liveLabel(chance.part,chance.min)}' ${chance.text}`; live.note=""; }
   return out;
+}
+// Quem está em cada faixa da tabela do jogo do placar grande, para contar o que um gol mudou.
+function liveZones(){
+  const c=live.comps[live.top.comp]; if(!c.rows) return null;
+  const rows=liveRows(c), tags=liveTags(live.comps,c,rows,false);
+  return {rows,place:new Map(rows.map((x,i)=>[x.id,i+1])),tag:new Map(rows.map((x,i)=>[x.id,tags[i]]))};
+}
+const ZONE_WORDS={relegated:["entra na zona de rebaixamento","sai da zona de rebaixamento"],playoff:["entra na faixa do mata-mata","sai da faixa do mata-mata"],qualified:["está se classificando","está ficando fora"],promoted:["entra na faixa de acesso","sai da faixa de acesso"]};
+function zoneNews(a,b){
+  if(!a || !b) return "";
+  if(a.rows[0].id!==b.rows[0].id) return `${b.rows[0].name} assume a liderança`;
+  // O time da pessoa e os do placar grande vêm antes dos outros.
+  const near=[live.mine,live.top.home.id,live.top.away.id], list=b.rows.filter(x=>a.tag.get(x.id)!==b.tag.get(x.id)).sort((x,y)=>near.includes(y.id)-near.includes(x.id));
+  for(const zone of ["relegated","promoted","qualified","playoff"]){
+    const x=list.find(y=>b.tag.get(y.id)===zone) || list.find(y=>a.tag.get(y.id)===zone);
+    if(x) return `${x.name} ${ZONE_WORDS[zone][b.tag.get(x.id)===zone?0:1]}`;
+  }
+  return "";
+}
+// A segunda linha do aviso: o que o gol mudou ou, sem novidade, como os dois times estão agora.
+function liveNote(){
+  if(live.note) return live.note;
+  const g=live.top, zones=liveZones();
+  const done=liveOver() && g.winner;
+  if(g.first) return `No total: ${g.home.name} ${g.first[0]+g.now[0]} a ${g.first[1]+g.now[1]} ${g.away.name}${done?`. ${done} passa`:""}`;
+  if(zones) return `${liveOver()?"":"Agora: "}${g.home.name} em ${zones.place.get(g.home.id)}º, ${g.away.name} em ${zones.place.get(g.away.id)}º`;
+  if(done) return g.stage==="Final" ? `Final: ${g.home.name} e ${g.away.name}` : `${done} passa`;
+  return g.stage==="Final" ? "Quem vencer é campeão" : g.leg===1 ? "Jogo de ida" : "Quem vencer passa";
 }
 function kickLive(){
   live.kick++; updateLive();
-  if(live.games.every(g=>g.kicks.length<=live.kick)) live.timer=setTimeout(endLive,900/liveSpeed); else liveWait(850);
+  if(live.games.every(g=>g.kicks.length<=live.kick)) live.timer=setTimeout(endLive,2000*liveRate()); else liveWait(1700);
 }
 // O fim, na hora dele ou pulando: todos vão para o placar que já estava salvo.
 function endLive(){
   clearTimeout(live.timer);
   live.games.forEach(g=>{ g.now=[...g.goals]; });
-  live.state="end"; live.kick=Infinity; live.endedAt=performance.now(); live.text=liveEndText();
+  live.state="end"; live.kick=Infinity; live.endedAt=performance.now(); live.text=liveEndText(); live.note="";
   updateLive();
 }
 function liveEndText(){
@@ -99,8 +132,8 @@ function liveClock(g){
 const GOAL_LINES=`<div class="live-goals"><small></small><small></small></div>`;
 function drawLive(){
   $("#live").innerHTML=`<div class="live-board"><div class="live-head"><strong>${escapeHtml(live.title)}</strong><button class="live-speed" data-live="speed"></button></div><div id="liveTop"></div><div class="live-bar"><i></i></div></div>
-  <p class="live-text" role="status"></p>
-  <div class="tabs live-tabs">${[["table","Tabela"],["games","Jogos"]].map(([k,name])=>`<button class="tab" data-live-view="${k}">${name}</button>`).join("")}</div>
+  <p class="live-text" role="status"><b></b><small></small></p>
+  <div class="tabs live-tabs">${[["match","Partida"],["table","Tabela"],["games","Jogos"]].map(([k,name])=>`<button class="tab" data-live-view="${k}">${name}</button>`).join("")}</div>
   <div class="live-body">${live.comps.length>1?`<div class="chips">${live.comps.map(c=>`<button class="chip" data-live-comp="${c.i}">${escapeHtml(c.name)}</button>`).join("")}</div>`:""}<div id="liveList"></div></div>
   <div class="dock live-dock"><button class="secondary" id="livePause" data-live="pause"></button><button class="primary" id="liveNext"></button></div>`;
   drawLiveTop(); drawLiveList(); updateLive();
@@ -117,12 +150,37 @@ function liveGameRow(g){
   const side=(t,cls)=>`<span class="game-team ${cls}">${teamCrest(t,22)}<span>${escapeHtml(t.name)}</span></span>`;
   return `<div class="live-game" data-live-game="${g.id}" tabindex="0" role="button"><div class="game">${side(g.home,"home")}<span class="game-score"><b class="tile">${g.now[0]}</b><b class="tile">${g.now[1]}</b></span>${side(g.away,"away")}</div>${GOAL_LINES}</div>`;
 }
+// A partida do placar grande: a pressão de cada lado, os números e os lances, do mais novo para o mais antigo.
+const LIVE_STATS=[["possession","Posse"],["shots","Finalizações"],["target","No alvo"],["corners","Escanteios"]];
+const matchMarkup=()=>`<div class="live-press"><svg viewBox="0 0 360 56" preserveAspectRatio="none" aria-hidden="true"></svg><small>${escapeHtml(live.top.home.name)} pressiona para cima, ${escapeHtml(live.top.away.name)} para baixo</small></div>
+  <div class="live-stats">${LIVE_STATS.map(([k,name])=>`<div data-stat="${k}"><b></b><span>${name}</span><b></b><i><u></u></i></div>`).join("")}</div><div class="live-feed"></div>`;
+const PRESS_WEIGHT={goal:1.6,post:1.3,pen:1.4,off:1.2,saved:1,wide:.75,corner:.45};
+function pressBars(g,at){
+  const long=liveStory(g).possession.length===3?120:90, slots=long/3, sums=Array.from({length:slots},()=>[0,0]);
+  const slot=e=>Math.min(slots-1,Math.floor((Math.min(LIVE_PARTS[e.part].cap,LIVE_PARTS[e.part].base+e.min)-1)/3));
+  liveStory(g).events.filter(e=>e.at<=at).forEach(e=>{ const i=slot(e); sums[i][e.side]+=PRESS_WEIGHT[e.kind]; if(i+1<slots) sums[i+1][e.side]+=PRESS_WEIGHT[e.kind]*.35; });
+  const width=360/slots, now=Math.floor(at/1000)>2?slots:slot({part:Math.min(2,Math.floor(at/1000)),min:Math.max(1,at%1000)})+1;
+  return `<rect class="axis" x="0" y="27.5" width="360" height="1"/>${sums.slice(0,now).map(([a,b],i)=>{ const h=v=>Math.min(25,v*11), x=(i*width+1).toFixed(1), w=(width-2).toFixed(1); return `${a?`<rect class="up" x="${x}" y="${(27-h(a)).toFixed(1)}" width="${w}" height="${h(a).toFixed(1)}"/>`:""}${b?`<rect class="down" x="${x}" y="29" width="${w}" height="${h(b).toFixed(1)}"/>`:""}`; }).join("")}${long===90?`<rect class="axis" x="179.5" y="0" width="1" height="56"/>`:""}`;
+}
+function updateMatch(){
+  const g=live.top, box=$("#liveList"), at=liveOver() || live.part===PENS_PART ? (g.et?2999:1999) : Math.min(liveAt(live.part,live.min),g.et?2999:1999), numbers=liveNumbers(g,at);
+  box.querySelector("svg").innerHTML=pressBars(g,at);
+  LIVE_STATS.forEach(([k])=>{ const row=box.querySelector(`[data-stat="${k}"]`), [a,b]=numbers[k], cells=row.querySelectorAll("b"), end=k==="possession"?"%":""; setText(cells[0],a+end); setText(cells[1],b+end); row.querySelector("u").style.transform=`scaleX(${a+b?a/(a+b):.5})`; });
+  const feed=box.querySelector(".live-feed"), score=[0,0];
+  const list=liveStory(g).events.filter(e=>e.kind!=="corner" && e.at<=at).map(e=>{ if(e.kind==="goal") score[e.side]++; return {...e,score:[...score]}; }).reverse();
+  if(feed.dataset.count===`${list.length}`) return;
+  const fresh=feed.dataset.count!==undefined && !calmScreen(); feed.dataset.count=list.length;
+  feed.innerHTML=list.map(e=>{ const t=e.side?g.away:g.home; return `<div class="${e.kind==="goal"?"goal":LIVE_BIG.has(e.kind)?"big":""}"><time>${liveLabel(e.part,e.min)}'</time>${teamCrest(t,22)}<span>${e.kind==="goal"?`<b>Gol! ${escapeHtml(g.home.name)} ${e.score[0]} a ${e.score[1]} ${escapeHtml(g.away.name)}</b><small>${escapeHtml(t.name)} marca ${e.text}</small>`:escapeHtml(e.text)}</span></div>`; }).join("") || `<p>Os lances aparecem aqui.</p>`;
+  if(fresh) feed.firstElementChild.animate([{opacity:0,transform:"translateY(-14px)"},{opacity:1,transform:"none"}],{duration:300,easing:"ease-out"});
+}
+// Sem tabela, como no mata-mata, sobram as abas Partida e Jogos.
+const shownLiveView=()=>liveView==="table" && !live.comp.rows ? "games" : liveView;
 function drawLiveList(){
-  const c=live.comp, table=c.rows && live.view==="table";
-  $("#liveList").innerHTML=table ? `<table class="standings live-table"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">Agora</th><th scope="col">P</th><th scope="col">SG</th></tr></thead><tbody>${liveRows(c).map(x=>liveTableRow(c,x)).join("")}</tbody></table>`
+  const c=live.comp, view=shownLiveView();
+  $("#live .chips")?.toggleAttribute("hidden",view==="match");
+  $("#liveList").innerHTML=view==="match" ? matchMarkup() : view==="table" ? `<table class="standings live-table"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">Time</th><th scope="col">Agora</th><th scope="col">P</th><th scope="col">SG</th></tr></thead><tbody>${liveRows(c).map(x=>liveTableRow(c,x)).join("")}</tbody></table>`
     : `<div class="games">${c.games.map(liveGameRow).join("")}</div>`;
-  $(".live-tabs").hidden=!c.rows;
-  $$("[data-live-view]").forEach(x=>{ const on=x.dataset.liveView===live.view; x.classList.toggle("active",on); x.setAttribute("aria-pressed",on); });
+  $$("[data-live-view]").forEach(x=>{ const on=x.dataset.liveView===view; x.hidden=x.dataset.liveView==="table" && !live.comps.some(y=>y.rows); x.classList.toggle("active",on); x.setAttribute("aria-pressed",on); });
   $$("[data-live-comp]").forEach(x=>{
     const on=Number(x.dataset.liveComp)===c.i; x.classList.toggle("active",on); x.setAttribute("aria-pressed",on);
     if(on){ x.classList.remove("goal"); const row=x.parentElement; row.scrollLeft=x.offsetLeft-row.offsetLeft-60; }
@@ -146,12 +204,13 @@ function updateLive(goals=[]){
   if(goals.some(x=>x.g===g) && !calmScreen()) $(".live-board").animate([{backgroundColor:"#FFCB2E"},{backgroundColor:"#062117"}],{duration:900,easing:"ease-out"});
   const long=LIVE_PARTS.slice(0,liveParts()).map(p=>p.cap-p.base+p.add), sum=list=>list.reduce((a,b)=>a+b,0);
   $(".live-bar i").style.transform=`scaleX(${over || live.part===PENS_PART ? 1 : (sum(long.slice(0,live.part))+live.min)/sum(long)})`;
-  setText($(".live-text"),live.text);
-  setText(speed,`Velocidade ${liveSpeed}x`); speed.hidden=over;
+  setText($(".live-text b"),live.text); setText($(".live-text small"),liveNote());
+  setText(speed,`Velocidade: ${LIVE_PACES[livePace][0].toLowerCase()}`); speed.hidden=over;
   setText(pause,live.state==="pause"?"Continuar":"Pausar"); pause.hidden=over;
   setText(next,over?live.back:"Pular para o fim"); next.dataset.live=over?"close":"skip";
   goals.forEach(x=>{ if(x.g.comp!==live.comp.i) $(`[data-live-comp="${x.g.comp}"]`)?.classList.add("goal"); });
-  if($("#liveList tbody")) updateLiveTable(goals);
+  if($("#liveList .live-feed")) updateMatch();
+  else if($("#liveList tbody")) updateLiveTable(goals);
   else $$("#liveList .live-game").forEach(el=>{ const x=live.comp.games.find(y=>y.id===el.dataset.liveGame); setScore([...el.querySelectorAll(".tile")],x); setGoalLines(x,el.querySelector(".live-goals")); });
 }
 function updateLiveTable(goals){
@@ -178,17 +237,17 @@ function updateLiveTable(goals){
   goals.filter(o=>o.g.comp===c.i).forEach(({g,x})=>lines.get((x.side?g.away:g.home).id)?.querySelector(".live-now").animate([{backgroundColor:"#FFCB2E",color:"#062117"},{backgroundColor:"#FFCB2E",color:"#062117",offset:.5},{}],{duration:1500}));
 }
 const LIVE_ACTIONS={
-  speed(){ liveSpeed=LIVE_SPEEDS[(LIVE_SPEEDS.indexOf(liveSpeed)+1)%LIVE_SPEEDS.length]; try{ localStorage.setItem(LIVE_SPEED,liveSpeed); }catch{} updateLive(); },
+  speed(){ const all=Object.keys(LIVE_PACES); livePace=all[(all.indexOf(livePace)+1)%all.length]; try{ localStorage.setItem(LIVE_PACE,livePace); }catch{} updateLive(); if(live.state==="play") liveWait(LIVE_BEAT); },
   pause(){ const paused=live.state==="pause"; live.state=paused?"play":"pause"; if(paused) liveWait(200); else clearTimeout(live.timer); updateLive(); },
   skip:endLive,
   // Se a rodada acabou neste instante, o toque era para "Pular", que virou este botão.
   close(){ if(performance.now()-live.endedAt>500) closeLive(); }
 };
-function showLiveGame(id){ live.top=live.games.find(g=>g.id===id); drawLiveTop(); updateLive(); }
+function showLiveGame(id){ live.top=live.games.find(g=>g.id===id); live.note=""; drawLiveTop(); if(shownLiveView()==="match") drawLiveList(); updateLive(); }
 $("#live").addEventListener("click",e=>{
   const hit=s=>e.target.closest(s); if(!live) return;
   const action=hit("[data-live]"); if(action){ LIVE_ACTIONS[action.dataset.live](); return; }
-  const view=hit("[data-live-view]"); if(view){ live.view=view.dataset.liveView; drawLiveList(); updateLive(); return; }
+  const view=hit("[data-live-view]"); if(view){ liveView=view.dataset.liveView; drawLiveList(); updateLive(); return; }
   const comp=hit("[data-live-comp]"); if(comp){ live.comp=live.comps[comp.dataset.liveComp]; drawLiveList(); updateLive(); return; }
   const game=hit("[data-live-game]"); if(game) showLiveGame(game.dataset.liveGame);
 });
