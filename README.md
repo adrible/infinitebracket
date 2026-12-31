@@ -1,4 +1,8 @@
-# Brocket 0.49.0
+# Brocket 0.49.1
+
+## 0.49.1
+
+- Rodada ao vivo: a velocidade normal agora dura uns 2 minutos. A lenta e a rápida continuam iguais.
 
 ## 0.49.0
 
