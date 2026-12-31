@@ -1,4 +1,9 @@
-# Brocket 0.48.0
+# Brocket 0.48.1
+
+## 0.48.1
+
+- Na aba Jogos, o nome de quem venceu volta a aparecer sem a caixa amarela em volta.
+- Em "Últimos jogos", no Resumo, o V das vitórias volta a aparecer.
 
 ## 0.48.0
 
