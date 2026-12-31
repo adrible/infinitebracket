@@ -62,6 +62,7 @@ function firstChartIds(t){
 // O jogo do time naquela rodada: "2 a 1 contra MIL".
 function roundGame(t,id,round){
   const m=t.league.rounds[round]?.matches.find(m=>m.home.id===id || m.away.id===id); if(!m?.played) return "";
+  if(m.late) return "jogo adiado";
   const home=m.home.id===id;
   return escapeHtml(`${home?m.homeGoals:m.awayGoals} a ${home?m.awayGoals:m.homeGoals} contra ${teamShort(home?m.away:m.home)}`);
 }

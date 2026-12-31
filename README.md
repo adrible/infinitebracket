@@ -1,8 +1,17 @@
-# Brocket 0.49.1
+# Brocket 0.51.1
 
-## 0.49.1
+## 0.51.1
 
-- Rodada ao vivo: a velocidade normal agora dura uns 2 minutos. A lenta e a rápida continuam iguais.
+- Rodada ao vivo: a velocidade normal dura uns 2 minutos por dia de jogos, a lenta uns 4 e a rápida menos de 1.
+
+## 0.51.0
+
+- Calendário nas ligas com temporadas: cada jogo tem dia e hora. As divisões jogam de sexta a segunda, e as copas e os jogos adiados, na quarta. A última rodada é toda no mesmo horário.
+- "Jogar o dia", nas telas Jogos e Resumo, joga só o próximo dia. "Ao vivo" na liga também acompanha um dia por vez. O botão amarelo continua jogando a rodada inteira.
+- De vez em quando um jogo é adiado, com o motivo e a data nova. São uns 15 em cada 1.000, no máximo um por rodada em cada divisão, e nunca nas duas últimas rodadas nem no mata-mata.
+- Na tabela, o número de jogos fica amarelo em quem tem partida atrasada. O Resumo mostra os dias da rodada e os jogos adiados.
+- Com mais de uma copa, elas não caem mais na mesma semana.
+- Dados: as datas são calculadas e não ficam gravadas. O jogo adiado guarda só a rodada nova e o motivo. Os torneios avulsos continuam sem datas. A chave continua `brocket-0-7`.
 
 ## 0.49.0
 

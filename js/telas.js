@@ -889,7 +889,7 @@ function simulateMatches(t,matches,play=()=>playMatches(t,matches)){
   play(); justPlayed=true;
   // Quando a fase muda, a tela volta a acompanhar o torneio.
   if(before!==phase()) resetTournamentView();
-  else if(t.currentStage==="league") selectedRound=t.league.rounds.findIndex(r=>r.matches.includes(matches.at(-1)));
+  else if(t.currentStage==="league") selectedRound=gameRound(matches.at(-1))-1;
   else if(t.currentStage==="groups") selectedRound=roundNumber(matches.at(-1).stage)-1;
   commitTournament(t);
 }

@@ -1,7 +1,13 @@
 function currentLeagueRoundIndex(t){
-  const rounds=t?.league?.rounds||[];
-  const i=rounds.findIndex(r=>r.matches.some(m=>!m.played));
-  return i>=0 ? i : Math.max(0,rounds.length-1);
+  const open=(t?.league?.rounds||[]).flatMap(r=>r.matches).filter(m=>!m.played);
+  return open.length ? Math.min(...open.map(gameRound))-1 : Math.max(0,(t?.league?.rounds.length||0)-1);
+}
+// A rodada em que o jogo cai: a dele ou, se foi adiado, a da data nova.
+function gameRound(m){ return m.late ? m.late.to : roundNumber(m.stage); }
+// Os jogos dos pontos corridos na ordem em que acontecem: um adiado entra logo antes dos jogos da rodada da data nova.
+function leagueGames(t){
+  const list=(t.league?.rounds||[]).flatMap(r=>r.matches);
+  return list.some(m=>m.late) ? list.sort((a,b)=>gameRound(a)-gameRound(b) || !!b.late-!!a.late) : list;
 }
 
 function isPowerOfTwo(n){ return n>0 && (n & (n-1))===0; }
@@ -154,7 +160,7 @@ function setupLeague(t){
 function newMatch(home,away,stage,allowDraw){ return { id:uid(), home, away, stage, allowDraw, played:false, homeGoals:null, awayGoals:null, winner:null, loser:null, meta:"" }; }
 function roundName(size){ return size===2?"Final":size===4?"Semifinal":size===8?"Quartas":size===16?"Oitavas":`Fase ${size}`; }
 
-function allTournamentMatches(t){ return [...(t.league?.rounds||[]).flatMap(r=>r.matches), ...(t.groups||[]).flatMap(g=>g.matches), ...(t.knockout||[]).flatMap(r=>r.matches), ...(t.access||[]).flatMap(r=>r.matches)]; }
+function allTournamentMatches(t){ return [...leagueGames(t), ...(t.groups||[]).flatMap(g=>g.matches), ...(t.knockout||[]).flatMap(r=>r.matches), ...(t.access||[]).flatMap(r=>r.matches)]; }
 // Em ida e volta, todos jogam a ida antes da primeira volta. Entre as duas, m.legs guarda só a ida e m.played continua falso.
 function hasScore(m){ return m.played || m.legs?.length>0; }
 function sameLeg(open){ const first=open.filter(m=>!hasScore(m)); return first.length ? first : open; }
@@ -166,7 +172,8 @@ function currentRoundMatches(t){
     const current=Math.min(...open.map(m=>roundNumber(m.stage)));
     return open.filter(m=>roundNumber(m.stage)===current);
   }
-  const rounds=t.currentStage==="league" ? t.league?.rounds : t.currentStage==="knockout" ? t.knockout : t.currentStage==="access" ? t.access : [];
+  if(t.currentStage==="league"){ const round=currentLeagueRoundIndex(t)+1; return leagueGames(t).filter(m=>!m.played && gameRound(m)===round); }
+  const rounds=t.currentStage==="knockout" ? t.knockout : t.currentStage==="access" ? t.access : [];
   return sameLeg((rounds||[]).find(r=>r.matches.some(m=>!m.played))?.matches.filter(m=>!m.played) || []);
 }
 // Quantos passam, pelos tamanhos dos grupos: cada grupo cede no máximo uma vaga adicional.
@@ -325,7 +332,7 @@ function leagueClinches(t){
   if(t.currentStage!=="league" || t.status==="finished" || !round) return null;
   // n: conta só os jogos das primeiras n rodadas.
   const at=(n,spots)=>{
-    const all=rounds.flatMap((r,i)=>r.matches.map(m=>[m,m.played && i<n])), rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
+    const all=leagueGames(t).map(m=>[m,m.played && gameRound(m)<=n]), rows=t.league.teams.map(x=>({...x,pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0}));
     all.forEach(([m,counts])=>{ if(counts) applyStats(rows,m); });
     rows.forEach(x=>x.gd=x.gf-x.ga);
     return clinchedIds(rows,all.filter(x=>!x[1]).map(x=>x[0]),spots,t.cfg);
