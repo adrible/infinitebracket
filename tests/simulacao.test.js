@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","edicoes.js",
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["watchRound","liveRows","liveTags","liveGame","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1489,6 +1489,12 @@ function checkLive(x,tournaments,play,seen){
     else assert.ok(g.list.every(o=>o.part<2));
     if(g.pens){ seen.pens=true; assert.deepEqual([0,1].map(k=>g.kicks.filter(o=>o.side===k&&o.ok).length),[...g.pens]); }
     g.now=[...g.goals];
+    const {events}=x.liveStory(g), end=x.liveNumbers(g,g.et?2999:1999), goals=events.filter(e=>e.kind==="goal");
+    assert.deepEqual(plain(goals.map(e=>[e.side,e.at])),plain(g.list.map(o=>[o.side,o.at])));
+    assert.ok(events.every((e,i)=>!i || events[i-1].at<=e.at) && events.every(e=>e.part<(g.et?3:2)));
+    assert.ok(events.every(e=>e.kind==="corner" ? !e.text : e.text && !/[{}]|undefined/.test(e.text)));
+    assert.equal(end.possession[0]+end.possession[1],100);
+    [0,1].forEach(k=>assert.ok(g.goals[k]<=end.target[k] && end.target[k]<=end.shots[k]));
   }));
   comps.filter(c=>c.rows).forEach(c=>{
     const table=c.group===null?c.t.league.table:c.t.groups.find(g=>g.name===c.group).table, rows=x.liveRows(c);
@@ -1553,4 +1559,12 @@ test("melhor campanha: sem mata-mata o líder já é o campeão e nada a mais ap
   assert.equal(x.seasonCampaigns(s,0).length,0);
   assert.ok(x.seasonChronicle(s)[0].titles.every(t=>!("best" in t)));
   assert.ok([...x.teamHistory(s.tournaments[0].champion).campaigns].every(c=>!c.best));
+});
+test("ao vivo: os lances do mesmo jogo são sempre os mesmos e começam do zero",()=>{
+  const t=create("league",20); const read=b.watchRound([t],["T"]); b.playMatches(t,b.currentRoundMatches(t));
+  const [c]=read(), [again]=read();
+  c.games.forEach((g,i)=>{
+    assert.deepEqual(plain(b.liveStory(g)),plain(b.liveStory(again.games[i])));
+    const start=b.liveNumbers(g,0); assert.deepEqual(plain([start.shots,start.target,start.corners]),[[0,0],[0,0],[0,0]]);
+  });
 });
