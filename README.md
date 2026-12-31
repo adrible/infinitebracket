@@ -1,4 +1,12 @@
-# Brocket 0.52.1
+# Brocket 0.53.0
+
+## 0.53.0
+
+- Punições nas ligas com finanças. Dívida acima de 15% do orçamento no fim do ano dá transfer ban: o clube não ganha força na virada. Acima de 25%, ele também perde 3 pontos no meio do campeonato, e acima de 40% perde 6. Metade da dívida é perdoada depois.
+- Quem cai de divisão renegocia a dívida e não é punido. Quem já garantiu título ou acesso não perde mais pontos.
+- Escalação irregular: cerca de um caso a cada 3 temporadas na liga inteira. O clube perde 3 pontos e os que ganhou naquele jogo, com uma cláusula inventada. O placar não muda.
+- As punições aparecem no Resumo, na manchete, na tabela, na ficha e na página do clube, e ficam guardadas nas temporadas encerradas.
+- Dados: o torneio e a edição ganham o campo `penalties` só quando alguém perde pontos. A chave continua `brocket-0-7`.
 
 ## 0.52.1
 

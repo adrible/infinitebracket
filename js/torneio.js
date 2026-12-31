@@ -295,7 +295,7 @@ function standings(rows,tagOf,{delta=true,forms=null,mine=null,places=null,live=
   const head=([k,short,name])=>live ? `<th scope="col"${cls(extra(k))}><button data-table-sort="${k}" aria-pressed="${live.sort===k}" aria-label="Ordenar por ${name}">${short}</button></th>` : `<th scope="col"${cls(extra(k))}>${short}</th>`;
   return `<table class="standings${live?" live":""}"><thead><tr><th scope="col"><span class="sr">Posição</span></th><th scope="col">${live?.scope||"Time"}</th>${COLUMNS.map(head).join("")}</tr></thead><tbody>${rows.map((x,i)=>{
     const tag=tagOf(x,i);
-    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-sheet-team="${escapeAttr(x.id)}"><td><span class="pos">${(places?places[i]:i)+1}</span></td><th scope="row"><span class="team" tabindex="0" role="button">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${forms?formBadge(forms.get(x.id)):""}</span></th>${COLUMNS.map(([k,,,value])=>`<td${cls(k==="j"&&behind?.has(x.id)&&"behind",k==="pts"&&"pts",extra(k),sorted(k))}>${k==="gd"?signed(value(x)):value(x)}</td>`).join("")}</tr>`;
+    return `<tr class="${tag?`is-${tag}`:""}${x.id===mine?" is-mine":""}" data-sheet-team="${escapeAttr(x.id)}"><td><span class="pos">${(places?places[i]:i)+1}</span></td><th scope="row"><span class="team" tabindex="0" role="button">${teamCrest(x,19)}<span class="team-name">${escapeHtml(x.name)}</span>${x.id===mine?`<span class="sr">, o seu time</span>`:""}${delta?deltaBadge(x.posDelta):""}${x.lost?`<span class="delta down">−${x.lost} pts</span>`:""}${forms?formBadge(forms.get(x.id)):""}</span></th>${COLUMNS.map(([k,,,value])=>`<td${cls(k==="j"&&behind?.has(x.id)&&"behind",k==="pts"&&"pts",extra(k),sorted(k))}>${k==="gd"?signed(value(x)):value(x)}</td>`).join("")}</tr>`;
   }).join("")}</tbody></table>`;
 }
 const TAG_NAMES={champion:"Campeão",cup:"Vaga na copa",promoted:"Acesso",qualified:"Classificado",playoff:"Mata-mata",relegated:"Rebaixamento"};
@@ -317,7 +317,7 @@ function leagueMarkup(t){
   const value=COLUMNS.find(c=>c[0]===tableSort)[3], order=[...rows.keys()]; if(tableSort!=="pts") order.sort((a,b)=>value(rows[b])-value(rows[a]) || a-b);
   const behind=all ? teamsBehind(t) : new Set();
   const scope=played ? `<select data-table-scope aria-label="Jogos que a tabela conta">${options(TABLE_SCOPES.map(x=>x.slice(0,2)),tableScope)}</select>` : "";
-  return `<div class="with-side"><div>${standings(order.map(i=>rows[i]),(x,i)=>tags[order[i]],{delta:all,forms,mine:myTeamOf(t),places:order,behind,live:{sort:tableSort,scope}})}${all ? legend(tags,names,forms,behind.size) : `<div class="legend"><small>Posição contando só ${TABLE_SCOPES.find(x=>x[0]===tableScope)[2]}</small><br><small>${TABLE_NOTE}</small></div>`}</div><aside>${t.league.rounds.length?gamesMarkup(t,true):""}</aside></div>`;
+  return `<div class="with-side"><div>${standings(order.map(i=>rows[i]),(x,i)=>tags[order[i]],{delta:all,forms,mine:myTeamOf(t),places:order,behind,live:{sort:tableSort,scope}})}${all ? legend(tags,names,forms,behind.size).replace(/<\/div>$/,`${lostNote(t)}</div>`) : `<div class="legend"><small>Posição contando só ${TABLE_SCOPES.find(x=>x[0]===tableScope)[2]}</small><br><small>${TABLE_NOTE}</small></div>`}</div><aside>${t.league.rounds.length?gamesMarkup(t,true):""}</aside></div>`;
 }
 function groupTag(info){ return x=>info.directIds.has(x.id)||info.extraIds.has(x.id) ? "qualified" : info.relegatedIds.has(x.id) ? "relegated" : ""; }
 function groupRules(t,info){
@@ -539,7 +539,7 @@ function numbersMarkup(t){
 // ---------- Imagens ----------
 const EXPORTS={
   table:{width:t=>t.league?640:1000,name:"tabela",body:t=>{
-    if(t.league){ const {tag,names}=leagueTags(t), rows=leagueRows(t); return standings(rows,tag,{delta:false,mine:myTeamOf(t)})+legend(rows.map(tag),names); }
+    if(t.league){ const {tag,names}=leagueTags(t), rows=leagueRows(t); return standings(rows,tag,{delta:false,mine:myTeamOf(t)})+legend(rows.map(tag),names).replace(/<\/div>$/,`${lostNote(t)}</div>`); }
     const tag=t.archived ? x=>t.advanced.has(x.id)?"qualified":"" : groupTag(groupClassificationInfo(t));
     return `<div class="groups">${t.groups.map(g=>`<section class="group"><div class="group-head"><h3>Grupo ${g.name}</h3></div>${standings(g.table,tag,{delta:false,mine:myTeamOf(t)})}</section>`).join("")}</div>${legend(t.groups.flatMap(g=>g.table.map(tag)))}`;
   }},
