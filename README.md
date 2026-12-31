@@ -9,6 +9,13 @@
 - Ligas novas começam com as finanças ligadas. As que já existem não mudam: dá para ligar em Times e forças.
 - Dados: a liga ganha o campo `money` quando as finanças estão ligadas. A chave continua `brocket-0-7`.
 
+## 0.49.0
+
+- Rodada ao vivo mais lenta: a velocidade normal dura uns 2 minutos e meio, a lenta pouco mais de 5 e a rápida cerca de 1. O relógio espera nos gols, nas bolas na trave, nos gols anulados, nos pênaltis perdidos e no intervalo.
+- Aba Partida: os lances do jogo do placar grande minuto a minuto, a pressão de cada lado, a posse, as finalizações e os escanteios. Tudo é do time, sem jogadores.
+- O aviso diz o que o gol mudou na tabela: liderança, mata-mata, acesso e rebaixamento. Sem novidade, mostra a posição dos dois times naquele momento ou o placar somado da ida e volta.
+- Dados: os lances são inventados em volta do placar que já foi salvo, não mudam o resultado e não são gravados. A chave continua `brocket-0-7`.
+
 ## 0.48.1
 
 - Na aba Jogos, o nome de quem venceu volta a aparecer sem a caixa amarela em volta.
