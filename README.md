@@ -1,6 +1,6 @@
-# Brocket 0.50.0
+# Brocket 0.52.0
 
-## 0.50.0
+## 0.52.0
 
 - Finanças dos clubes nas ligas com temporadas: cada um tem caixa, orçamento e gastos, em euros ou em reais. O dinheiro é sorteado sem olhar a força e não muda a força.
 - Entram televisão, sócios e patrocínio, o prêmio pela colocação e o prêmio por fase das copas. Saem os gastos do ano. O que sobra acima de 60% do orçamento vira obra no clube.
@@ -8,6 +8,15 @@
 - Embaralhar agora é só as forças, só o dinheiro ou os dois.
 - Ligas novas começam com as finanças ligadas. As que já existem não mudam: dá para ligar em Times e forças.
 - Dados: a liga ganha o campo `money` quando as finanças estão ligadas. A chave continua `brocket-0-7`.
+
+## 0.51.0
+
+- Calendário nas ligas com temporadas: cada jogo tem dia e hora. As divisões jogam de sexta a segunda, e as copas e os jogos adiados, na quarta. A última rodada é toda no mesmo horário.
+- "Jogar o dia", nas telas Jogos e Resumo, joga só o próximo dia. "Ao vivo" na liga também acompanha um dia por vez. O botão amarelo continua jogando a rodada inteira.
+- De vez em quando um jogo é adiado, com o motivo e a data nova. São uns 15 em cada 1.000, no máximo um por rodada em cada divisão, e nunca nas duas últimas rodadas nem no mata-mata.
+- Na tabela, o número de jogos fica amarelo em quem tem partida atrasada. O Resumo mostra os dias da rodada e os jogos adiados.
+- Com mais de uma copa, elas não caem mais na mesma semana.
+- Dados: as datas são calculadas e não ficam gravadas. O jogo adiado guarda só a rodada nova e o motivo. Os torneios avulsos continuam sem datas. A chave continua `brocket-0-7`.
 
 ## 0.49.0
 

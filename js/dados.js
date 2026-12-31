@@ -504,7 +504,7 @@ function teamHistory(name){
 
 // ---------- Formato curto ----------
 // Uma liga de 20 times tem 380 jogos. Nas temporadas, cada jogo vira uma lista de números:
-// [mandante, visitante, gols, gols, vencedor, decisão, pênaltis, ida e volta]. Os times são posições na lista da edição.
+// [mandante, visitante, gols, gols, vencedor, decisão, pênaltis, ida e volta, adiamento]. Os times são posições na lista da edição.
 function trimEnd(a){ while(a.length && (a.at(-1)===null || a.at(-1)===undefined || a.at(-1)==="")) a.pop(); return a; }
 function packEditionMatches(names,matches){
   const at=new Map(names.map((n,i)=>[n,i])), stages=[...new Set(matches.map(m=>m.stage))];
@@ -522,7 +522,7 @@ function editionMatches(e){
 // Torneio em andamento de uma temporada. Os times aparecem uma vez só; as partidas apontam para eles.
 function packTournament(t){
   const at=new Map(t.teams.map((x,i)=>[x.id,i])), i=x=>at.get(x.id);
-  const game=m=>trimEnd([i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:m.legs?.length?[null,null,null,null,null,m.legs.map(l=>[l.homeGoals,l.awayGoals])]:[])]);
+  const game=m=>{ const out=[i(m.home),i(m.away),...(m.played?[m.homeGoals,m.awayGoals,m.winner?(m.winner.id===m.home.id?0:1):null,m.meta||null,m.pens?[m.pens.a,m.pens.b]:null,m.legs?.length===2?m.legs.map(l=>[l.homeGoals,l.awayGoals]):null]:m.legs?.length?[null,null,null,null,null,m.legs.map(l=>[l.homeGoals,l.awayGoals])]:[])]; if(m.late){ out[8]=[m.late.to,m.late.why]; for(let k=2;k<8;k++) out[k]??=null; } return trimEnd(out); };
   const byes=list=>list?.map(b=>[b.stage,i(b.team)]), phase=r=>({name:r.name,byes:r.byes?.map(i),matches:r.matches.map(game)});
   return {...t,packed:1,
     league:t.league && {teams:t.league.teams,table:t.league.table.map(i),rounds:t.league.rounds.map(r=>[r.name,r.matches.map(game)])},
@@ -535,11 +535,12 @@ function unpackTournament(t){
   // No mata-mata, o time carrega o grupo de onde veio.
   const origin=new Map(t.groups.flatMap(g=>g.table.map((i,pos)=>[i,{group:g.name,pos:pos+1}])));
   const seeded=i=>origin.has(i) ? {...team(i),...origin.get(i)} : team(i);
-  const game=(stage,allowDraw,find)=>([h,a,homeGoals=null,awayGoals=null,won,meta,pens,legs])=>{
+  const game=(stage,allowDraw,find)=>([h,a,homeGoals=null,awayGoals=null,won,meta,pens,legs,late])=>{
     const home=find(h), away=find(a), played=homeGoals!==null, decided=played && (won===0 || won===1);
     const m={id:uid(),home,away,stage,allowDraw,played,homeGoals,awayGoals,winner:decided?(won?away:home):null,loser:decided?(won?home:away):null,meta:meta||""};
     if(pens) m.pens={a:pens[0],b:pens[1]};
     if(legs) m.legs=legs.map(([hg,ag],k)=>({home:k?away:home,away:k?home:away,homeGoals:hg,awayGoals:ag}));
+    if(late) m.late={to:late[0],why:late[1]};
     return m;
   };
   const rows=(g)=>{ const byId=new Map(g.teams.map(x=>[x.id,x])); return g.table.map(i=>byId.get(team(i).id)); };

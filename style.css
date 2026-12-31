@@ -163,6 +163,20 @@ small{font-size:13px;color:var(--mute)}
 .is-derby .game-score::after{content:"Clássico";position:absolute;top:100%;left:50%;padding-top:2px;transform:translateX(-50%);color:var(--amber);font-size:11px;font-weight:700;line-height:1}
 .game-rest{padding:12px 0;border-top:1px solid var(--line);color:var(--mute);text-align:center}
 
+/* Calendário */
+.day{padding-top:14px}
+.day-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.day-head h3{font-size:22px}
+.late,.standings td.behind{color:var(--amber)}
+.late-mark{padding:0 6px;color:var(--amber);font-weight:700;font-size:14px}
+.late-why{padding-bottom:6px;color:var(--mute);font-size:14px;text-align:center}
+.game-date{padding:10px 0 0;color:var(--mute);text-align:center}
+.week-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:50px;border-top:1px solid var(--line);line-height:1.25}
+.week-row small{display:block;font-weight:400}
+.week-row.before{margin-top:12px;border-bottom:1px solid var(--line)}
+.late-row{padding:9px 0;border-top:1px solid var(--line)}
+.late-row strong,.late-row small{display:block}
+
 /* Mata-mata */
 .tree-wrap{container-type:inline-size;margin:0 -4px;padding-top:8px}
 .tree-row,.tree-link{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
