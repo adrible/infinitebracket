@@ -9,6 +9,7 @@
 //   cups       [{kind, name, competitionId, ids, ...}], ids são os classificados para a copa desta temporada
 //   guests     {id: time}, adversários de fora que completam a copa continental
 //   tournaments primeiro um por divisão, depois um por copa, só da temporada atual
+//   money      finanças dos clubes, em js/financas.js; só existe com elas ligadas
 //   myTeam     id do time que a pessoa acompanha nesta liga; só existe se ela escolheu
 //   history    [{number, divisions: [{name, rows: [[id, força], ...], champion, runnerUp}]}], na ordem da classificação final;
 //              champion e runnerUp só existem quando o mata-mata decidiu
@@ -68,7 +69,7 @@ function pickSeasonTeams(rows){
   }
   return {divisions};
 }
-// spec: { name, number, fixedPower, shuffle, divisions: [{ name, source, count, up, turns, qualifiers }] }. Devolve { season } ou { error }.
+// spec: { name, number, fixedPower, shuffle, money, divisions: [{ name, source, count, up, turns, qualifiers }] }. Devolve { season } ou { error }.
 function createSeasons(spec){
   const rows=spec.divisions.map(r=>({...r,name:r.name.trim(),count:Number(r.count),up:Number(r.up)||0,qualifiers:Number(r.qualifiers)||0}));
   if(!spec.name.trim() || rows.some(r=>!r.name)) return {error:"Dê um nome para a liga e para cada divisão."};
@@ -90,6 +91,7 @@ function createSeasons(spec){
   const cups=buildCups(s,spec);
   if(cups.error) return cups;
   s.cups=cups.cups; s.guests=cups.guests;
+  if(spec.money) startMoney(s);
   startSeason(s);
   data.seasons.push(s);
   return {season:s};
@@ -331,11 +333,12 @@ function seasonOutcome(s){
 }
 function advanceSeason(s){
   if(!seasonFinished(s)) return false;
-  const out=seasonOutcome(s);
+  const out=seasonOutcome(s), money=s.money && closeMoney(s);
   const id=(t,name)=>t.teams.find(x=>x.name===name)?.id;
   fillCups(s,leagueTournaments(s).map(t=>t.league.table.map(x=>x.id)),nationalChampionId(s));
   s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power]),...(t.cfg.leagueQualifiers?{champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}:{})}))});
   s.divisions.forEach((d,i)=>{ d.ids=out.divisions[i]; });
+  if(money) planMoney(s,money);
   Object.entries(out.powers).forEach(([id,p])=>{ s.teams[id].power=p; });
   // Os adversários de fora não jogam a liga: a força deles só oscila perto da original.
   if(!s.fixedPower) Object.values(s.guests).forEach(t=>{ t.power=clamp(t.power+Math.round((crestHash(`${s.id}:${s.number}:${t.id}`)%2001)/1000-1+(t.base-t.power)*.25),1,100); });

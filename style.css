@@ -518,6 +518,16 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .option strong{display:block;font:600 22px/1.05 var(--display)}
 .link.start{justify-self:start;align-self:flex-start}
 .history{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+/* Finanças */
+.money{flex:none;font:700 21px/1 var(--display);white-space:nowrap}
+.owes{color:var(--rust)}
+.rank-row.is-mine .team-name{color:var(--amber)}
+.club-money{margin-bottom:16px} .club-money .lead{padding-bottom:10px}
+.bars{display:grid;gap:9px;padding-bottom:12px}
+.bars>div{display:grid;grid-template-columns:124px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:14px;line-height:1.2}
+.bars i{display:block;height:14px} .bars i i{min-width:2px;border-radius:2px;background:var(--leaf)} .bars .out i i{background:var(--rust)}
+.bars b{font:700 20px/1 var(--display);text-align:right}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .three .secondary{padding:0 6px;font-size:15px}
 .crest-row{display:flex;flex-wrap:wrap;gap:10px 14px;padding:4px 0 8px}
 .form-grid .full{grid-column:1/-1}
 
