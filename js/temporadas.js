@@ -159,8 +159,19 @@ function addCups(s,spec){
   const out=from && !canAddSuper(s) ? {error:"Esta liga já tem supercopa."} : buildCups(s,from ? {super:spec.super} : spec);
   if(out.error || !out.cups.length) return out.error ? out : {error:"Escolha pelo menos uma copa."};
   if(out.cups.some(x=>s.cups.some(y=>normalizeCompetitionName(x.name)===normalizeCompetitionName(y.name)))) return {error:"Já existe uma copa com esse nome."};
+  const guests=s.guests, others=s.tournaments.slice(s.divisions.length), started=seasonStarted(s), fresh=[];
   s.cups.push(...out.cups); if(!from) s.guests=out.guests;
-  out.cups.forEach((_,i)=>s.tournaments.push(startCup(s,from+i)));
+  for(const i of out.cups.keys()){
+    const t=startCup(s,from+i); fresh.push(t);
+    if(!started) continue;
+    t.cfg.slots=lateCupSlots(s,t,[...others,...fresh.slice(0,-1)]);
+    if(t.cfg.slots) continue;
+    // Nada mudou: saem a copa e o campeonato vazio que ela criou.
+    const made=new Set(s.cups.splice(from).map(c=>c.competitionId)); s.guests=guests;
+    data.competitions=data.competitions.filter(c=>!made.has(c.id) || c.editions.length);
+    return {error:`Faltam poucas rodadas nesta temporada, e a copa não cabe. Adicione depois de começar a temporada ${s.number+1}.`};
+  }
+  s.tournaments.push(...fresh);
   return {season:s};
 }
 function startCup(s,i){
@@ -288,12 +299,27 @@ function seasonRound(s){
 function cupNextRound(s,t){ return cupSlots(s,t)[cupSteps(t).done] ?? seasonRounds(s); }
 // As rodadas da temporada em que uma copa joga, na ordem das fases dela. Duas copas não caem na mesma semana.
 // A última copa da lista termina na última rodada; as finais das outras são logo antes.
+// Uma copa adicionada com o ano andando guarda as rodadas dela em cfg.slots: as que já passaram não servem.
+// Com copas demais para poucas rodadas, duas dividem a mesma semana, em dias diferentes (cupDay, em calendario.js).
 function cupSlots(s,cup){
-  const rounds=seasonRounds(s), steps=s.tournaments.slice(s.divisions.length).flatMap((t,i)=>{ const {total}=cupSteps(t); return Array.from({length:total},(_,k)=>({t,i,k,at:Math.ceil((k+1)*rounds/total)})); });
-  steps.sort((a,b)=>b.at-a.at || b.i-a.i || b.k-a.k);
-  let free=rounds; const out=[];
-  steps.forEach(x=>{ const at=Math.max(1,Math.min(x.at,free)); free=at-1; if(x.t===cup) out[x.k]=at; });
+  if(cup.cfg.slots) return cup.cfg.slots;
+  const rounds=seasonRounds(s), cups=s.tournaments.slice(s.divisions.length).filter(t=>!t.cfg.slots), even=(k,total)=>Math.ceil((k+1)*rounds/total);
+  const steps=cups.flatMap((t,i)=>{ const {total}=cupSteps(t); return Array.from({length:total},(_,k)=>({t,i,k,at:even(k,total)})); });
+  const crowded=steps.length>rounds, out=[]; let free=rounds;
+  steps.sort((a,b)=>b.at-a.at || b.i-a.i || b.k-a.k).forEach(x=>{
+    if(crowded && x.t!==cup) return;
+    const at=Math.max(1,Math.min(x.at,free)); free=at-1; if(x.t===cup) out[x.k]=at;
+  });
   return out;
+}
+// As rodadas de uma copa nova, da próxima rodada em diante: [rodadas], ou null se ela não cabe no que falta do ano.
+// Foge das semanas que já têm copa ou jogo adiado. Se não der, divide a semana com outra copa.
+function lateCupSlots(s,t,others){
+  const now=seasonRound(s), {total}=cupSteps(t); if(now===null) return null;
+  const late=new Set(leagueTournaments(s).flatMap(x=>lateGames(x).map(m=>m.late.to))), cups=new Set(others.flatMap(x=>cupSlots(s,x)));
+  const weeks=Array.from({length:seasonRounds(s)-now},(_,i)=>now+1+i).filter(r=>!late.has(r)), empty=weeks.filter(r=>!cups.has(r));
+  const free=empty.length>=total ? empty : weeks; if(free.length<total) return null;
+  return Array.from({length:total},(_,k)=>free[Math.ceil((k+1)*free.length/total)-1]);
 }
 // Quem joga na próxima rodada da temporada.
 function dueTournaments(s){

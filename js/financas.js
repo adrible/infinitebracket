@@ -137,17 +137,21 @@ function safeFromLoss(t,id){
   const open=leagueGames(t).filter(m=>!m.played), up=t.cfg.leagueQualifiers || (t.cfg.divisionTier||"top")==="top" ? 0 : Number(t.cfg.promotedCount)||0;
   return [1,up].some(n=>n && clinchedIds(t.league.teams,open,n,t.cfg).includes(id));
 }
-// Dá as punições que vencem agora. É chamada depois de cada rodada de pontos corridos.
+const wonPoints=(m,id)=>m.winner ? m.winner.id===id ? 3 : 0 : 1;
+// O placar do jogo da escalação irregular foi corrigido: os pontos dele que o clube perde mudam junto.
+function reviewPenalties(t,m){
+  t.penalties?.forEach(p=>{ if(p.kind==="irregular" && p.game===roundNumber(m.stage) && [m.home.id,m.away.id].includes(p.id)){ p.won=wonPoints(m,p.id); p.points=3+p.won; } });
+}
+// Dá as punições que vencem agora. É chamada depois de cada rodada de pontos corridos e de cada resultado à mão.
 function judgeClubs(t){
   const s=t.currentStage==="league" && seasonOf(t); if(!s?.money) return;
   const done=roundsDone(t), total=t.league.rounds.length, given=kind=>(t.penalties||[]).some(p=>p.kind===kind), list=[];
   if(done>=total) return;
   if(done>=debtRound(t) && !given("debt")) t.league.teams.forEach(({id})=>{ const c=s.money.clubs[id]; if(c?.points) list.push({id,points:c.points,round:done,kind:"debt",debt:c.debt}); });
   const x=irregularCase(s);
-  if(x && s.tournaments[x.division]===t && done>=x.game+IRREGULAR_WAIT && done<total-1 && !given("irregular") && !s.money.clubs[x.id].points){
+  if(x && t.cfg.season.division===x.division && done>=x.game+IRREGULAR_WAIT && done<total-1 && !given("irregular") && !s.money.clubs[x.id].points){
     const m=leagueGames(t).filter(m=>m.played && roundNumber(m.stage)<=x.game && (m.home.id===x.id || m.away.id===x.id)).sort((a,b)=>roundNumber(b.stage)-roundNumber(a.stage))[0];
-    const won=m && (m.winner ? m.winner.id===x.id ? 3 : 0 : 1);
-    if(m) list.push({id:x.id,points:3+won,round:done,kind:"irregular",game:roundNumber(m.stage),rival:(m.home.id===x.id ? m.away : m.home).name,won,clause:x.clause});
+    if(m){ const won=wonPoints(m,x.id); list.push({id:x.id,points:3+won,round:done,kind:"irregular",game:roundNumber(m.stage),rival:(m.home.id===x.id ? m.away : m.home).name,won,clause:x.clause}); }
   }
   const due=list.filter(p=>!safeFromLoss(t,p.id)); if(!due.length) return;
   t.penalties=[...(t.penalties||[]),...due]; recalcLeague(t);

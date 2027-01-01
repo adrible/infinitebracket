@@ -7,8 +7,8 @@ try{ const saved=localStorage.getItem(LIVE_PACE); if(LIVE_PACES[saved]) livePace
 
 // Joga e salva a rodada como o botão amarelo, e só então conta como ela foi.
 // top: o jogo que começa no placar grande. O do time da pessoa vem antes dele.
-function openLive({tournaments,names,title,play,back,day=false,mine=null,top=null,berths=null}){
-  const read=watchRound(tournaments,names);
+function openLive({tournaments,names,title,play,back,day=false,mine=null,top=null,berths=null,only=null}){
+  const read=watchRound(tournaments,names,only);
   play();
   const comps=read(); if(!comps.length) return;
   comps.forEach((c,i)=>{ c.i=i; if(berths && c.t===tournaments[0]) c.berths=berths; });
@@ -24,8 +24,8 @@ function countLive(){ if(live?.state!=="before" || !live.wait) return; live.wait
 function holdLive(){ if(live.state!=="before" || !live.wait) return; clearTimeout(live.timer); live.wait=0; updateLive(); }
 function startLive(){ clearTimeout(live.timer); live.state="play"; live.text="Bola rolando"; live.note=""; $("#livePause").hidden=false; if(shownLiveView()==="match") drawLiveList(); updateLive(); liveWait(900); }
 function liveSeason(s){
-  const cup=s.cups.find(c=>c.kind==="continental"), champion=cup && nationalChampionId(s); // o campeão da copa nacional de antes da rodada
-  openLive({tournaments:s.tournaments,names:seasonParts(s,s.number),title:dayText(nextDay(s)[0].day),play:()=>SEASON_ACTIONS.day(s),back:"Voltar à liga",day:true,
+  const cup=s.cups.find(c=>c.kind==="continental"), champion=cup && nationalChampionId(s), today=nextDay(s); // o campeão da copa nacional de antes da rodada
+  openLive({tournaments:s.tournaments,names:seasonParts(s,s.number),title:dayText(today[0].day),only:new Set(today.map(x=>x.m)),play:()=>SEASON_ACTIONS.day(s),back:"Voltar à liga",day:true,
     mine:s.teams[s.myTeam]?.id,top:bigGame(s)?.m?.id,berths:cup && (ids=>continentalBerths(s,ids,champion))});
 }
 // Torneio avulso. No placar grande começa o jogo entre os mais bem colocados ou, sem tabela, entre os mais fortes.

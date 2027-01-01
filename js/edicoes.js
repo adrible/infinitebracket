@@ -16,6 +16,7 @@ function editionTournament(c,e){
   const matches=editionMatches(e).filter(m=>byName.has(m.home) && byName.has(m.away)).map(m=>{
     const home=byName.get(m.home), away=byName.get(m.away), stage=`${m.stage||"Jogos"}`;
     const out={id:uid(),archived:true,home,away,stage,allowDraw:/Rodada \d/.test(stage),played:true,homeGoals:Number(m.homeGoals)||0,awayGoals:Number(m.awayGoals)||0,winner:byName.get(m.winner)||null,loser:byName.get(m.loser)||null,meta:m.meta||"",pens:m.pens||null};
+    if(m.late) out.late={to:m.late[0],why:m.late[1]};
     if(m.legs) out.legs=m.legs.map(([hg,ag],k)=>({home:k?away:home,away:k?home:away,homeGoals:hg,awayGoals:ag}));
     return out;
   });
@@ -44,7 +45,9 @@ function editionTournament(c,e){
 }
 const ROW_NUMBERS=["pts","w","d","l","gf","ga","gd"];
 function editionLeague(t,e,rounds){
-  const league={teams:t.teams.map(blankStats),table:[],rounds};
+  // O sorteio de desempate daquele ano. Quem não o guardou usa a tabela final, para o gráfico não mudar a cada vez que abre.
+  const drawn=(e.teams||[]).map((name,i)=>[name,e.draw?.[i]]), draw=new Map(e.draw ? drawn : (e.leagueTable||[]).map((r,i)=>[r.team,i]));
+  const league={teams:t.teams.map(x=>({...blankStats(x),sortSeed:draw.get(x.name)??0})),table:[],rounds};
   if(e.leagueTable?.length) league.table=e.leagueTable.map(r=>({...t.teams.find(x=>x.name===r.team),...Object.fromEntries(ROW_NUMBERS.map(k=>[k,Number(r[k])||0]))}));
   else{ rounds.flatMap(r=>r.matches).forEach(m=>applyStats(league.teams,m)); league.table=sortedRows(league.teams,t.cfg); }
   league.table.forEach(x=>{ const lost=(t.penalties||[]).filter(p=>p.id===x.id).reduce((n,p)=>n+p.points,0); if(lost) x.lost=lost; });
@@ -178,13 +181,22 @@ function rivalsOf(name){
   openTournaments().forEach(t=>allTournamentMatches(t).filter(hasScore).forEach(m=>add(m.home.name,m.away.name)));
   return out;
 }
+// Só os jogos de uma edição entre dois times. No formato curto, os outros nem são abertos.
+function pairMatches(e,a,b){
+  if(Array.isArray(e.games)){
+    const i=e.teams.indexOf(a), j=e.teams.indexOf(b); if(i<0 || j<0) return [];
+    return editionMatches({...e,games:e.games.filter(([,h,w])=>(h===i && w===j) || (h===j && w===i))});
+  }
+  return editionMatches(e).filter(m=>(m.home===a && m.away===b) || (m.home===b && m.away===a));
+}
 // Tudo entre dois times, do jogo mais novo para o mais antigo. a e b são nomes.
 // { games: [{...jogo, competition, year, match}], count, wins: [a, b], draws, goals: [a, b], finals: [a, b], sums, parts: [[competição, jogos]] }
 // match só vem no jogo que decidiu um mata-mata. Os placares somados (sum) contam nos gols, mas não em vitórias e empates.
 function headToHead(a,b){
   const pair=(h,w)=>(h===a && w===b) || (h===b && w===a), sources=[];
   data.competitions.forEach(c=>c.editions.forEach(e=>{
-    if(editionMatches(e).some(m=>pair(m.home,m.away))) sources.push({c,t:editionTournament(c,e),order:e.season?e.season.number:Number(e.date)||0});
+    const matches=pairMatches(e,a,b);
+    if(matches.length) sources.push({c,t:editionTournament(c,{...e,games:undefined,matches,leagueTable:null}),order:e.season?e.season.number:Number(e.date)||0});
   }));
   openTournaments().forEach(t=>sources.push({c:data.competitions.find(c=>c.id===t.cfg.competitionId),t,order:t.cfg.season?t.cfg.season.number:Infinity}));
   const own=sources.map(x=>({...x,matches:allTournamentMatches(x.t).filter(m=>hasScore(m) && pair(m.home.name,m.away.name))})).filter(x=>x.matches.length);

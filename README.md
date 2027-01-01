@@ -1,4 +1,14 @@
-# Brocket 0.55.0
+# Brocket 0.55.1
+
+## 0.55.1
+
+- Copa adicionada com o ano andando: as datas dela vão da próxima rodada em diante, sem cair em dias que já passaram. Se não couber no que falta do ano, o Brocket avisa para adicionar na temporada seguinte.
+- Liga com copas demais para poucas rodadas: duas copas na mesma semana jogam em dias diferentes, e nenhum time joga duas vezes no mesmo dia.
+- "Ao vivo" abre bem mais rápido em ligas com muitas temporadas.
+- Punições saem também quando os resultados são digitados à mão, e corrigir o jogo da escalação irregular muda os pontos extras perdidos.
+- Temporada encerrada: o gráfico de posições e os destaques ficam iguais aos do ano em andamento. Nas que já estavam encerradas, o gráfico não muda mais a cada vez que abre, mas um jogo adiado continua na rodada original.
+- Celular de tela estreita: o nome da liga aparece inteiro no alto.
+- Dados: a edição ganha o sorteio de desempate (`draw`) e o adiamento de cada jogo, e a copa adicionada no meio do ano ganha `slots`. A chave continua `brocket-0-7`.
 
 ## 0.55.0
 

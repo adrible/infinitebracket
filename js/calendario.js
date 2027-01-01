@@ -6,7 +6,7 @@ const COLD_MONTHS=[10,11,0,1];
 // A posição de cada motivo está nos dados salvos: motivo novo entra no fim.
 const LATE_REASONS=["Chuva forte alagou o gramado","Faltou luz no estádio","O estádio já estava alugado para um show","O voo do visitante atrasou","A polícia pediu outra data por segurança","O gramado não passou na vistoria","Vento forte soltou parte da cobertura","A neve cobriu o campo"];
 const SNOW=LATE_REASONS.length-1;
-const seasonOf=t=>t?.cfg.season && !t.archived ? data.seasons.find(s=>s.id===t.cfg.season.id && s.tournaments?.includes(t)) || null : null;
+const seasonOf=t=>t?.cfg.season && !t.archived ? data.seasons.find(s=>s.id===t.cfg.season.id && s.tournaments?.some(x=>x.id===t.id)) || null : null;
 const dayDraw=(s,text)=>crestHash(`${s.id}:${s.number}:${text}`);
 const gameKey=(t,m)=>`${t.cfg.season.division}:${m.stage}:${m.home.id}:${m.away.id}`;
 
@@ -24,6 +24,11 @@ function roundDay(s,round,add=0){
   return new Date(year,first.getMonth(),saturday+at(round)-(south?at(total):0)+add);
 }
 const MIDWEEK=-3; // a quarta antes do sábado
+// O dia da semana de uma copa: quarta ou, quando a semana tem mais de uma, terça e quinta (com três, também a quarta).
+function cupDay(s,cup,round){
+  const same=s.tournaments.slice(s.divisions.length).filter(t=>t.id===cup.id || cupSlots(s,t).includes(round)), i=same.findIndex(t=>t.id===cup.id);
+  return same.length<2 ? MIDWEEK : same.length===2 ? MIDWEEK-1+2*i : MIDWEEK-1+i;
+}
 // Quantas rodadas de mata-mata vêm antes de uma fase.
 const stepsBefore=(t,k)=>t.knockout.slice(0,k).reduce((n,r)=>n+phaseSteps(t,r.name),0);
 // Em que rodada da temporada um jogo cai. leg: 0 na ida ou em jogo único, 1 na volta.
@@ -39,7 +44,7 @@ const SATURDAY=["16h","18h30","21h"], SUNDAY=["16h","18h30","11h"];
 // A última rodada é toda no domingo, na mesma hora, e a final também é no domingo.
 function gameSlot(s,t,m,leg=m.legs?.length===2 || (m.legs?.length===1 && !m.played) ? 1 : 0){
   const round=gameSeasonRound(s,t,m,leg);
-  if(!t.league || m.late) return {day:roundDay(s,round,MIDWEEK),time:"21h30"};
+  if(!t.league || m.late) return {day:roundDay(s,round,t.league ? MIDWEEK : cupDay(s,t,round)),time:"21h30"};
   const phase=[...t.league.rounds,...t.knockout,...(t.access||[])].find(r=>r.matches.includes(m)), n=phase.matches.length;
   if(n===1 || phase===t.league.rounds.at(-1)) return {day:roundDay(s,round,1),time:"16h"};
   const draw=new Map(phase.matches.map(x=>[x,dayDraw(s,`dia:${leg}:${gameKey(t,x)}`)])), i=[...phase.matches].sort((a,b)=>draw.get(a)-draw.get(b)).indexOf(m);
