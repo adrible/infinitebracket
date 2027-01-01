@@ -39,7 +39,7 @@ function pool(){
 function dropMissingTeams(){ const ids=new Set(pool().map(t=>t.id)); selectedTeams=selectedTeams.filter(t=>ids.has(t.id)); }
 const SCREENS={ // título, para onde volta, aba da navegação
   home:["Brocket",null,"home"], create:["Copa ou torneio","newGame","newGame"], teamPicker:["Selecionar times","create","newGame"], groupBuilder:["Montar grupos","create","newGame"],
-  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonPick:["Liga com temporadas","newGame","newGame"], seasonCreate:["Liga com temporadas","seasonPick","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"], trophies:["Galeria de troféus","home","home"], trophy:["Troféu","trophies","home"],
+  newGame:["Criar",null,"newGame"], tournament:["Torneio","home","home"], seasonPick:["Liga com temporadas","newGame","newGame"], seasonCreate:["Liga com temporadas","seasonPick","newGame"], seasonLink:["Temporadas","tournament","home"], season:["Temporadas","home","home"], seasonCups:["Adicionar copas","season","home"], seasonEnd:["Fim da temporada","season","home"], career:["Carreira","season","home"], careerPlan:["Carreira","season","home"], teamPage:["Time","home","home"], duel:["Confronto","teamPage","home"], trophies:["Galeria de troféus","home","home"], trophy:["Troféu","trophies","home"],
   teams:["Times",null,"teams"], settings:["Ajustes",null,"settings"]
 };
 function setHeader(title,subtitle){ $("#pageTitle").textContent=title; $("#pageSubtitle").textContent=subtitle; }
