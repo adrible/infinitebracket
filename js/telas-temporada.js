@@ -27,6 +27,8 @@ function renderSeasons(){
   if(screen==="trophy") renderTrophy();
   if(screen==="season") renderSeason();
   if(screen==="seasonEnd") renderSeasonEnd();
+  if(screen==="career") renderCareer();
+  if(screen==="careerPlan") renderCareerPlan();
   if(screen==="seasonPick") renderSeasonPick();
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
@@ -352,7 +354,7 @@ function myFormMarkup(t,x,row){
 }
 function myTeamMarkup(s){
   const x=s.teams[s.myTeam];
-  if(!x) return `<section class="group my-team">${myTeamPicker(s)}</section>`;
+  if(!x) return `<section class="group my-team">${s.career?careerRow(s):""}${myTeamPicker(s)}</section>`;
   const i=s.divisions.findIndex(d=>d.ids.includes(x.id)), t=s.tournaments[i], row=t.league.table.find(r=>r.id===x.id), name=s.divisions[i].name;
   const now=t.champion===x.name ? `Campeão da ${name}` : tournamentStarted(t) ? `${leaguePlace(t,x.id)+1}º na ${name}, ${plural(row.pts,"ponto","pontos")}` : name;
   const next=nextGameOf(s,x.id), parts=seasonParts(s,s.number), where=n=>`${parts[n.part]}, ${stageText(n.m.stage).toLowerCase()}`;
@@ -361,7 +363,7 @@ function myTeamMarkup(s){
   const shown=playedGames(t).filter(g=>!g.sum && (g.home.id===x.id || g.away.id===x.id)).at(-1);
   const before=shown ? `Último: ${shown.home.name} ${shown.homeGoals} a ${shown.awayGoals} ${shown.away.name}` : "";
   return `<section class="group my-team"><div class="my-head">${teamCrest(x,44)}<div class="grow" data-team="${escapeAttr(x.name)}" tabindex="0" role="link"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(now)}</small></div><button class="link" data-pick-team aria-expanded="${pickingTeam}">${pickingTeam?"Fechar":"Trocar"}</button></div>
-  ${pickingTeam?myTeamPicker(s):""}${goalMarkup(s,x.id)}${myFormMarkup(t,x,row)}<small class="my-last">${escapeHtml(before)||"&nbsp;"}</small><small>${next?`Próximo jogo: ${slotText(s,next.t,next.m)}`:"Próximo jogo"}</small><div class="big-game" ${next?`data-part="${next.part}"`:""}>${game}</div></section>`;
+  ${pickingTeam?myTeamPicker(s):""}${goalMarkup(s,x.id)}${careerRow(s)}${myFormMarkup(t,x,row)}<small class="my-last">${escapeHtml(before)||"&nbsp;"}</small><small>${next?`Próximo jogo: ${slotText(s,next.t,next.m)}`:"Próximo jogo"}</small><div class="big-game" ${next?`data-part="${next.part}"`:""}>${game}</div></section>`;
 }
 function stageText(stage,leg){ return (/^Grupo /.test(stage) ? `Grupos, rodada ${roundNumber(stage)}` : phaseLabel(stage))+(leg?leg===1?", ida":", volta":""); }
 function highlightsMarkup(s,y,names){
@@ -436,7 +438,7 @@ function renderSeasonEnd(){
   const some=(title,list)=>list.length?`<section class="group"><h3>${title}</h3>${list.slice(0,5).map(row).join("")}</section>`:"";
   $("#seasonEnd").innerHTML=`<h2 class="headline">${escapeHtml(title)}</h2>
   <div class="list">${[...s.divisions,...s.cups].map((d,i)=>`<div class="list-card">${teamCrest(championTeam(s.tournaments[i]),34)}<div class="grow"><strong>${escapeHtml(s.tournaments[i].champion)}</strong><small>Campeão da ${escapeHtml(d.name)}</small>${bestCampaign(s.tournaments[i])?`<small>Melhor campanha: ${escapeHtml(bestCampaign(s.tournaments[i]).name)}</small>`:""}</div></div>`).join("")}</div>
-  ${s.teams[s.myTeam]?`<section class="group my-team"><h3>${escapeHtml(s.teams[s.myTeam].name)}</h3>${goalMarkup(s,s.myTeam)}</section>`:""}
+  ${careerClub(s)?careerEndMarkup(s,out.moves):s.teams[s.myTeam]?`<section class="group my-team"><h3>${escapeHtml(s.teams[s.myTeam].name)}</h3>${goalMarkup(s,s.myTeam)}</section>`:""}
   ${berthsMarkup(s,out)}
   <div class="groups">${movesMarkup(s,out.moves)}${s.fixedPower?"":some("Mais ganharam força",changes.filter(x=>x.now>x.t.power))+some("Mais perderam força",changes.filter(x=>x.now<x.t.power).reverse())}</div>
   ${moneyEndMarkup(s)}
@@ -558,7 +560,7 @@ const SEASON_ACTIONS={
   start(s){
     if(!advanceSeason(s)) return;
     resetTournamentView();
-    seasonTab="year"; seasonYear=null; justPlayed=false; save(); go("season");
+    seasonTab="year"; seasonYear=null; justPlayed=false; save(); go(s.career?"careerPlan":"season");
   },
   packPowers(s){
     if(!confirm(`Usar as forças de ${POWER_YEAR} em "${s.name}"?\n\nElas valem para os jogos que faltam e substituem as forças de agora, também as que você corrigiu à mão. Resultados, divisões e histórico ficam como estão.`)) return;
@@ -652,7 +654,7 @@ document.addEventListener("change",e=>{
   const el=e.target;
   if(el.matches("[data-stats-part]")){ statsPart=Number(el.value); renderSeason(); return; }
   if(el.matches("[data-stats-view]")){ historyTab=el.value; renderSeason(); return; }
-  if(el.matches("[data-my-team]")){ const s=currentSeason(); setMyTeam(s,el.value); pickingTeam=false; save(); renderSeason(); return; }
+  if(el.matches("[data-my-team]")){ const s=currentSeason(); if(s.career && !confirmEndCareer(s,"Trocar de time")){ renderSeason(); return; } setMyTeam(s,el.value); pickingTeam=false; save(); renderSeason(); return; }
   if(el.matches("[data-season-power]")){ const s=currentSeason(), id=el.dataset.seasonPower; setSeasonPower(s,id,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.matches("[data-season-style]")){ const s=currentSeason(), id=el.dataset.seasonStyle; setSeasonStyle(s,id,el.dataset.side,el.value); showSeasonTeam(el,s.teams[id]); save(); return; }
   if(el.matches("[data-season-name]")){ const s=currentSeason(); s.name=el.value.trim()||s.name; save(); setHeader(s.name,""); return; }

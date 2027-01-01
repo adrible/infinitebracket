@@ -1,11 +1,11 @@
 // Testa a simulação sem navegador: node --test
 const test=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path"), vm=require("node:vm");
 
-const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","financas.js","calendario.js","edicoes.js","trofeus.js"].map(f=>fs.readFileSync(path.join(__dirname,"../js",f),"utf8")).join("\n");
+const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","financas.js","carreira.js","calendario.js","edicoes.js","trofeus.js"].map(f=>fs.readFileSync(path.join(__dirname,"../js",f),"utf8")).join("\n");
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","liveChance","liveRecap","kickOdds","livePercent","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["startCareer","endCareer","chooseGoal","goalChoices","careerYear","careerOffers","acceptOffer","GOAL_TRUST","seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","liveChance","liveRecap","kickOdds","livePercent","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1759,4 +1759,48 @@ test("resumo da rodada: zebra, virada, goleada e gol no fim batem com os jogos",
     x.advanceSeason(s);
   }
   assert.ok(["upset","turn","rout","late","up","down"].every(k=>kinds.has(k)),[...kinds].join());
+});
+
+// ---------- Carreira (0.56.0) ----------
+test("carreira: a meta escolhida vale o ano todo, e a confiança fecha com o resultado",()=>{
+  for(const key of ["europa","brasil","inglaterra"]){
+    const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS[key],number:1,money:true}).season; x.setMyTeam(s,s.divisions.at(-1).ids[3]);
+    assert.ok(x.startCareer(s)); assert.ok(!x.startCareer(s));
+    for(let y=0;y<14;y++){
+      const c=s.career;
+      if(c.from){ const list=x.careerOffers(s); assert.equal(new Set(list.map(t=>t.id)).size,3); assert.ok(!list.some(t=>t.id===c.from)); assert.ok(!("myTeam" in s)); assert.ok(x.acceptOffer(s,list[y%3].id)); assert.equal(c.trust,50); }
+      const options=x.goalChoices(s,c.id); assert.ok(options.length && options.some(o=>o.level==="board")); assert.equal(new Set(options.map(o=>o.goal.kind)).size,options.length);
+      options.forEach(o=>assert.ok(s.divisions[o.goal.division].ids.includes(c.id) && x.GOAL_TRUST[o.goal.kind]));
+      const pick=options[y%options.length].goal; assert.ok(x.chooseGoal(s,pick.kind)); assert.equal(x.seasonGoal(s,c.id).kind,pick.kind);
+      x.playSeasonRound(s); assert.ok(options.every(o=>!x.chooseGoal(s,o.goal.kind)));
+      x.simulateSeason(s); const seen=x.careerYear(s), id=c.id, end=x.moneyBooks(s).get(id).end, budget=()=>s.money.clubs[s.career.id];
+      assert.equal(seen.trust,Math.max(0,Math.min(100,seen.was+seen.parts.reduce((n,p)=>n+p[1],0))));
+      assert.equal(seen.met,x.goalState(s,id)==="met");
+      x.advanceSeason(s); const last=c.years.at(-1);
+      assert.equal(c.years.length,y+1); assert.equal(last.cash,end); assert.equal(last.trust,seen.trust); assert.equal(c.trust,seen.trust); assert.equal(!!c.from,seen.trust===0);
+      const extras=Object.values(s.money.clubs).filter(m=>m.extra); assert.ok(extras.length<=1);
+      if(c.id) assert.equal(Math.sign(budget().extra||0),c.trust>=70?1:c.trust<20?-1:0);
+    }
+  }
+});
+test("carreira: salva, volta, sobrevive a desligar e aceita backup quebrado",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:2027,money:true}).season, id=s.divisions[0].ids[0], other=s.divisions[0].ids[1];
+  assert.ok(!("career" in s)); assert.ok(!x.startCareer(s)); x.setMyTeam(s,id); x.startCareer(s); x.simulateSeason(s); x.advanceSeason(s); x.save();
+  const plainOf=v=>JSON.parse(JSON.stringify(v)), y=brocket(Object.fromEntries(x.store)); assert.deepEqual(plainOf(y.data.seasons[0].career),plainOf(s.career));
+  const load=change=>{ const d=JSON.parse(x.store.get("brocket-0-7")); change(d.seasons[0]); return brocket({"brocket-0-7":JSON.stringify(d)}).data.seasons[0]; };
+  for(const bad of [null,{},{trust:50,since:1},{trust:"x"},{trust:50,since:1,id:"nada",goal:{}}]){ const z=load(q=>{ q.career=bad; }); assert.ok(!("career" in z)); assert.equal(z.history.length,1); }
+  const z=load(q=>{ q.career.years.push({number:3}); q.careers="x"; }); assert.equal(z.career.years.length,1); assert.ok(!("careers" in z));
+  const fired=load(q=>{ q.career.from=q.career.id; delete q.career.id; delete q.career.goal; delete q.myTeam; }); assert.equal(fired.career.from,id);
+  x.simulateSeason(s); const c=x.pauseSeasons(s), back=x.resumeSeasons(c); assert.equal(back.career.years.length,2);
+  if(back.career.from) x.acceptOffer(back,x.careerOffers(back)[0].id);
+  x.setMyTeam(back,back.career.id); assert.ok(back.career);
+  x.setMyTeam(back,back.career.id===other?id:other); assert.ok(!("career" in back)); assert.equal(back.careers[0].years.length,2); assert.ok(!Object.values(back.money.clubs).some(m=>"extra" in m));
+});
+test("carreira: demissão com a confiança em zero, e sem clube o ano passa sem contar",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1}).season; x.setMyTeam(s,s.divisions[2].ids[19]); x.startCareer(s);
+  for(let y=0;y<200 && !s.career.from;y++){ s.career.trust=1; x.simulateSeason(s); x.advanceSeason(s); }
+  assert.ok(s.career.from); const n=s.career.years.length; assert.ok(s.career.years.at(-1).fired); assert.ok(!("cash" in s.career.years[0]));
+  const offers=x.careerOffers(s).map(t=>t.id); x.playSeasonRound(s); assert.deepEqual(x.careerOffers(s).map(t=>t.id).join(),offers.join());
+  x.simulateSeason(s); assert.ok(!x.acceptOffer(s,offers[0])); x.advanceSeason(s);
+  assert.equal(s.career.years.length,n); assert.ok(x.careerOffers(s).length===3); x.playSeasonRound(s); assert.ok(x.acceptOffer(s,x.careerOffers(s)[1].id)); assert.equal(s.myTeam,s.career.id);
 });

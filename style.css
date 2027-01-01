@@ -539,6 +539,21 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .penalty b{flex:none;font:700 21px/1 var(--display);color:var(--rust)} .penalty p{padding-top:2px;color:var(--mute);font-size:14px}
 .rank-row.is-mine .team-name{color:var(--amber)}
 .club-money{margin-bottom:16px} .club-money .lead{padding-bottom:10px}
+/* Carreira */
+.trust{padding:12px 0 10px}.trust>div{display:flex;justify-content:space-between;align-items:end}.trust b{font:700 40px/.9 var(--display);color:var(--amber)}
+.track{display:block;height:14px;margin:7px 0 5px;border-radius:2px;background:var(--board)}
+.track>i{display:block;height:100%;border-radius:2px;background:var(--amber)} .track>.low{background:var(--rust)}
+.track.mini{width:84px;height:10px;margin:0}
+.my-team .career-row{margin-bottom:6px;border-bottom:1px solid var(--line)}
+.picks>.lead{padding:4px 0 10px} .picks>h3{padding-bottom:4px}
+.career-pick{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-bottom:6px;padding:8px 12px;border-radius:6px;background:var(--field-dark);text-align:left}
+.career-pick .grow{flex:1;min-width:0} .career-pick.on{box-shadow:inset 0 0 0 2px var(--amber)}
+.career-pick strong,.career-year strong{display:block;font:700 21px/1.1 var(--display)} .career-pick small,.career-year small{display:block;line-height:1.3}
+.career-pick .delta{font:700 21px/1 var(--display)} .career-pick .icon{width:16px;color:var(--mute)}
+.dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--mute)} .on>.dot{border:6px solid var(--amber)}
+.career-year{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.career-year b{font:700 22px/1 var(--display)} .career-year>b,.career-year .club{color:var(--amber)} .career-year>span{text-align:right} .career-year .delta{font-size:inherit;font-weight:600}
+.fired{padding:10px 12px;border-radius:6px;background:var(--board)} .fired strong{color:var(--rust)}
 .bars{display:grid;gap:9px;padding-bottom:12px}
 .bars>div{display:grid;grid-template-columns:124px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:14px;line-height:1.2}
 .bars i{display:block;height:14px} .bars i i{min-width:2px;border-radius:2px;background:var(--leaf)} .bars .out i i{background:var(--rust)}
