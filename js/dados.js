@@ -125,6 +125,7 @@ let loadProblem=false;   // os dados salvos estavam ilegíveis ao abrir
 let saveBlocked=false;   // não gravar: perderia dados ilegíveis que não couberam na cópia
 let saveFailed=false;
 let onSaveFailed=null;   // telas.js define como avisar
+const GOAL_KINDS=["safe","half","playoff","berth","up","title"];
 let data = load();
 // Completa os campos que faltam. Vale para dados do navegador e para backups importados.
 function sanitizeLoadedData(d){
@@ -151,7 +152,8 @@ function sanitizeLoadedData(d){
     s.cups=objects(s.cups).filter(c=>["national","continental","super"].includes(c.kind) && c.name && Array.isArray(c.ids) && c.ids.length>3 && c.ids.every(id=>s.teams[id]?.name || s.guests[id]?.name));
     // Finanças incompletas: a liga continua sem elas, e a pessoa pode ligar de novo.
     if("money" in s && !(isObject(s.money) && MONEY_SIGNS.includes(s.money.sign) && isObject(s.money.clubs) && Object.keys(s.teams).every(id=>isObject(s.money.clubs[id]) && ["size","cash","fixed","cost","budget"].every(k=>Number.isFinite(s.money.clubs[id][k]))))) delete s.money;
-    if(s.money) Object.values(s.money.clubs).forEach(c=>{ if(![3,6].includes(c.points)) delete c.points; c.debt=Number(c.debt)||0; if(!c.debt) delete c.debt; });
+    if(s.money) Object.values(s.money.clubs).forEach(c=>{ if(![3,6].includes(c.points)) delete c.points; c.debt=Number(c.debt)||0; if(!c.debt) delete c.debt; if("extra" in c && !Number.isFinite(c.extra)) delete c.extra; });
+    repairCareer(s);
     // Torneio do ano ilegível: a temporada atual recomeça, com os mesmos times e o histórico intacto.
     try{ s.tournaments=[...s.divisions,...s.cups].map((_,i)=>unpackTournament(s.tournaments[i])); s.tournaments.forEach(t=>{ if("penalties" in t) t.penalties=objects(t.penalties).filter(p=>p.id && Number(p.points)>0 && Number(p.round)>0); }); }catch{ s.tournaments=null; }
   };
@@ -180,6 +182,17 @@ if(data.competitions?.length===1 && data.competitions[0]?.name==="Copa da Galera
   save();
 }
 
+// Conserta o que veio de um backup. Uma carreira ilegível sai, e a liga continua sem ela.
+function repairCareer(s){
+  const goal=g=>g && GOAL_KINDS.includes(g.kind) && Number(g.limit)>0 && s.divisions[g.division];
+  const years=list=>(Array.isArray(list)?list:[]).filter(y=>y && s.teams[y.id] && Number(y.number)>0 && goal(y.goal) && Number.isFinite(y.trust) && Array.isArray(y.won));
+  if("careers" in s){ s.careers=(Array.isArray(s.careers)?s.careers:[]).filter(c=>c && years(c.years).length).map(c=>({since:Number(c.since)||years(c.years)[0].number,years:years(c.years)})); if(!s.careers.length) delete s.careers; }
+  if(!("career" in s)) return;
+  const c=s.career;
+  if(!c || !Number.isFinite(c.trust) || !Number(c.since) || !(s.teams[c.from] || (s.teams[c.id] && goal(c.goal) && s.divisions[c.goal.division].ids.includes(c.id)))){ delete s.career; return; }
+  c.years=years(c.years); c.trust=Math.min(100,Math.max(0,c.trust));
+  if(c.from){ delete c.id; delete c.goal; } else s.myTeam=c.id;
+}
 function uid(){ return crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); }
 // Lê o que está salvo. Se estiver ilegível, guarda uma cópia antes que algo grave por cima.
 function load(){

@@ -32,7 +32,8 @@ function retrospective(s,number=s.number){
     mine:retroMine(s,number,list)};
 }
 function retroMine(s,number,list){
-  const team=s.teams[s.myTeam], part=team ? list.findIndex((t,i)=>i<s.divisions.length && t?.league?.table.some(x=>x.id===team.id)) : -1;
+  // Na carreira, vale o clube que a pessoa tinha naquele ano.
+  const club=s.career?.years.find(y=>y.number===number)?.id || s.myTeam, team=s.teams[club], part=team ? list.findIndex((t,i)=>i<s.divisions.length && t?.league?.table.some(x=>x.id===team.id)) : -1;
   if(part<0) return null;
   const t=list[part], games=list.filter(Boolean).flatMap(x=>teamGames(x,team.id)), single=games.filter(g=>!g.sum), count=r=>single.filter(g=>g.result===r).length;
   const best=single.filter(g=>g.result==="w").sort((a,b)=>(b.own-b.other)-(a.own-a.other) || b.own-a.own)[0]||null;

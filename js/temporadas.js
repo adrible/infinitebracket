@@ -11,6 +11,7 @@
 //   tournaments primeiro um por divisão, depois um por copa, só da temporada atual
 //   money      finanças dos clubes, em js/financas.js; só existe com elas ligadas
 //   myTeam     id do time que a pessoa acompanha nesta liga; só existe se ela escolheu
+//   career     carreira com esse time, em js/carreira.js; só existe se ela começou uma
 //   history    [{number, divisions: [{name, rows: [[id, força], ...], champion, runnerUp}]}], na ordem da classificação final;
 //              champion e runnerUp só existem quando o mata-mata decidiu
 
@@ -374,8 +375,10 @@ function seasonOutcome(s){
 }
 function advanceSeason(s){
   if(!seasonFinished(s)) return false;
-  const out=seasonOutcome(s), money=s.money && closeMoney(s,out.moves);
+  const out=seasonOutcome(s);
   const id=(t,name)=>t.teams.find(x=>x.name===name)?.id;
+  closeCareer(s,out.moves); // antes das contas: guarda o caixa do ano
+  const money=s.money && closeMoney(s,out.moves);
   fillCups(s,leagueTournaments(s).map(t=>t.league.table.map(x=>x.id)),nationalChampionId(s));
   s.history.push({number:s.number,cups:s.cups.map((c,i)=>{ const t=s.tournaments[s.divisions.length+i]; return {name:c.name,champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}; }),divisions:leagueTournaments(s).map((t,i)=>({name:s.divisions[i].name,rows:t.league.table.map(x=>[x.id,s.teams[x.id].power]),...(t.cfg.leagueQualifiers?{champion:id(t,t.champion),runnerUp:id(t,t.runnerUp)}:{})}))});
   s.divisions.forEach((d,i)=>{ d.ids=out.divisions[i]; });
@@ -384,6 +387,7 @@ function advanceSeason(s){
   // Os adversários de fora não jogam a liga: a força deles só oscila perto da original.
   if(!s.fixedPower) Object.values(s.guests).forEach(t=>{ t.power=clamp(t.power+Math.round((crestHash(`${s.id}:${s.number}:${t.id}`)%2001)/1000-1+(t.base-t.power)*.25),1,100); });
   s.number++;
+  openCareerYear(s);
   startSeason(s);
   return true;
 }
@@ -579,11 +583,14 @@ function bigGame(s){
   return {t,part,byTable,m:[...currentRoundMatches(t)].sort((a,b)=>value(a.home)+value(a.away)-value(b.home)-value(b.away))[0]};
 }
 // ---------- O time da pessoa ----------
-function setMyTeam(s,id){ if(s.teams[id]) s.myTeam=id; else delete s.myTeam; }
+// Trocar de time encerra a carreira, que fica guardada.
+function setMyTeam(s,id){ if(s.career && s.career.id!==id) endCareer(s); if(s.teams[id]) s.myTeam=id; else delete s.myTeam; }
 function myTeamOf(t){ const s=t?.cfg.season && data.seasons.find(x=>x.id===t.cfg.season.id); return s && s.teams[s.myTeam] ? s.myTeam : null; }
 // A meta do ano sai da força do time dentro da divisão dele e do que a divisão oferece.
 // { kind, limit, division }: "title", "up", "playoff", "berth", "half" ou "safe"; limit é a pior posição que cumpre a meta.
-function seasonGoal(s,id){
+// Na carreira, vale a meta que a pessoa escolheu para o ano.
+function seasonGoal(s,id){ return s.career?.id===id && s.career.goal || boardGoal(s,id); }
+function boardGoal(s,id){
   const i=s.divisions.findIndex(d=>d.ids.includes(id)); if(i<0) return null;
   const d=s.divisions[i], n=d.ids.length, up=i?d.up:0, down=s.divisions[i+1]?.up||0, spots=i?0:s.cups.find(c=>c.kind==="continental")?.spots||0;
   const rank=[...d.ids].sort((a,b)=>s.teams[b].power-s.teams[a].power || s.teams[a].name.localeCompare(s.teams[b].name)).indexOf(id)+1;

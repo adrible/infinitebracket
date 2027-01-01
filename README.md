@@ -1,6 +1,6 @@
-# Brocket 0.55.1
+# Brocket 0.56.1
 
-## 0.55.1
+## 0.56.1
 
 - Copa adicionada com o ano andando: as datas dela vão da próxima rodada em diante, sem cair em dias que já passaram. Se não couber no que falta do ano, o Brocket avisa para adicionar na temporada seguinte.
 - Liga com copas demais para poucas rodadas: duas copas na mesma semana jogam em dias diferentes, e nenhum time joga duas vezes no mesmo dia.
@@ -9,6 +9,16 @@
 - Temporada encerrada: o gráfico de posições e os destaques ficam iguais aos do ano em andamento. Nas que já estavam encerradas, o gráfico não muda mais a cada vez que abre, mas um jogo adiado continua na rodada original.
 - Celular de tela estreita: o nome da liga aparece inteiro no alto.
 - Dados: a edição ganha o sorteio de desempate (`draw`) e o adiamento de cada jogo, e a copa adicionada no meio do ano ganha `slots`. A chave continua `brocket-0-7`.
+
+## 0.56.0
+
+- Carreira com o seu time nas ligas com temporadas. Começa pelo cartão do time, no Resumo, e é opcional: sem ela, nada muda.
+- Antes de cada ano, você escolhe entre até 3 metas: mais segura, a da diretoria ou ousada. A meta difícil vale mais confiança e custa menos se falhar. Dá para trocar até o primeiro jogo.
+- A confiança da diretoria vai de 0 a 100 e começa em 50. Taça ou acesso além da meta dá +10, e cair de divisão tira 15. Quem mira a taça ou o acesso e para no mata-mata não perde confiança.
+- Com 70 ou mais, os patrocinadores põem 5% do orçamento no ano seguinte. Abaixo de 20, eles tiram 5%. Isso só vale com as finanças ligadas, e o dinheiro continua sem mudar a força.
+- Em zero, a diretoria demite você, e três clubes mandam convites na temporada seguinte. A carreira continua no clube novo, com a confiança em 50.
+- A página da carreira mostra o ano a ano, com colocação, meta, taças, confiança e caixa. Trocar de time encerra a carreira, com aviso antes, e ela fica guardada para rever.
+- Dados: a liga ganha os campos `career` e `careers` só quando há carreira, e o clube ganha `extra` quando os patrocinadores mudam o caixa. A chave continua `brocket-0-7`.
 
 ## 0.55.0
 
