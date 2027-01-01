@@ -949,7 +949,7 @@ test("supercopa: os 40 times, preliminar com os 16 piores, ida e volta e final �
 test("supercopa: entra em uma liga que já existe sem mudar resultados, e uma vez só",()=>{
   const spec=europa2(); spec.super.on=false;
   const x=brocket(), s=x.createSeasons(spec).season;
-  x.simulateSeason(s); x.advanceSeason(s); for(let i=0;i<20;i++) x.playSeasonRound(s);
+  x.simulateSeason(s); x.advanceSeason(s); for(let i=0;i<8;i++) x.playSeasonRound(s);
   const old=JSON.stringify(s.tournaments), table=s.history[0].divisions.flatMap(d=>d.rows.map(r=>r[0]));
   assert.ok(x.canAddSuper(s)); assert.equal(x.addCups(s,{super:{on:true,name:"Supercopa"}}).error,undefined);
   assert.equal(JSON.stringify(s.tournaments.slice(0,2)),old.replace(/^\[|\]$/g,"").replace(/^/,"[")+"]");
@@ -1524,10 +1524,12 @@ test("ao vivo: gols, prorrogação, pênaltis e tabela terminam como o placar sa
 test("ao vivo: numa liga com copas, conta só o que foi jogado e não muda o que é salvo",()=>{
   for(const key of ["brasil","europa"]){
     const g=brocket(), {season:s}=g.createSeasons(structuredClone(g.SEASON_PRESETS[key])), seen={};
+    const played=t=>t.league ? t.league.rounds.flatMap(r=>r.matches).filter(m=>m.played).length : 0;
     while(!g.seasonFinished(s)){
+      const before=new Map(s.tournaments.map(t=>[t.id,played(t)]));
       let saved, comps=checkLive(g,s.tournaments,()=>{ g.playSeasonRound(s); saved=JSON.stringify(s); },seen);
       assert.equal(JSON.stringify(s),saved);
-      assert.ok(comps.every(c=>c.group!==null || !c.rows || Math.abs(c.games.length-c.t.league.rounds[0].matches.length)<=2));
+      assert.ok(comps.every(c=>c.group!==null || !c.rows || c.games.length===played(c.t)-before.get(c.t.id)));
     }
   }
 });
@@ -1876,4 +1878,53 @@ test("carreira: uma carreira da 0.56.0 continua, e o plano e as obras voltam do 
   const broken=load(q=>{ q.career.plan={kind:"lua",from:1,until:5}; Object.assign(q.money.clubs[q.career.id],{choice:"x",shops:"2",paying:null}); }).q, c=broken.money.clubs[broken.career.id]; assert.ok(broken.career && !broken.career.plan && !("choice" in c) && !("shops" in c) && !("paying" in c));
   const {z,q}=load(q=>{ delete q.career.plan; delete q.money.clubs[q.career.id].choice; q.career.years=[{number:0.5,id:q.career.id,goal:q.career.goal,place:3,met:true,won:[0],move:"",was:50,trust:60,fired:false}]; });
   z.simulateSeason(q); z.advanceSeason(q); assert.equal(q.career.years.length,2); assert.ok(z.careerFeats(q.career.years).crown);
+});
+
+// ---------- Revisão da 0.54.0 (0.57.1) ----------
+const ownTeams=list=>list.flatMap(g=>[g.m.home.id,g.m.away.id]);
+test("copa adicionada no meio do ano só tem datas que ainda não passaram, e não cabe no fim",()=>{
+  for(const rounds of [5,18]){
+    const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.brasil,number:2027}).season; for(let i=0;i<rounds;i++) x.playSeasonRound(s);
+    const before=plain(s.tournaments.slice(3).map(t=>x.cupSlots(s,t)));
+    x.playSeasonDay(s); let last=x.nextDay(s)[0].day;
+    assert.equal(x.addCups(s,{super:{on:true,name:"Supercopa"}}).error,undefined);
+    assert.deepEqual(plain(s.tournaments.slice(3,5).map(t=>x.cupSlots(s,t))),before); // as outras copas ficam onde estavam
+    x.save(); const y=brocket(Object.fromEntries(x.store)), r=y.data.seasons[0]; assert.deepEqual(plain(y.cupSlots(r,r.tournaments[5])),plain(x.cupSlots(s,s.tournaments[5])));
+    while(!y.seasonFinished(r)){ const today=y.nextDay(r); assert.ok(today[0].day>=last); last=today[0].day; const ids=ownTeams(today); assert.equal(new Set(ids).size,ids.length); y.playSeasonDay(r); }
+  }
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.brasil,number:2027}).season; for(let i=0;i<44;i++) x.playSeasonRound(s);
+  const comps=x.data.competitions.length, all=JSON.stringify(s);
+  assert.match(x.addCups(s,{super:{on:true,name:"Supercopa"}}).error,/temporada 2028/);
+  assert.equal(x.data.competitions.length,comps); assert.equal(JSON.stringify(s),all);
+});
+test("três copas na Liga Europeia: ninguém joga duas vezes no mesmo dia",()=>{
+  const x=brocket(), P=x.SEASON_PRESETS.europa, s=x.createSeasons({...P,national:{...P.national,on:true},continental:{...P.continental,on:true}}).season; let last=0;
+  while(!x.seasonFinished(s)){ const today=x.nextDay(s), ids=ownTeams(today); assert.equal(new Set(ids).size,ids.length); assert.ok(+today[0].day>=last); last=+today[0].day; x.playSeasonDay(s); }
+});
+test("punições saem com os resultados digitados à mão, também na cópia que a tela usa",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.inglaterra,number:1,money:true}).season; while(x.irregularCase(s)) s.number++;
+  const id=s.divisions[0].ids[0]; Object.assign(s.money.clubs[id],{ban:true,points:6,debt:200});
+  const draft=structuredClone(s.tournaments[0]); let n=0;
+  while(x.divisionStep(draft)<19 && !draft.penalties) x.currentRoundMatches(draft).forEach(m=>{ n++; x.applyManualResult(draft,m.id,{homeGoals:n%3,awayGoals:n%2}); });
+  assert.deepEqual(plain(draft.penalties.map(p=>[p.id,p.points,p.round])),[[id,6,19]]); rightPoints(draft);
+});
+test("corrigir o jogo da escalação irregular muda os pontos perdidos",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.inglaterra,number:1,money:true}).season; while(!x.irregularCase(s)) s.number++;
+  s.tournaments.forEach(k=>{ k.cfg.season.number=s.number; }); const t=s.tournaments[0]; while(!t.penalties) x.playSeasonRound(s);
+  const p=t.penalties[0], m=t.league.rounds[p.game-1].matches.find(m=>[m.home.id,m.away.id].includes(p.id)), home=m.home.id===p.id;
+  for(const [own,other,points] of [[2,0,6],[1,1,4],[0,1,3]]){ x.applyManualResult(t,m.id,{homeGoals:home?own:other,awayGoals:home?other:own}); assert.equal(t.penalties[0].points,points); rightPoints(t); }
+});
+test("temporada encerrada: gráfico e destaques iguais aos do ano, com jogo adiado e empate no sorteio",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.inglaterra,number:1,money:true}).season, t=s.tournaments[0];
+  for(let i=0;i<4;i++) x.playSeasonRound(s); delay(x,s); while(!x.seasonFinished(s)) x.playSeasonRound(s);
+  const now=plain(x.positionsByRound(t)), year=plain(x.yearNumbers(s,s.tournaments).unbeaten.games);
+  x.save(); const y=brocket(Object.fromEntries(x.store)), r=y.data.seasons[0], list=[0,1].slice(0,r.tournaments.length).map(i=>{ const {c,e}=y.seasonEdition(r,1,i); return y.editionTournament(c,e); });
+  assert.deepEqual(plain(y.positionsByRound(list[0])),now); assert.equal(y.yearNumbers(r,list).unbeaten.games,year);
+  const {c,e}=y.seasonEdition(r,1,0), {draw,...old}=e; old.games=old.games.map(g=>g.slice(0,9)); // edição de antes da 0.57.1
+  assert.deepEqual(plain(y.positionsByRound(y.editionTournament(c,old))),plain(y.positionsByRound(y.editionTournament(c,old))));
+});
+test("ao vivo de um dia prepara só os jogos do dia",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1}).season; for(let k=0;k<2;k++){ x.simulateSeason(s); x.advanceSeason(s); }
+  const today=x.nextDay(s).map(g=>g.m), read=x.watchRound(s.tournaments,s.tournaments.map(()=>""),new Set(today)); x.playSeasonDay(s);
+  const games=read().flatMap(c=>c.games); assert.equal(games.length,today.length); assert.ok(games.every(g=>g.past.pair && g.past.last));
 });

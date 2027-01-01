@@ -33,14 +33,15 @@ function liveKicks([a,b],luck){
 }
 // Como os dois times chegam: { last: [últimos resultados do mandante, do visitante], pair: o que já houve entre eles }.
 // É lido antes de a rodada ser jogada, para nada do que vem depois escapar.
-function liveBefore(t){
-  return new Map(currentRoundMatches(t).map(m=>{ const pair=[m.home,m.away], flip=m.legs?.length===1; if(flip) pair.reverse(); return [m.id,{last:pair.map(x=>teamGames(t,x.id).filter(g=>!g.sum).slice(-LAST_GAMES).map(g=>g.result)),pair:headToHead(pair[0].name,pair[1].name)}]; }));
+function liveBefore(t,list){
+  return new Map(list.map(m=>{ const pair=[m.home,m.away], flip=m.legs?.length===1; if(flip) pair.reverse(); return [m.id,{last:pair.map(x=>teamGames(t,x.id).filter(g=>!g.sum).slice(-LAST_GAMES).map(g=>g.result)),pair:headToHead(pair[0].name,pair[1].name)}]; }));
 }
 // Fotografa os torneios antes da rodada. Chamada depois de jogar, a função que ela devolve lista o que foi jogado:
 // uma parte por divisão, copa ou grupo, com os jogos e, se houver tabela, as linhas de antes: { t, name, group, games, rows, start, fresh }
-function watchRound(tournaments,names){
+// only: os jogos que vão ser jogados agora, quando não é a rodada inteira.
+function watchRound(tournaments,names,only=null){
   const state=m=>`${m.played}:${m.legs?.length||0}`, copy=list=>list.map(x=>({...x}));
-  const before=tournaments.map(t=>t.status==="finished" ? null : {boosts:matchBoosts(t),past:liveBefore(t),fined:t.penalties?.length||0,matches:currentRoundMatches(t).map(m=>({m,state:state(m)})),
+  const before=tournaments.map(t=>t.status==="finished" ? null : {boosts:matchBoosts(t),past:liveBefore(t,currentRoundMatches(t).filter(m=>!only || only.has(m))),fined:t.penalties?.length||0,matches:currentRoundMatches(t).map(m=>({m,state:state(m)})),
     league:t.currentStage==="league" ? copy(t.league.table?.length?t.league.table:t.league.teams) : null, groups:t.currentStage==="groups" ? t.groups.map(g=>({g,rows:copy(g.table?.length?g.table:g.teams)})) : null});
   return ()=>{
     const comps=[], add=(t,name,matches,rows,{boosts,past,fined},group=null)=>{

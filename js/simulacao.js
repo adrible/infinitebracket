@@ -734,7 +734,9 @@ function applyManualResult(t,id,input){
   if(t.league?.rounds.some(r=>r.matches.includes(m))){
     const qualified=()=>t.knockout.length ? leagueQualified(t).map(x=>x.id).join() : "", old=qualified();
     Object.assign(m,result,{played:true});
+    reviewPenalties(t,m);
     recalcLeague(t);
+    judgeClubs(t);
     if(qualified()!==old){
       discarded=playedLater(t.knockout);
       dropAccess();
