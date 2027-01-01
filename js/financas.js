@@ -75,8 +75,8 @@ function prizeOrder(t){
 }
 function tablePrize(s,i,place){ const n=s.divisions[i].ids.length; return Math.round(moneyBase(s,i)*(PRIZE_LOW+(PRIZE_TOP-PRIZE_LOW)*(1-place/Math.max(1,n-1)))); }
 // As contas do ano de todos os clubes, se a temporada acabasse hoje: Map de id para
-// { open, tv, sponsors, extra, prize, place, cups, cost, forgiven, works, end }. place começa em 1; é null antes da primeira rodada, e o prêmio é a média.
-// works: o que passa do limite do caixa vira obra no clube. forgiven: metade da dívida de quem perde pontos por ela.
+// { open, tv, sponsors, extras, prize, place, cups, cost, forgiven, works, end }. place começa em 1; é null antes da primeira rodada, e o prêmio é a média.
+// extras: o que a carreira põe e tira, em js/carreira.js: [{name, value}]. works: o que passa do limite do caixa vira obra no clube. forgiven: metade da dívida de quem perde pontos por ela.
 function moneyBooks(s){
   const cups=cupPrizes(s), out=new Map();
   s.divisions.forEach((d,i)=>{
@@ -84,8 +84,8 @@ function moneyBooks(s){
     prizeOrder(t).forEach((id,k)=>{
       const c=s.money.clubs[id], tv=Math.round(c.fixed*TV_SHARE), own=cups[id]||[];
       const prize=started ? tablePrize(s,i,k) : Math.round(moneyBase(s,i)*(PRIZE_TOP+PRIZE_LOW)/2);
-      const got=c.cash+c.fixed+(c.extra||0)+prize+own.reduce((n,x)=>n+x.value,0)-c.cost, forgiven=c.points ? Math.round(Math.max(0,-c.cash)/2) : 0, sum=got+forgiven, works=Math.max(0,sum-Math.round(c.budget*MAX_CASH));
-      out.set(id,{open:c.cash,tv,sponsors:c.fixed-tv,extra:c.extra||0,prize,place:started?k+1:null,cups:own,cost:c.cost,forgiven,works,end:sum-works});
+      const extras=clubExtras(c), got=c.cash+c.fixed+extras.reduce((n,x)=>n+x.value,0)+prize+own.reduce((n,x)=>n+x.value,0)-c.cost, forgiven=c.points ? Math.round(Math.max(0,-c.cash)/2) : 0, sum=got+forgiven, works=Math.max(0,sum-Math.round(c.budget*MAX_CASH));
+      out.set(id,{open:c.cash,tv,sponsors:c.fixed-tv,extras,prize,place:started?k+1:null,cups:own,cost:c.cost,forgiven,works,end:sum-works});
     });
   });
   return out;
@@ -94,7 +94,7 @@ function moneyBooks(s){
 // moves: quem sobe e quem cai. Quem cai renegocia a dívida e não é punido.
 function closeMoney(s,moves=[]){
   const before={}, fell=new Set(moves.filter(m=>m.to>m.from).map(m=>m.id));
-  moneyBooks(s).forEach((x,id)=>{ const c=s.money.clubs[id]; Object.assign(c,{ban:undefined,points:undefined,debt:undefined},fell.has(id)?{}:debtPenalty(c,x.end)); ["ban","points","debt"].forEach(k=>{ if(!c[k]) delete c[k]; }); c.cash=x.end; c.last=x.prize+x.cups.reduce((n,y)=>n+y.value,0); before[id]=clubDivision(s,id); });
+  moneyBooks(s).forEach((x,id)=>{ const c=s.money.clubs[id]; Object.assign(c,{ban:undefined,points:undefined,debt:undefined},fell.has(id)?{}:debtPenalty(c,x.end)); ["ban","points","debt"].forEach(k=>{ if(!c[k]) delete c[k]; }); c.cash=x.end; closeBuilds(c); c.last=x.prize+x.cups.reduce((n,y)=>n+y.value,0); before[id]=clubDivision(s,id); });
   return before;
 }
 // A punição de quem fecha o ano com este caixa: { ban, points, debt }, ou {} para quem não deve tanto.
@@ -102,14 +102,15 @@ function debtPenalty(c,cash){
   const part=-cash/c.budget; if(part<=BAN_DEBT) return {};
   return {ban:true,points:part>SIX_DEBT ? 6 : part>THREE_DEBT ? 3 : 0,debt:-cash};
 }
+// O que não muda de dono no sorteio: as punições do ano e o que veio da carreira da pessoa.
+const OWN_MONEY=["ban","points","debt","extra","bonus","choice","shops","stadiums","paying"];
 // Sorteia as finanças entre os clubes: cada um recebe as contas de outro, no tamanho da divisão em que está.
 function shuffleMoney(s){
   const ids=Object.keys(s.money.clubs), from=shuffle(ids), old=structuredClone(s.money.clubs);
   ids.forEach((id,k)=>{
-    const scale=moneyBase(s,clubDivision(s,id))/moneyBase(s,clubDivision(s,from[k])), {ban,points,debt,extra,...c}=old[from[k]];
+    const scale=moneyBase(s,clubDivision(s,id))/moneyBase(s,clubDivision(s,from[k])), c=Object.fromEntries(Object.entries(old[from[k]]).filter(([key])=>!OWN_MONEY.includes(key)));
     ["cash","fixed","cost","budget","last"].forEach(key=>{ if(c[key]!==undefined) c[key]=Math.round(c[key]*scale); });
-    // As punições do ano ficam com quem foi punido, e o extra dos patrocinadores, com quem está na carreira.
-    ["ban","points","debt","extra"].forEach(key=>{ if(old[id][key]) c[key]=old[id][key]; });
+    OWN_MONEY.forEach(key=>{ if(old[id][key]) c[key]=old[id][key]; });
     s.money.clubs[id]=c;
   });
 }

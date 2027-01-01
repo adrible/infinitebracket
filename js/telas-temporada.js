@@ -29,6 +29,7 @@ function renderSeasons(){
   if(screen==="seasonEnd") renderSeasonEnd();
   if(screen==="career") renderCareer();
   if(screen==="careerPlan") renderCareerPlan();
+  if(screen==="careerFeats") renderCareerFeats();
   if(screen==="seasonPick") renderSeasonPick();
   if(screen==="seasonCreate") renderSeasonCreate();
   if(screen==="seasonLink") renderSeasonLink();
