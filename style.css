@@ -553,6 +553,9 @@ button.pill,button.list-card .pill{text-decoration:underline;text-underline-offs
 .dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--mute)} .on>.dot{border:6px solid var(--amber)}
 .career-year{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .career-year b{font:700 22px/1 var(--display)} .career-year>b,.career-year .club{color:var(--amber)} .career-year>span{text-align:right} .career-year .delta{font-size:inherit;font-weight:600}
+.plan-years{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 0 8px} .plan-years i{height:10px;border-radius:2px;background:var(--board)} .plan-years .done{background:var(--amber)} .plan-years .now{box-shadow:inset 0 0 0 2px var(--amber)}
+.feat{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);color:var(--mute)} .feat.got{color:var(--chalk)} .feat.got .icon,.feat>b{color:var(--amber)}
+.feat strong{display:block;font:700 21px/1.1 var(--display)} .feat small{display:block;line-height:1.3} .feat>b{font:700 22px/1 var(--display)}
 .fired{padding:10px 12px;border-radius:6px;background:var(--board)} .fired strong{color:var(--rust)}
 .bars{display:grid;gap:9px;padding-bottom:12px}
 .bars>div{display:grid;grid-template-columns:124px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:14px;line-height:1.2}

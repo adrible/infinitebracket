@@ -1,6 +1,6 @@
-# Brocket 0.56.1
+# Brocket 0.57.1
 
-## 0.56.1
+## 0.57.1
 
 - Copa adicionada com o ano andando: as datas dela vão da próxima rodada em diante, sem cair em dias que já passaram. Se não couber no que falta do ano, o Brocket avisa para adicionar na temporada seguinte.
 - Liga com copas demais para poucas rodadas: duas copas na mesma semana jogam em dias diferentes, e nenhum time joga duas vezes no mesmo dia.
@@ -9,6 +9,15 @@
 - Temporada encerrada: o gráfico de posições e os destaques ficam iguais aos do ano em andamento. Nas que já estavam encerradas, o gráfico não muda mais a cada vez que abre, mas um jogo adiado continua na rodada original.
 - Celular de tela estreita: o nome da liga aparece inteiro no alto.
 - Dados: a edição ganha o sorteio de desempate (`draw`) e o adiamento de cada jogo, e a copa adicionada no meio do ano ganha `slots`. A chave continua `brocket-0-7`.
+
+## 0.57.0
+
+- Carreira: antes de cada ano, você também escolhe o que fazer com o dinheiro do clube. Segurar os gastos guarda 8% do orçamento e tira 4 de confiança. Abrir uma loja custa 10% e rende 2% por ano. Ampliar o estádio custa 10% por ano durante 3 anos e depois rende 5% por ano. Dá para ter até 3 lojas e 3 ampliações.
+- As obras entram nas contas do clube e ficam com ele se você sair. Gastar demais traz as punições que já existem, e o dinheiro continua sem mudar a força.
+- Plano de 5 anos, opcional: chegar à primeira divisão ou ser campeão dela, ganhar uma taça, ou passar 5 anos sem punição. Cumprir dá 15 de confiança e 15% do orçamento no ano seguinte. Perder o prazo tira 10.
+- 20 conquistas, cada uma com o ano em que saiu. As novas aparecem no fim da temporada. Sem finanças, são 17.
+- Quem já começou uma carreira continua nela. Os anos já encerrados contam para as conquistas que dependem só de colocação, taças, metas e caixa.
+- Dados: a carreira ganha `plan`, os anos ganham `marks`, e o clube ganha `choice`, `shops`, `stadiums`, `paying` e `bonus`, só quando são usados. A chave continua `brocket-0-7`.
 
 ## 0.56.0
 
