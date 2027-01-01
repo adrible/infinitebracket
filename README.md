@@ -1,4 +1,12 @@
-# Brocket 0.54.0
+# Brocket 0.55.0
+
+## 0.55.0
+
+- Retrospectiva da temporada: quando o ano acaba, o Resumo ganha um botão que abre o ano em telas cheias. Tem a capa, o campeão, as outras taças, a zebra, as goleadas, os donos dos números, quem subiu e caiu, as punições, o seu time e o ano todo em uma tela só.
+- Só entra o que aconteceu: sem punição ou sem time escolhido, a tela não aparece. As telas não passam sozinhas.
+- "Enviar esta" manda a imagem da tela, e a última manda todas. No celular abre o menu de compartilhar; no computador, baixa os arquivos. Cada imagem tem 1080 por 1920.
+- Vale também para as temporadas já encerradas. Nelas a meta do seu time não aparece, porque ela não fica guardada.
+- Dados: nada novo é salvo. A chave continua `brocket-0-7`.
 
 ## 0.54.0
 
