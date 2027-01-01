@@ -10,6 +10,14 @@
 - A página da carreira mostra o ano a ano, com colocação, meta, taças, confiança e caixa. Trocar de time encerra a carreira, com aviso antes, e ela fica guardada para rever.
 - Dados: a liga ganha os campos `career` e `careers` só quando há carreira, e o clube ganha `extra` quando os patrocinadores mudam o caixa. A chave continua `brocket-0-7`.
 
+## 0.55.0
+
+- Retrospectiva da temporada: quando o ano acaba, o Resumo ganha um botão que abre o ano em telas cheias. Tem a capa, o campeão, as outras taças, a zebra, as goleadas, os donos dos números, quem subiu e caiu, as punições, o seu time e o ano todo em uma tela só.
+- Só entra o que aconteceu: sem punição ou sem time escolhido, a tela não aparece. As telas não passam sozinhas.
+- "Enviar esta" manda a imagem da tela, e a última manda todas. No celular abre o menu de compartilhar; no computador, baixa os arquivos. Cada imagem tem 1080 por 1920.
+- Vale também para as temporadas já encerradas. Nelas a meta do seu time não aparece, porque ela não fica guardada.
+- Dados: nada novo é salvo. A chave continua `brocket-0-7`.
+
 ## 0.54.0
 
 - Chance ao vivo, no alto da aba Partida: começa pela força e pela fase dos times e muda com o placar e o tempo. Cada gol diz quanto a chance mudou. Quando o jogo decide a vaga, é a chance de passar, com a ida, a prorrogação e os pênaltis na conta.

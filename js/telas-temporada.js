@@ -387,7 +387,7 @@ function lastResults(t){
 function seasonYearMarkup(s){
   const y=yearNumbers(s,s.tournaments);
   const names=seasonParts(s,s.number);
-  const parts=`${myTeamMarkup(s)}${calendarMarkup(s)}${moneyRow(s)}${penaltiesMarkup(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
+  const parts=`${seasonFinished(s)?retroButton():""}${myTeamMarkup(s)}${calendarMarkup(s)}${moneyRow(s)}${penaltiesMarkup(s)}<section class="group"><h3>${names.length>1?"Competições":"Competição"}</h3>${s.tournaments.map((t,i)=>competitionBlock(seasonPartRow(s,t,i,names[i]),t,i)).join("")}</section>${yearFigures(y)}${bigGameMarkup(s)}${canAddSuper(s)?`<button class="secondary wide" data-season-cups>${s.cups.length?"Adicionar supercopa":"Adicionar copas"}</button>`:""}${highlightsMarkup(s,y,names)}`;
   if(s.divisions.length<2 && !s.cups.length) return parts;
   if(!seasonStarted(s)) return `${parts}<p class="lead">${s.divisions.slice(1).filter(d=>d.up).map((d)=>`${plural(d.up,"time sobe","times sobem")} da ${escapeHtml(d.name)}`).join(", ")}${s.divisions.length>1?".":""} ${s.divisions.length>1?"A mesma quantidade cai da divisão de cima.":""} ${escapeHtml(playoffRules(s))} ${cupRules(s)}</p>`;
   if(!leagueTournaments(s).some(tournamentStarted)) return parts;
@@ -401,7 +401,7 @@ function pastYearMarkup(s){
   const list=names.map((_,i)=>{ const x=seasonEdition(s,seasonYear,i); return x ? editionTournament(x.c,x.e) : null; }), numbers=yearNumbers(s,list,seasonYear);
   pastParts=list;
   const top=y.titles[0], champion=s.teams[top?.champion] || s.guests[top?.champion];
-  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2><section class="group"><h3>Competições</h3>${names.map((name,i)=>list[i] ? competitionBlock(championRow(list[i],i,name),list[i],i) : partRow(i,name,"Esta edição foi apagada",null,"")).join("")}</section>${pastPenalties(s,list)}${yearFigures(numbers)}<div class="groups">${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
+  return `<h2 class="headline">${escapeHtml(champion?`${champion.name} foi campeão da ${top.name} ${timesText(seasonTitles(s,seasonYear)[0][champion.name])}`.trim():`Temporada ${seasonYear}`)}</h2>${retroButton()}<section class="group"><h3>Competições</h3>${names.map((name,i)=>list[i] ? competitionBlock(championRow(list[i],i,name),list[i],i) : partRow(i,name,"Esta edição foi apagada",null,"")).join("")}</section>${pastPenalties(s,list)}${yearFigures(numbers)}<div class="groups">${highlightsMarkup(s,numbers,names)}</div><div class="groups">${movesMarkup(s,y.moves,"past")}</div>`;
 }
 function seasonTeamsMarkup(s){
   const i=clamp(seasonDivision,0,s.divisions.length-1), teams=s.divisions[i].ids.map(id=>s.teams[id]).sort((a,b)=>b.power-a.power || a.name.localeCompare(b.name));
