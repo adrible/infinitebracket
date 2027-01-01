@@ -12,7 +12,7 @@
 
 const FIRST_TRUST=50, HAPPY_TRUST=70, LOW_TRUST=20;
 // Confiança por meta: [cumpriu, não cumpriu]. A meta mais difícil vale mais e custa menos se falhar.
-const GOAL_TRUST={safe:[8,-18],half:[11,-10],playoff:[12,-9],berth:[16,-7],up:[20,-6],title:[24,-6]};
+const GOAL_TRUST={safe:[8,-27],half:[11,-15],playoff:[12,-14],berth:[16,-11],up:[20,-9],title:[24,-9]};
 const SURPRISE_TRUST=10, FALL_TRUST=-15; // taça ou acesso sem ser a meta; cair de divisão
 const SPONSOR_SHARE=.05;                 // o que os patrocinadores põem ou tiram, em partes do orçamento
 const OFFER_GAPS=[3,7,12];               // quanto os clubes dos convites são mais fracos que o anterior
