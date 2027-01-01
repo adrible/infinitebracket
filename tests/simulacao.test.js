@@ -5,7 +5,7 @@ const code=["dados.js","simulacao.js","ao-vivo.js","temporadas.js","financas.js"
 function brocket(stored={}){
   const store=new Map(Object.entries(stored));
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-  const names=["retrospective","startCareer","endCareer","chooseGoal","goalChoices","careerYear","careerOffers","acceptOffer","GOAL_TRUST","seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","liveChance","liveRecap","kickOdds","livePercent","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
+  const names=["retrospective","startCareer","endCareer","chooseGoal","goalChoices","careerYear","careerOffers","acceptOffer","GOAL_TRUST","moneyChoices","chooseMoney","planChoices","choosePlan","careerFeats","careerRecord","shownFeats","FEATS","seasonStarted","seasonPenalties","irregularCase","roundsDone","debtPenalty","recalcLeague","CLAUSES","startMoney","stopMoney","moneyBooks","shuffleMoney","closeMoney","gameSlot","nextDay","playSeasonDay","postponeGames","lateGames","teamsBehind","cupSlots","roundDay","gameRound","LATE_REASONS","watchRound","liveRows","liveTags","liveGame","liveStory","liveNumbers","liveChance","liveRecap","kickOdds","livePercent","playMatch","teamGames","pointsByPlace","scopedTable","teamLadder","isDerby","DERBIES","expectedGoals","powerSwing","rankAccess","knockoutPlace","clinchedIds","leagueClinches","compareRows","groupCountFor","leagueOf","removeCompetition","removeEdition","removeSeason","freeCompetitions","pauseSeasons","resumeSeasons","editionRules","editionLabels","nextEditionName","rulesOf","splitIntoGroups","orderForGroups","orderForBracket","setupGroups","setupKnockout","setupLeague","playAll","playMatches","currentRoundMatches","allTournamentMatches","applyManualResult","resolveCompetitionTemplate","COMPETITION_TEMPLATES","readBackup","backupText","saveEdition","save","packs","packTournament","unpackTournament","editionMatches","flattenMatches","statsFor","createSeasons","simulateSeason","seasonOutcome","advanceSeason","seasonFinished","setSeasonPower","SEASON_PRESET","currentTournament","addCups","teamHistory","SEASON_PRESETS","KNOWN_SHORTS","seasonChronicle","titleTables","seasonWinners","bestCampaign","seasonCampaigns","bestCampaignTable","trophyShelves","trophyFor","TROPHY","titleNumber","competitionRecords","yearNumbers","bigGame","playedGames","recordOf","powerByYear","seasonBerths","nationalChampionId","sanitizeLoadedData","playSingle","playKnockout","teamForms","teamAttack","teamDefense","styleFor","setSeasonStyle","yearBoost","team","teamId","qualifiedCount","importChampionships","renameCompetition","crestMatches","leagueRowTag","editionTournament","seasonEdition","seasonParts","playSeasonRound","seasonRound","cupNextRound","leagueTournaments","isAutoCrest","shufflePowers","restorePowers","powersShuffled","promotedIds","accessEntrants","seasonRounds","playDivisionRound","canAddSuper","nextPlayable","leaguePlace","divisionStep","outdatedPowers","usePackPowers","backupDue","headToHead","rivalsOf","positionsByRound","openTournaments","setMyTeam","myTeamOf","seasonGoal","goalState","nextGameOf","markBackup","snoozeBackup"];
   const api=vm.runInNewContext(`${code}\n;({${names.join()},get data(){return data}})`,{localStorage,structuredClone,crypto,console});
   return {...api,get data(){return api.data},store};
 }
@@ -1828,4 +1828,52 @@ test("retrospectiva: aguenta edições apagadas",()=>{
   const r=x.retrospective(s,1); assert.equal(r.list[0],null); assert.equal(r.mine,null); assert.equal(r.titles.length,4);
   x.data.competitions.forEach(c=>{ c.editions=[]; });
   const none=x.retrospective(s,1); assert.equal(none.numbers.games,0); assert.equal(none.upset,null); assert.equal(none.most,null); assert.ok(none.moves.length);
+});
+
+// ---------- Carreira: dinheiro, plano e conquistas (0.57.0) ----------
+test("carreira: loja, estádio e gastos segurados entram nas contas e ficam prontos no prazo",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1,money:true}).season, id=s.divisions[1].ids[0]; x.setMyTeam(s,id); x.startCareer(s);
+  const club=()=>s.money.clubs[id], extras=()=>Object.fromEntries(x.moneyBooks(s).get(id).extras.map(e=>[e.name,e.value])), part=p=>Math.round(club().budget*p);
+  const next=kind=>{ s.career.trust=60; if(kind!==undefined) assert.ok(x.chooseMoney(s,kind)); const seen=extras(), end=x.moneyBooks(s).get(id).end; if(kind==="shop"){ x.chooseMoney(s,""); assert.ok(x.moneyBooks(s).get(id).end>=end); x.chooseMoney(s,kind); }
+    x.playSeasonRound(s); assert.ok(!x.chooseMoney(s,"")); x.simulateSeason(s); assert.equal(x.careerYear(s).parts.some(p=>p[0]==="Gastos segurados"),kind==="save"); const shown=x.moneyBooks(s).get(id).end; x.advanceSeason(s); if(s.divisions[1].ids.includes(id)) assert.ok(club().cash>=shown); return seen; };
+  assert.equal(next("stadium")["Obra do estádio"]<0,true); assert.equal(club().paying,2); assert.ok(!("choice" in club())); assert.ok(!x.moneyChoices(s).some(c=>c.kind==="stadium"));
+  const both=next("shop"); assert.ok(both["Obra do estádio"]<0 && both["Abrir a loja"]<0); assert.equal(club().shops,1); assert.equal(club().paying,1);
+  assert.ok(next("save")["Gastos segurados"]>0); assert.equal(club().stadiums,1); assert.ok(!("paying" in club())); assert.ok(s.career.years.at(-1).marks.includes("stadium"));
+  assert.equal(extras()["Estádio maior"],part(.05)); assert.equal(extras().Loja,part(.02)); assert.ok(x.careerFeats(s.career.years).stadium===3);
+  const own=()=>JSON.stringify([club().shops,club().stadiums]), was=own(); x.shuffleMoney(s); assert.equal(own(),was); assert.equal(Object.values(s.money.clubs).filter(c=>c.shops).length,1);
+  x.endCareer(s); assert.ok(extras().Loja>0); assert.ok(!x.chooseMoney(s,"shop"));
+});
+test("carreira: o plano de 5 anos termina no prazo, paga o prêmio e some com a demissão",()=>{
+  const ends={ok:0,missed:0};
+  for(let k=0;k<5;k++){
+    const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1,money:true}).season; x.setMyTeam(s,s.divisions[k%3].ids[2+k]); x.startCareer(s);
+    for(let y=0;y<9;y++){
+      const c=s.career; c.trust=60; const kinds=x.planChoices(s);
+      if(!c.plan){ const kind=kinds[y%kinds.length]; assert.ok(x.choosePlan(s,kind)); assert.ok(x.choosePlan(s,kind)); assert.ok(!c.plan); x.choosePlan(s,kind); }
+      else if(c.plan.from<s.number) assert.ok(!x.choosePlan(s,kinds[0]));
+      x.simulateSeason(s); const plan={...c.plan}, r=x.careerYear(s), n=s.number; x.advanceSeason(s); const last=c.years.at(-1);
+      if(r.plan){ ends[r.plan]++; assert.ok(!c.plan); } else assert.ok(c.plan && n<plan.until);
+      if(r.plan==="ok"){ assert.ok(last.marks.includes("plan")); assert.equal(s.money.clubs[c.id].bonus,Math.round(s.money.clubs[c.id].budget*.15)); if(plan.kind==="cup") assert.ok(last.won.length); if(plan.kind==="top") assert.ok(s.divisions[0].ids.includes(c.id)); if(plan.kind==="clean") assert.equal(n,plan.until); }
+      else assert.ok(!Object.values(s.money.clubs).some(m=>m.bonus));
+    }
+  }
+  assert.ok(ends.ok && ends.missed,JSON.stringify(ends));
+});
+test("carreira: as 20 conquistas saem dos anos, cada uma na primeira vez",()=>{
+  const g={kind:"half",limit:10,division:1}, y=(number,more={})=>({number,id:"a",goal:g,place:9,met:false,won:[],move:"",was:50,trust:50,cash:5,...more}), f=list=>JSON.parse(JSON.stringify(b.careerFeats(list)));
+  assert.equal(b.FEATS.length,20); assert.equal(new Set(b.FEATS.map(x=>x.key)).size,20); assert.deepEqual(f([]),{});
+  assert.deepEqual(f([y(1)]),{}); assert.deepEqual(f([y(1),y(2),y(3)]),{blue:3}); assert.deepEqual(f([y(1),y(2),y(3,{id:"b"})]),{});
+  assert.deepEqual(f([y(1,{move:"down",cash:-3,won:[2]}),y(2,{move:"up",won:[2]}),y(3,{move:"up"})]),{cup:1,repeat:2,up:2,bounce:2,back:2,rocket:3});
+  assert.deepEqual(f([y(1,{marks:["last","rout","unbeaten","derby","zebra"],cash:-1}),y(2,{place:1,won:[0,3],cash:-1})]),{rout:1,unbeaten:1,derby:1,zebra:1,cup:2,crown:2,double:2,climb:2,first:2});
+  assert.equal(f([y(1,{met:true}),y(2,{met:true}),y(3,{met:true})]).word,3); assert.equal(f([y(1,{met:true}),y(2,{met:true}),y(4,{met:true})]).word,undefined);
+  const noCash=Array.from({length:10},(_,i)=>{ const z=y(i+1,{won:i%2?[2]:[]}); delete z.cash; return z; }); assert.deepEqual(f(noCash),{cup:2,ten:10,five:10});
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1}).season; assert.equal(x.shownFeats(s,[]).length,17); x.startMoney(s); assert.equal(x.shownFeats(s,[]).length,20);
+});
+test("carreira: uma carreira da 0.56.0 continua, e o plano e as obras voltam do backup",()=>{
+  const x=brocket(), s=x.createSeasons({...x.SEASON_PRESETS.europa,number:1,money:true}).season; x.setMyTeam(s,s.divisions[0].ids[0]); x.startCareer(s); x.choosePlan(s,"cup"); x.chooseMoney(s,"stadium"); x.save();
+  const load=change=>{ const d=JSON.parse(x.store.get("brocket-0-7")); change(d.seasons[0]); const z=brocket({"brocket-0-7":JSON.stringify(d)}); return {z,q:z.data.seasons[0]}; };
+  const same=load(()=>{}).q; assert.equal(JSON.stringify(same.career),JSON.stringify(s.career)); assert.equal(same.money.clubs[s.myTeam].choice,"stadium");
+  const broken=load(q=>{ q.career.plan={kind:"lua",from:1,until:5}; Object.assign(q.money.clubs[q.career.id],{choice:"x",shops:"2",paying:null}); }).q, c=broken.money.clubs[broken.career.id]; assert.ok(broken.career && !broken.career.plan && !("choice" in c) && !("shops" in c) && !("paying" in c));
+  const {z,q}=load(q=>{ delete q.career.plan; delete q.money.clubs[q.career.id].choice; q.career.years=[{number:0.5,id:q.career.id,goal:q.career.goal,place:3,met:true,won:[0],move:"",was:50,trust:60,fired:false}]; });
+  z.simulateSeason(q); z.advanceSeason(q); assert.equal(q.career.years.length,2); assert.ok(z.careerFeats(q.career.years).crown);
 });

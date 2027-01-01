@@ -49,7 +49,7 @@ function lostNote(t){
 // As contas do ano de um clube, na página dele.
 function clubMoneyMarkup(s,id){
   if(!s.money?.clubs[id]) return "";
-  const x=moneyBooks(s).get(id), budget=s.money.clubs[id].budget, done=seasonFinished(s), rows=[["Televisão",x.tv],["Sócios e patrocínio",x.sponsors],...(x.extra?[[x.extra>0?"Patrocinador animado":"Patrocinador saiu",x.extra]]:[]),[x.place?`Prêmio, ${x.place}º lugar`:"Prêmio, na média",x.prize],...x.cups.map(c=>[c.name,c.value]),["Gastos do ano",-x.cost],...(x.forgiven?[["Dívida perdoada",x.forgiven]]:[]),...(x.works?[["Obras no clube",-x.works]]:[])];
+  const x=moneyBooks(s).get(id), budget=s.money.clubs[id].budget, done=seasonFinished(s), rows=[["Televisão",x.tv],["Sócios e patrocínio",x.sponsors],...x.extras.map(e=>[e.name,e.value]),[x.place?`Prêmio, ${x.place}º lugar`:"Prêmio, na média",x.prize],...x.cups.map(c=>[c.name,c.value]),["Gastos do ano",-x.cost],...(x.forgiven?[["Dívida perdoada",x.forgiven]]:[]),...(x.works?[["Obras no clube",-x.works]]:[])];
   const top=Math.max(...rows.map(r=>Math.abs(r[1])),1);
   const line=(name,n)=>`<div class="rank-row"><span>${name}</span>${moneySpan(s,n)}</div>`;
   return `<section class="group club-money"><h3>Dinheiro em ${s.number}</h3><p class="lead">Em milhões (${s.money.sign})${done?"":", se a temporada acabasse hoje"}.</p>
